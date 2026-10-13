@@ -45,6 +45,9 @@ src-tauri/resources/unbox-client-neoforge.jar
 __pycache__/
 !research/verification/
 
+src-tauri/resources/unbox-client-26.1.2.jar
+src-tauri/resources/unbox-client-neoforge-26.1.2.jar
+
 # Workstation and internal delivery files
 /.cargo/config.toml
 /AGENTS.md
