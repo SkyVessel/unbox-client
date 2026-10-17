@@ -48,6 +48,10 @@ __pycache__/
 src-tauri/resources/unbox-client-26.1.2.jar
 src-tauri/resources/unbox-client-neoforge-26.1.2.jar
 
+src-tauri/resources/unbox-client-26.3.jar
+src-tauri/resources/unbox-client-neoforge-26.3.jar
+logs/
+
 # Workstation and internal delivery files
 /.cargo/config.toml
 /AGENTS.md
