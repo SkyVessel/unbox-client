@@ -1,0 +1,10 @@
+{
+  "minecraft": "1.21.11",
+  "loader": "fabric",
+  "artifact": "client-mod/build/fabric-1.21.11/libs/unbox-client-0.2.20-1.21.11-fabric.jar",
+  "sha256": "197bb12c0fade0fad9f7fcfcee79c6a892140739c9e3f75ab8b471ce670b1d81",
+  "menuChecks": 47,
+  "worldEntered": false,
+  "cameraTested": false,
+  "published": false
+}
