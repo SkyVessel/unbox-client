@@ -85,7 +85,16 @@ export default {
    if(path==='/v1/invites/send'&&request.method==='POST'){
     if(!await mutual(b.id))return reply({error:'Only accepted friends can be invited'},403);const r=room(b.room);
     const sender=await db.prepare('SELECT kind FROM people WHERE id=?').bind(me.id).first();const peer=await db.prepare('SELECT kind FROM people WHERE id=?').bind(b.id).first();if(!['microsoft','local'].includes(sender.kind)||!['microsoft','local'].includes(peer.kind))return reply({error:'Choose Microsoft or local play'},400);if(r.protocol!==2||!/^[a-f0-9]{64}$/.test(b.joinSecret||''))return reply({error:'Update Unbox to use verified private invitations'},400);
-    await db.batch([db.prepare('DELETE FROM invites WHERE sender=? AND receiver=?').bind(me.id,b.id),db.prepare('INSERT INTO invites(id,sender,receiver,room,expires,join_secret) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),me.id,b.id,JSON.stringify(r),now+300000,b.joinSecret)]);return reply({ok:true});
+    // Resending an active grant must not erase a negotiation or a pending relay request.
+    // All three statements run in one transaction, including concurrent resend requests.
+    // A dismissed/recreated invitation must not outlive the reused host grant. Legacy hosts omit this field.
+    if(b.grantExpires!=null&&(!Number.isSafeInteger(b.grantExpires)||b.grantExpires<=now))return reply({error:"Invitation grant expired"},400);
+    const expires=b.grantExpires==null?now+300000:Math.min(now+300000,b.grantExpires);
+    await db.batch([
+     db.prepare("DELETE FROM invites WHERE sender=? AND receiver=? AND (expires<=? OR join_secret IS NOT ? OR json_extract(room,'$.id') IS NOT ?)").bind(me.id,b.id,now,b.joinSecret,r.id),
+     db.prepare("UPDATE invites SET room=json_set(?, '$.transport',json_extract(room,'$.transport')) WHERE sender=? AND receiver=?").bind(JSON.stringify(r),me.id,b.id),
+     db.prepare('INSERT INTO invites(id,sender,receiver,room,expires,join_secret) SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM invites WHERE sender=? AND receiver=?)').bind(crypto.randomUUID(),me.id,b.id,JSON.stringify(r),expires,b.joinSecret,me.id,b.id)
+    ]);return reply({ok:true});
    }
    if(path==='/v1/invites/transport'&&request.method==='POST'){const result=await exchange(db,me,b,now,mutual);const {status=200,...value}=result;return reply(value,status);}
    if(path==='/v1/invites/relay'&&request.method==='POST'){

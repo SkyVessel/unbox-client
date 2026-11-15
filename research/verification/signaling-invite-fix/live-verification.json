@@ -1,0 +1,10 @@
+{
+  "guestOfferReachesHost": true,
+  "hostOfferReachesGuest": true,
+  "resendPreservesInviteAndTransport": true,
+  "resendPreservesOriginalExpiry": true,
+  "pendingRelayPreserved": true,
+  "hostExitStillRevokes": true,
+  "kind": "production API exchange with isolated local identities, not a game join",
+  "fixturesRemoved": true
+}

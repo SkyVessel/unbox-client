@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the shipped network classes on the native OS without launching Minecraft."""
 from pathlib import Path
-import hashlib, os, subprocess, urllib.request
+import hashlib, os, subprocess, urllib.request, sys
 root = Path(__file__).resolve().parents[1]
 cache = root / '.cache/voxlink-bundle-tests'
 cache.mkdir(parents=True, exist_ok=True)
@@ -10,7 +10,7 @@ libraries = [
     ('com/google/code/gson/gson/2.13.2/gson-2.13.2.jar', '48b8230771e573b54ce6e867a9001e75977fe78e'),
     ('org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar', 'd9e58ac9c7779ba3bf8142aff6c830617a7fe60f'),
 ]
-classpath = [root / 'src-tauri/resources/unbox-client.jar']
+classpath = [Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root / 'src-tauri/resources/unbox-client.jar']
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 for name, digest in libraries:
     path = cache / Path(name).name

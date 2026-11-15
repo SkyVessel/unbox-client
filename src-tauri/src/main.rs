@@ -1,4 +1,5 @@
 #![cfg_attr(all(target_os = "windows", not(test)), windows_subsystem = "windows")]
+mod social_diagnostics;
 mod process;
 mod skin_library;
 mod world_library;

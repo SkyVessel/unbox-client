@@ -10,7 +10,7 @@ public final class VoxLinkTransportTest {
  public static void main(String[] args)throws Exception{
   check(!VoxLinkTransport.allowed("127.0.0.1",false)&&!VoxLinkTransport.allowed("::ffff:127.0.0.1",false)&&!VoxLinkTransport.allowed("192.168.1.1",false)&&!VoxLinkTransport.allowed("fe80::1",false)&&!VoxLinkTransport.allowed("fc00::1",false)&&!VoxLinkTransport.allowed("metadata.google.internal",false),"private, local, and DNS route targets rejected");
   check(VoxLinkTransport.allowed("2606:4700::1111",false)&&VoxLinkTransport.allowed("1.1.1.1",false),"public literal candidates accepted");
-  run(false);run(true);rejectAndExpire();lossy();lowMtuAndIdle();
+  run(false);run(true);rejectAndExpire();missingAndEmptyOffers();lossy();lowMtuAndIdle();
   AtomicReference<JsonObject> offer=new AtomicReference<>();try(var s=new VoxLinkTransport.Session("invitation",UUID.randomUUID().toString(),"aa".repeat(32),false,0,()->null,offer::set,e->{},true,List.of())){s.start();while(offer.get()==null)Thread.sleep(10);s.close();check(s.result.get(2,TimeUnit.SECONDS)==null,"cancellation releases waiting candidate exchange");}
  }
  static void run(boolean tcp)throws Exception{
@@ -26,6 +26,18 @@ public final class VoxLinkTransportTest {
   System.setProperty("unbox.testTcpCandidate","true");AtomicReference<JsonObject> h=new AtomicReference<>(),g=new AtomicReference<>();String attempt=UUID.randomUUID().toString();var events=new CopyOnWriteArrayList<String>();
   try(var host=new VoxLinkTransport.Session("invite",attempt,"aa".repeat(32),true,1,g::get,o->h.set(filter(o,true)),e->{},true,List.of());var guest=new VoxLinkTransport.Session("invite",attempt,"bb".repeat(32),false,0,h::get,o->g.set(filter(o,true)),events::add,true,List.of())){
    host.start();guest.start();check(guest.result.get(30,TimeUnit.SECONDS)==null,"wrong transport secret never exposes a local game bridge");check(events.contains("direct_exhausted"),"failed direct methods expire into relay fallback");check(!guest.negotiating(),"expired negotiation cannot publish or accept late candidates");
+  }
+ }
+ static void missingAndEmptyOffers()throws Exception{
+  System.clearProperty("unbox.testTcpCandidate");
+  var missingEvents=new CopyOnWriteArrayList<String>();var emptyEvents=new CopyOnWriteArrayList<String>();
+  var empty=new JsonObject();empty.add("candidates",new JsonArray());
+  try(var missing=new VoxLinkTransport.Session("invite",UUID.randomUUID().toString(),"aa".repeat(32),false,0,()->null,o->{},missingEvents::add,true,List.of());
+      var noCandidates=new VoxLinkTransport.Session("invite",UUID.randomUUID().toString(),"aa".repeat(32),false,0,()->empty,o->{},emptyEvents::add,true,List.of())){
+   missing.start();noCandidates.start();
+   check(missing.result.get(30,TimeUnit.SECONDS)==null&&noCandidates.result.get(3,TimeUnit.SECONDS)==null,"missing and empty offers expire without a route");
+   check(missingEvents.contains("peer_offer_timeout")&&!missingEvents.contains("udp_punch"),"missing signaling response is distinguished from a failed punch");
+   check(emptyEvents.contains("peer_candidates_0")&&!emptyEvents.contains("peer_offer_timeout"),"empty peer candidates are distinguished from no response");
   }
  }
  static void lossy()throws Exception{

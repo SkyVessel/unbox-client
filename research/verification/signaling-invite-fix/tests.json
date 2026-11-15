@@ -1,0 +1,13 @@
+{
+  "baseline": "084044f",
+  "sourceServerTests": 19,
+  "productionModuleApplicableTests": 18,
+  "rustPassed": 107,
+  "rustIgnored": 7,
+  "originalResendRegressionFails": true,
+  "grantConcurrencyAndRevocationPassed": true,
+  "localUdpTcpLossMtuIdlePassed": true,
+  "customerInternetJoinRetest": "pending user",
+  "publicRelease": "not published",
+  "windowsDiagnosticInstaller": "not built"
+}

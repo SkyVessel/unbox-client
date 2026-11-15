@@ -15,6 +15,7 @@ struct Identity {
 pub struct State {
     pub view: Value,
     last_command: String,
+    last_mailbox: String,
     last_room: String,
     account_key: String,
     seen_invites: std::collections::BTreeSet<String>,
@@ -87,7 +88,7 @@ async fn account(rt: &Runtime) -> Result<Value, String> {
     }
     Ok(a)
 }
-async fn request(url: &str, i: &Identity, path: &str, body: Value) -> Result<Value, String> {
+async fn request(rt: &Runtime, url: &str, i: &Identity, path: &str, body: Value) -> Result<Value, String> {
     static HTTP: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     let client = HTTP.get_or_init(|| reqwest::Client::builder()
         .no_proxy()
@@ -95,25 +96,36 @@ async fn request(url: &str, i: &Identity, path: &str, body: Value) -> Result<Val
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .expect("Friends HTTP client"));
-    let r = client.post(format!("{url}/v1/{path}"))
+    let started=std::time::Instant::now();
+    let mut event=crate::social_diagnostics::request(path,&body);
+    let response=client.post(format!("{url}/v1/{path}"))
         .timeout(Duration::from_secs(if path=="invites" {3} else {15}))
-        .bearer_auth(&i.token)
-        .json(&body)
-        .send()
-        .await
-        .map_err(|_| "Friends service is unreachable. Retrying automatically.")?;
-    let status = r.status();
-    let v: Value = r
-        .json()
-        .await
-        .map_err(|_| "Friends service returned an invalid response")?;
+        .header("X-Unbox-Request-Id",event["request"].as_str().unwrap_or(""))
+        .bearer_auth(&i.token).json(&body).send().await;
+    let r=match response {
+        Ok(r)=>r,
+        Err(e)=>{
+            event["failure"]=json!(if e.is_timeout(){"timeout"}else if e.is_connect(){"connect"}else{"request"});
+            event["elapsedMs"]=json!(started.elapsed().as_millis() as u64);
+            crate::social_diagnostics::append(&rt.root,event);
+            return Err("Friends service is unreachable. Retrying automatically.".into())
+        }
+    };
+    let status=r.status();event["httpStatus"]=json!(status.as_u16());
+    if let Some(ray)=r.headers().get("cf-ray").and_then(|v|v.to_str().ok()).filter(|s|s.len()<80&&s.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'-')){event["edgeRequest"]=json!(ray);}
+    let parsed=r.json::<Value>().await;
+    event["elapsedMs"]=json!(started.elapsed().as_millis() as u64);
+    let v=match parsed {
+        Ok(v)=>v,
+        Err(_)=>{event["failure"]=json!("invalid_response");crate::social_diagnostics::append(&rt.root,event);return Err("Friends service returned an invalid response".into())}
+    };
     if !status.is_success() {
-        return Err(v["error"]
-            .as_str()
-            .unwrap_or("Friends service unavailable")
-            .chars()
-            .take(160)
-            .collect());
+        event["failure"]=json!(crate::social_diagnostics::server_error(&v));
+        crate::social_diagnostics::append(&rt.root,event);
+        return Err(v["error"].as_str().unwrap_or("Friends service unavailable").chars().take(160).collect());
+    }
+    if matches!(path,"invites/transport"|"invites/relay"|"invites/send"|"invites/dismiss"|"room") {
+        event["ok"]=json!(true);crate::social_diagnostics::append(&rt.root,event);
     }
     Ok(v)
 }
@@ -180,25 +192,28 @@ fn game(rt: &Runtime) -> Option<std::path::PathBuf> {
     let profile:Value=serde_json::from_slice(&fs::read(dir.join("profile.json")).ok()?).ok()?;
     crate::game_dir(rt,&profile).ok()
 }
-fn game_status(rt: &Runtime, a: &Value) -> Value {
-    game(rt)
-        .and_then(|g| fs::read(g.join("unbox-world.json")).ok())
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        .filter(|s| {
-            s["updated"]
-                .as_u64()
-                .is_some_and(|n| now().saturating_sub(n) < 10000)
-                && s["accountName"] == a["name"]
-                && (a["type"] == "local" || s["accountUuid"] == a["uuid"])
-        })
-        .map(|mut world|{
+fn game_status(rt: &Runtime, a: &Value) -> Value { game_status_detail(rt,a).0 }
+fn game_status_detail(rt: &Runtime, a: &Value) -> (Value,&'static str) {
+    let Some(g)=game(rt) else{return (Value::Null,"not_playing")};
+    let Ok(bytes)=fs::read(g.join("unbox-world.json")) else{return (Value::Null,"bridge_missing")};
+    let Ok(raw)=serde_json::from_slice::<Value>(&bytes) else{return (Value::Null,"bridge_invalid")};
+    if !raw["updated"].as_u64().is_some_and(|n|now().saturating_sub(n)<10000){return (Value::Null,"bridge_stale")}
+    if raw["accountName"]!=a["name"] || (a["type"]!="local"&&raw["accountUuid"]!=a["uuid"]){return (Value::Null,"account_mismatch")}
+    let world=Some(raw).map(|mut world|{
             if world["room"].is_object(){
                 let id=rt.job.lock().unwrap()["profileId"].as_str().unwrap_or("").to_owned();
                 if let Ok(dir)=profile_dir(rt,&id){if let Ok(bytes)=fs::read(dir.join("profile.json")){if let Ok(p)=serde_json::from_slice::<Value>(&bytes){world["room"]["channel"]=json!(crate::versions::channel(&p));}}}
             }world
-        })
-        .unwrap_or(Value::Null)
+        }).unwrap_or(Value::Null);
+    (world,"fresh")
 }
+async fn log_mailbox(rt: &Runtime, result: &Value, a: &Value) {
+    let (world,bridge)=game_status_detail(rt,a);
+    let event=crate::social_diagnostics::mailbox(result,&world,bridge);let encoded=event.to_string();
+    let mut state=rt.social.lock().await;
+    if state.last_mailbox!=encoded{state.last_mailbox=encoded;drop(state);crate::social_diagnostics::append(&rt.root,event);}
+}
+
 fn player_uuids(world: &Value) -> Value {
     world["players"]
         .as_array()
@@ -239,24 +254,25 @@ async fn sync_inner(rt: &Runtime) -> Result<Value, String> {
         "Launcher"
     });
     b["players"] = player_uuids(&world);
-    let result = request(&url, &i, "sync", b.clone()).await;
+    let result = request(rt, &url, &i, "sync", b.clone()).await;
     let mut result = match result {
         Ok(v) => v,
         Err(e) if e == "Sign in to Unbox friends again" && a["type"]!="unbox" => {
             if a["type"] == "microsoft" {
-                let c = request(&url, &i, "challenge", json!({"id":i.id})).await?;
+                let c = request(rt, &url, &i, "challenge", json!({"id":i.id})).await?;
                 let challenge=c["challenge"].as_str().ok_or("Invalid verification challenge")?;
                 if c["verification"]=="player-certificate-v2"{
                     b["proof"]=auth::social_player_proof(rt,challenge,&i.id,&i.token).await?;
                 }else{auth::prove_social(rt,challenge).await?;}
             }
             b["id"] = json!(i.id);
-            request(&url, &i, "register", b.clone()).await?;
-            request(&url, &i, "sync", b).await?
+            request(rt, &url, &i, "register", b.clone()).await?;
+            request(rt, &url, &i, "sync", b).await?
         }
         Err(e) => return Err(e),
     };
 
+    log_mailbox(rt,&result,&a).await;
     result["connected"] = json!(true);
     result["updated"] = json!(now());
     result["hosting"] = json!(!world["room"].is_null());
@@ -273,7 +289,7 @@ async fn sync_inner(rt: &Runtime) -> Result<Value, String> {
         state.last_room != room || state.account_key != key(&a)
     };
     if changed {
-        request(&url, &i, "room", json!({"room":world["room"]})).await?;
+        request(rt, &url, &i, "room", json!({"room":world["room"]})).await?;
     }
     if key(&account(rt).await?) != key(&a) {
         return Err("Account changed. Reconnecting friends…".into());
@@ -328,19 +344,20 @@ async fn poll_invites(rt:&Runtime)->Result<(),String> {
             let encoded=signal.to_string();
             if id.len()!=36 || encoded.len()>4096 {continue}
             if rt.social.lock().await.route_sent.get(id)==Some(&encoded) {continue}
-            if request(&endpoint(rt)?,&identity,"invites/transport",signal.clone()).await.is_ok() {
+            if request(rt, &endpoint(rt)?,&identity,"invites/transport",signal.clone()).await.is_ok() {
                 let mut state=rt.social.lock().await;
                 if state.route_sent.len()>128 {state.route_sent.clear();}
                 state.route_sent.insert(id.into(),encoded);
             }
         }
     }
-    let result=request(&endpoint(rt)?,&identity,"invites",json!({})).await?;
+    let result=request(rt, &endpoint(rt)?,&identity,"invites",json!({})).await?;
+    log_mailbox(rt,&result,&a).await;
     if key(&account(rt).await?)!=key(&a){return Ok(())}
     let world=game_status(rt,&a);
     let room=world["room"].to_string();
     let changed=rt.social.lock().await.last_room!=room;
-    if changed {request(&endpoint(rt)?,&identity,"room",json!({"room":world["room"]})).await?;}
+    if changed {request(rt, &endpoint(rt)?,&identity,"room",json!({"room":world["room"]})).await?;}
     let mut s=rt.social.lock().await;
     if s.account_key!=key(&a){return Ok(())}
     s.last_room=room;s.view["invites"]=result["invites"].clone();s.view["transport"]=result["transport"].clone();
@@ -370,7 +387,7 @@ async fn assets_inner(rt: &Runtime, account_id: &str, op: &str, value: &str) -> 
         "equip-logo" => ("assets/equip", json!({"slot":"logo","item":if value.is_empty(){Value::Null}else{json!(value)}})),
         _ => return Err("Unknown asset action".into()),
     };
-    let result = request(&endpoint(rt)?, &account_identity(&a)?, path, body).await?;
+    let result = request(rt, &endpoint(rt)?, &account_identity(&a)?, path, body).await?;
     let mut state = rt.social.lock().await;
     if state.account_key == key(&a) { state.view["assets"] = result.clone(); }
     Ok(result)
@@ -409,11 +426,11 @@ async fn action(rt: &Runtime, op: &str, id: &str) -> Result<Value, String> {
             if world["room"].is_null() {
                 return Err("Open a singleplayer world before inviting friends".into());
             }
-            ("invites/send", json!({"id":id,"room":world["room"],"joinSecret":world["grants"][id]}))
+            ("invites/send", json!({"id":id,"room":world["room"],"joinSecret":world["grants"][id],"grantExpires":world["grantExpirations"][id]}))
         }
         _ => return Err("Unknown friend action".into()),
     };
-    request(&url, &i, path, b).await?;
+    request(rt, &url, &i, path, b).await?;
     sync_inner(rt).await
 }
 fn public_view(mut v:Value)->Value{if let Some(invites)=v["invites"].as_array_mut(){for i in invites{if let Some(o)=i.as_object_mut(){o.remove("join_secret");if let Some(room)=o.get_mut("room").and_then(Value::as_object_mut){room.remove("transport");}}}}v}
@@ -587,12 +604,37 @@ pub(crate) fn feedback_account(uuid: &str, microsoft: bool) -> Result<FeedbackAc
     Ok(FeedbackAccount { identity: identity(&feedback_key(uuid,microsoft))? })
 }
 pub(crate) async fn send_feedback(rt:&Runtime, account:&FeedbackAccount, report:Value)->Result<(),String>{
-    request(&endpoint(rt)?,&account.identity,"connection-feedback",report).await.map(|_|())
+    request(rt, &endpoint(rt)?,&account.identity,"connection-feedback",report).await.map(|_|())
 }
 #[cfg(test)]mod feedback_tests{
  use super::*;
  #[test]fn feedback_reuses_registered_identity_namespace(){
   assert_eq!(feedback_key("001122",true),"msa-001122");
   assert_eq!(feedback_key("001122",false),"local-001122");
+ }
+}
+
+#[cfg(test)] mod signaling_request_tests {
+ use super::*;
+ use std::io::{Read,Write};
+ #[tokio::test] async fn signaling_logs_http_rejections_invalid_responses_and_connection_errors(){
+  let root=std::env::temp_dir().join(format!("unbox-signaling-request-{}",uuid::Uuid::new_v4()));
+  let rt=Runtime{root:root.clone(),resources:root.clone(),job:Default::default(),auth:Default::default(),social:Default::default()};
+  let identity=Identity{id:uuid::Uuid::new_v4().to_string(),token:"PRIVATE_BEARER".into()};
+  let body=json!({"id":uuid::Uuid::new_v4().to_string(),"attempt":uuid::Uuid::new_v4().to_string(),"side":"host","offer":{"candidates":[{"kind":"udp","host":"203.0.113.42","port":45678}]},"joinSecret":"PRIVATE_SECRET"});
+  for (status,response,expected) in [(200,r#"{"ok":true}"#,""),(404,r#"{"error":"Invitation expired"}"#,"invitation_expired"),(409,r#"{"error":"Connection attempt expired"}"#,"attempt_expired"),(400,r#"{"error":"Invalid transport IPv6"}"#,"invalid_address"),(502,"<html>PRIVATE_SERVER_BODY</html>","invalid_response")] {
+   let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();let address=listener.local_addr().unwrap();
+   let server=std::thread::spawn(move||{let (mut stream,_)=listener.accept().unwrap();stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();let mut bytes=Vec::new();let mut b=[0u8;1];while !bytes.ends_with(b"\r\n\r\n"){stream.read_exact(&mut b).unwrap();bytes.push(b[0]);}
+    let headers=String::from_utf8(bytes).unwrap();let size=headers.lines().find_map(|l|l.to_lowercase().strip_prefix("content-length: ").and_then(|n|n.parse::<usize>().ok())).unwrap_or(0);let mut payload=vec![0;size];stream.read_exact(&mut payload).unwrap();
+    write!(stream,"HTTP/1.1 {status} Result\r\nContent-Length: {}\r\nContent-Type: application/json\r\nCF-Ray: abc123-test\r\nConnection: close\r\n\r\n{response}",response.len()).unwrap();});
+   let result=request(&rt,&format!("http://{address}"),&identity,"invites/transport",body.clone()).await;server.join().unwrap();assert_eq!(result.is_ok(),status==200);
+   let log=fs::read_to_string(root.join("logs/unbox-signaling.jsonl")).unwrap();let event:Value=serde_json::from_str(log.lines().last().unwrap()).unwrap();
+   assert_eq!(event["httpStatus"],status);assert_eq!(event["edgeRequest"],"abc123-test");if !expected.is_empty(){assert_eq!(event["failure"],expected);}
+   for secret in ["PRIVATE_BEARER","PRIVATE_SECRET","PRIVATE_SERVER_BODY","203.0.113.42","45678"]{assert!(!log.contains(secret));}
+  }
+  let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();let address=listener.local_addr().unwrap();drop(listener);
+  assert!(request(&rt,&format!("http://{address}"),&identity,"invites/transport",body).await.is_err());
+  let log=fs::read_to_string(root.join("logs/unbox-signaling.jsonl")).unwrap();let event:Value=serde_json::from_str(log.lines().last().unwrap()).unwrap();assert_eq!(event["failure"],"connect");
+  fs::remove_dir_all(root).unwrap();
  }
 }

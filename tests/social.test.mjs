@@ -157,3 +157,57 @@ test('VoxLink old-client capability and expired attempts fail closed without rem
   db.sql.prepare('UPDATE invites SET expires=? WHERE id=?').run(Date.now()-1,id);assert.equal((await send(db,guest,'invites/transport',req)).status,404);
  }finally{db.sql.close()}
 });
+
+test('resending a live grant preserves both offers, invitation identity, expiry and pending relay',async()=>{
+ const db=database(),host=player('Host'),guest=player('Guest');
+ try{
+  await register(db,host);await register(db,guest);await befriend(db,host,guest);
+  const room={...sampleRoom(),network:'voxlink-v1'},joinSecret='c'.repeat(64),body={id:guest.id,room,joinSecret};
+  assert.equal((await send(db,host,'invites/send',body)).status,200);
+  const first=(await send(db,guest,'invites')).invites[0],attempt=crypto.randomUUID();
+  const offer={candidates:[{kind:'udp',host:'8.8.8.8',port:45000,slot:0,range:0}]};
+  for(const [who,side] of [[guest,'guest'],[host,'host']])assert.equal((await send(db,who,'invites/transport',{id:first.id,attempt,side,offer})).status,200);
+  assert.equal((await send(db,guest,'invites/relay',{id:first.id})).status,200);
+  const before=(await send(db,guest,'invites')).invites[0];
+  for(let n=0;n<3;n++)assert.equal((await send(db,host,'invites/send',{...body,room:{...room,name:'Renamed world'}})).status,200);
+  const after=(await send(db,guest,'invites')).invites[0];
+  assert.equal(after.id,first.id);assert.equal(after.expires,first.expires);assert.equal(after.join_secret,joinSecret);
+  assert.deepEqual(after.room.transport,before.room.transport);assert.equal(after.relay_requested,1);assert.equal(after.room.name,'Renamed world');
+  assert.equal((await send(db,guest,'invites/relay',{id:first.id})).status,200);
+  assert.equal((await send(db,host,'invites/transport',{id:first.id,attempt,side:'host',offer})).status,200);
+  assert.equal(db.sql.prepare('SELECT count(*) n FROM invites').get().n,1);
+ }finally{db.sql.close()}
+});
+test('changed room, changed grant, expiry, dismissal and host exit still invalidate invitations',async()=>{
+ const db=database(),host=player('Host'),guest=player('Guest');
+ try{
+  await register(db,host);await register(db,guest);await befriend(db,host,guest);
+  let body={id:guest.id,room:{...sampleRoom(),network:'voxlink-v1'},joinSecret:'c'.repeat(64)};
+  const invite=async()=>{assert.equal((await send(db,host,'invites/send',body)).status,200);return (await send(db,guest,'invites')).invites[0]};
+  let old=await invite();
+  for(const reason of ['room','secret','expired','dismiss','exit']){
+   if(reason==='room')body={...body,room:{...body.room,id:crypto.randomUUID()}};
+   if(reason==='secret')body={...body,joinSecret:'d'.repeat(64)};
+   if(reason==='expired')db.sql.prepare('UPDATE invites SET expires=0').run();
+   if(reason==='dismiss')await send(db,guest,'invites/dismiss',{id:old.id});
+   if(reason==='exit')await send(db,host,'room',{room:null});
+   const next=await invite();assert.notEqual(next.id,old.id,reason);
+   assert.equal((await send(db,guest,'invites/relay',{id:old.id})).status,404,reason);old=next;
+  }
+ }finally{db.sql.close()}
+});
+test('recreated invitations cannot outlive the host grant; legacy senders retain the bounded TTL',async()=>{
+ const db=database(),host=player('Host'),guest=player('Guest');
+ try{
+  await register(db,host);await register(db,guest);await befriend(db,host,guest);
+  const grantExpires=Date.now()+60000,body={id:guest.id,room:sampleRoom(),joinSecret:'b'.repeat(64),grantExpires};
+  for(let n=0;n<2;n++){
+   assert.equal((await send(db,host,'invites/send',body)).status,200);
+   const i=(await send(db,guest,'invites')).invites[0];assert.equal(i.expires,grantExpires);
+   await send(db,guest,'invites/dismiss',{id:i.id});
+  }
+  assert.equal((await send(db,host,'invites/send',{...body,grantExpires:0})).status,400);
+  const before=Date.now();assert.equal((await send(db,host,'invites/send',{...body,grantExpires:Date.now()+3600000})).status,200);
+  const i=(await send(db,guest,'invites')).invites[0];assert.ok(i.expires>=before+300000&&i.expires<=Date.now()+300000);
+ }finally{db.sql.close()}
+});

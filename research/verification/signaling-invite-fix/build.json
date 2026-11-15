@@ -1,0 +1,10 @@
+{
+  "base": "0.2.27",
+  "diagnosticsRevision": "signaling-1",
+  "beta26_3": {
+    "unbox-client-26.3-beta.jar": "c7cbb1d334bd491c7538891538fa9abb49aa88f3194f96e7757e5a01d99856f6",
+    "unbox-client-neoforge-26.3-beta.jar": "3e42e20f532adb79f0745bf7f7a6f7aedbc6926014ae3c39244f4bcef4319492"
+  },
+  "stableUnchanged": true,
+  "beta12111Unchanged": true
+}
