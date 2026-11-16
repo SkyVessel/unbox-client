@@ -3,14 +3,14 @@
 from pathlib import Path
 import argparse,json,os,shutil,subprocess,datetime
 ROOT=Path(__file__).resolve().parents[1]
-p=argparse.ArgumentParser();p.add_argument('--loader',choices=['fabric','neoforge'],default='fabric');p.add_argument('--manual',action='store_true');p.add_argument('--theme',type=int,choices=[1,2],default=1);p.add_argument('--checks-only',action='store_true');p.add_argument('--layout-checks',action='store_true');p.add_argument('--hud-checks',action='store_true');p.add_argument('--polish-checks',action='store_true');p.add_argument('--name');p.add_argument('--gui-scale',type=int,default=0);p.add_argument('--width',type=int,default=960);p.add_argument('--height',type=int,default=540);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--client-jar',type=Path);p.add_argument('--loader',choices=['fabric','neoforge'],default='fabric');p.add_argument('--manual',action='store_true');p.add_argument('--theme',type=int,choices=[1,2],default=1);p.add_argument('--checks-only',action='store_true');p.add_argument('--layout-checks',action='store_true');p.add_argument('--hud-checks',action='store_true');p.add_argument('--polish-checks',action='store_true');p.add_argument('--name');p.add_argument('--gui-scale',type=int,default=0);p.add_argument('--width',type=int,default=960);p.add_argument('--height',type=int,default=540);a=p.parse_args()
 run=ROOT/'.cache/solid-ui'/('manual-'+datetime.datetime.now().strftime('%Y%m%d-%H%M%S') if a.manual else a.name or 'check-'+datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))
 if run.exists():raise SystemExit('Use a fresh run name')
 (run/'mods').mkdir(parents=True)
 (run/'config').mkdir();(run/'config/unbox.properties').write_text('ui.theme='+str(a.theme)+'\n')
 if a.loader=='neoforge':
  (run/'config/fml.toml').write_text('earlyWindowControl = false\n')
-shutil.copy2(ROOT/'src-tauri/resources'/('unbox-client'+('-neoforge' if a.loader=='neoforge' else '')+'-26.3.jar'),run/'mods/unbox-client.jar')
+shutil.copy2(a.client_jar or ROOT/'src-tauri/resources'/('unbox-client'+('-neoforge' if a.loader=='neoforge' else '')+'-26.3.jar'),run/'mods/unbox-client.jar')
 lock=json.loads((ROOT/'src-tauri/resources'/('neoforge-performance-lock-26.3.json' if a.loader=='neoforge' else 'performance-lock-26.3.json')).read_text())
 for item in lock:
  if not a.manual and item['slug']=='dynamic-fps':continue
@@ -52,4 +52,5 @@ with (run/'launch.log').open('w') as log:
  try:code=proc.wait(timeout=360)
  except subprocess.TimeoutExpired:proc.terminate();code=124
 print('exit',code,'checks',(run/'solid-proof/checks.json').exists())
-if not (run/'solid-proof/checks.json').exists():raise SystemExit(1)
+report=run/'solid-proof/checks.json'
+if not report.exists() or not json.loads(report.read_text()).get('passed',False):raise SystemExit(1)

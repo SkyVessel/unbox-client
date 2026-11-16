@@ -43,13 +43,13 @@ public final class UnboxHomeScreen extends Screen {
             add(logicalWidth-45,15,30,28,"Return to game","close",this::onClose);
         }else{
             var window=minecraft.getWindow();double density=Math.sqrt(Math.min(1,window.getGuiScale()/(double)Math.max(1,window.calculateScale(0,false))));
-            var layout=new SolidLayout("title",window.getWidth(),window.getHeight(),density);
+            var layout=new ClassicLayout(window.getWidth(),window.getHeight(),density);
             scale=(float)(layout.pixels/window.getGuiScale());logicalWidth=(int)Math.round(layout.width);logicalHeight=(int)Math.round(layout.height);
             centerX=layout.x(766,314);logoY=layout.y(766,170);
             add(26,32,82,42,"Friends","",()->minecraft.setScreen(new FriendsScreen(this)));
             add(centerX-190,logoY+144,380,85,"SINGLEPLAYER","",()->minecraft.setScreen(new SelectWorldScreen(this)));
             add(centerX-190,logoY+233,380,85,"MULTIPLAYER","",()->minecraft.setScreen(new MultiplayerHubScreen(this)));
-            add(24,logicalHeight-95,64,46,"Quit game","close",()->minecraft.stop());
+            add(logicalWidth-74,28,48,46,"Quit game","close",()->minecraft.stop());
             add(centerX+66,logoY+334,124,78,"Client Mods","mods",()->minecraft.setScreen(new UnboxScreen(this)));
             add(centerX-62,logoY+334,124,78,"Skins","armor",()->minecraft.setScreen(new SkinLibraryScreen(this)));
             add(centerX-190,logoY+334,124,78,"Game settings","settings",()->minecraft.setScreen(new OptionsScreen(this,minecraft.options,false)));

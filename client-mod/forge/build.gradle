@@ -31,6 +31,7 @@ dependencies {
 }
 def generated = file('../build/sources-forge-' + mc)
 tasks.register('compatibleSources', Exec) {
+    inputs.files(fileTree('../src/classic/java'))
     workingDir '../..'
     commandLine 'python3', 'scripts/prepare-version-sources.py', mc, 'forge'
     inputs.files(fileTree('../src/main/java'), fileTree('../src/forge/java'), fileTree('../src/' + mc + '/java'), file('../../scripts/prepare-version-sources.py'))

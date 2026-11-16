@@ -39,6 +39,7 @@ loom {
 }
 def generated = file('build/sources-fabric-' + mc)
 tasks.register('compatibleSources', Exec) {
+    inputs.files(fileTree('src/classic/java'))
     workingDir '..'
     commandLine 'python3', 'scripts/prepare-version-sources.py', mc, 'fabric'
     inputs.files(fileTree('src/main/java'), fileTree('src/fabric/java'), fileTree('src/' + mc + '/java'), fileTree('src/' + mc + '/fabric/java'), file('../scripts/prepare-version-sources.py'))

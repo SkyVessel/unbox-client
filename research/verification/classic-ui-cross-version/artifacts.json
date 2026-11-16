@@ -1,0 +1,6 @@
+{
+  "client-mod/build/fabric-1.21.11/libs/unbox-client-0.2.20-1.21.11-fabric.jar": "d57f21db6f0d0ca40576f99070606dda24afbcfc3cbb82e8115a7f6b16c30f44",
+  "client-mod/build/fabric-1.20.1/libs/unbox-client-0.2.20-1.20.1-fabric.jar": "92288882ab14deb881f250bc2e565552a9dccfa2ee39b38e8e4037f3dec61303",
+  "src-tauri/resources/unbox-client-26.3-beta.jar": "29fcb01d14737bd1d22f512c2cb0805842d86d6fabba8a5a93f73b887f715d16",
+  "src-tauri/resources/unbox-client-neoforge-26.3-beta.jar": "79dffacd6a6b19739174a2502204e330945cb13e2bed90ddd016597f619ca2bf"
+}

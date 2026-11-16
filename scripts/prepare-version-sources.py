@@ -18,6 +18,13 @@ def prepare(version,loader):
     shutil.rmtree(target,ignore_errors=True)
     target.mkdir(parents=True)
     sources=[*(ROOT/'client-mod/src/main/java').rglob('*.java'),*(ROOT/f'client-mod/src/{loader}/java').rglob('*.java')]
+    classic=ROOT/'client-mod/src/classic/java'
+    classic_enabled=version in ('1.21.11','26.3','1.20.1')
+    if classic_enabled:
+        names={p.name for p in sources}
+        sources += [p for p in classic.glob('*.java') if p.name not in names]
+        if version=='1.20.1':
+            sources += [ROOT/'client-mod/src/26.3/java'/name for name in ('PvpModules.java','PvpSettings.java')]
     names={p.name for p in sources}
     if version=='1.21.11':
         sources += [p for p in (ROOT/'client-mod/src/26.3/java').glob('*.java') if p.stem in solid_backport.FILES and p.name not in names]
@@ -27,7 +34,11 @@ def prepare(version,loader):
         native_override=ROOT/'client-mod/src'/version/loader/'java'/source.name
         if native_override.exists():override=native_override
         if version=='1.21.11' and not override.exists() and source.stem in solid_backport.FILES:override=ROOT/'client-mod/src/26.3/java'/source.name
+        if classic_enabled and (classic/source.name).exists() and not (version=='1.20.1' and source.name=='PanelStyle.java'):
+            override=classic/source.name
         text=(override if override.exists() else source).read_text()
+        if version=='1.20.1' and source.name=='UnboxScreen.java':
+            text=text.replace('float opacity=1;renderedOpacity=opacity;', 'float opacity=editing?1:entrance.frame();renderedOpacity=opacity;')
         if version in ('1.21.11','26.3'):
             if source.name=='UnboxClient.java':
                 text=text.replace('TestStartupDiagnostics.tick(client);','UiWarmup.tick(client);TestStartupDiagnostics.tick(client);')

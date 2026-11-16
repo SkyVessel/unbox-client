@@ -19,7 +19,7 @@ class BackportSources(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        for folder in ('main', 'fabric', 'neoforge', '1.21.11', '1.20.1', '26.3'):
+        for folder in ('main', 'fabric', 'neoforge', '1.21.11', '1.20.1', '26.3', 'classic'):
             shutil.copytree(ROOT / 'client-mod/src' / folder, self.root / 'client-mod/src' / folder)
         ports.ROOT = self.root
 
@@ -50,11 +50,14 @@ class BackportSources(unittest.TestCase):
                 self.assertNotIn('SolidScreen.java',older)
                 self.assertNotIn('SolidUiChecks.tick',older['UnboxClient.java'])
                 self.assertNotIn('extends SolidScreen',older['SkinLibraryScreen.java'])
-            self.assertIn('extends SolidScreen',current['UnboxHomeScreen.java'])
+            self.assertIn('new ClassicLayout(',current['UnboxHomeScreen.java'])
             self.assertIn('SolidUiChecks.tick',current['UnboxClient.java'])
+            self.assertNotIn('extends SolidScreen',current['SkinLibraryScreen.java'])
+            self.assertIn('new String[]{"Survival","PvP"}:new String[]{"Survival"}',current['UnboxScreen.java'])
+            self.assertIn('logicalWidth-74,28',current['UnboxHomeScreen.java'])
             self.assertIn('SolidTheme.opacity()>=1',current['SolidScreen.java'])
             port=self.sources(ports.prepare('1.21.11',loader))
-            self.assertIn('extends SolidScreen',port['UnboxHomeScreen.java'])
+            self.assertIn('new ClassicLayout(',port['UnboxHomeScreen.java'])
             self.assertIn('return false;',current['PvpModules.java'])
             self.assertEqual('ViewmodelMixin.java' in port,loader=='fabric')
             self.assertIn('"Background",false',current['ModOptions.java'])

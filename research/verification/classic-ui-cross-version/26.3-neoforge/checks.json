@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "checks": [
+    "Classic title",
+    "Title actions retained",
+    "No server rail",
+    "Quit in upper right",
+    "Classic friends page",
+    "Classic skin page",
+    "Skin actions retained",
+    "Classic module cards",
+    "Fabric PvP category",
+    "Only requested catalogue tabs",
+    "Own settings panel",
+    "Back returns to list",
+    "HUD entry retained",
+    "List has overflow",
+    "Smooth scroll reaches bounded end",
+    "Smooth scroll reaches start"
+  ]
+}

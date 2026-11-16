@@ -14,7 +14,7 @@ public final class UiTransition {
     private static Snapshot snapshot;private static int width,height;private static long started,requested;
     private static Screen target;
     public static boolean active(){return snapshot!=null;}
-    private static boolean own(Screen s){return s instanceof SolidScreen||s instanceof UnboxScreen;}
+    private static boolean own(Screen s){return s instanceof SolidScreen||s instanceof UnboxScreen||s instanceof UnboxHomeScreen||s instanceof FriendsScreen||s instanceof SkinLibraryScreen;}
     public static void open(Screen next){
         var mc=Minecraft.getInstance();if(next==mc.gui.screen()||(!own(next)&&!own(mc.gui.screen())))return;
         release();if(SolidTheme.reduced()||!own(mc.gui.screen())&&mc.level==null)return;

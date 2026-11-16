@@ -51,7 +51,7 @@ public class UnboxScreen extends Screen {
         int physicalWidth=minecraft.getWindow().getGuiScaledWidth(),physicalHeight=minecraft.getWindow().getGuiScaledHeight();
         var window=minecraft.getWindow();
         double density=Math.sqrt(Math.min(1,window.getGuiScale()/(double)Math.max(1,window.calculateScale(0,false))));
-        var layout=new SolidLayout("mods",window.getWidth(),window.getHeight(),density);
+        var layout=new ClassicLayout(window.getWidth(),window.getHeight(),density);
         // Use the same outer frame as the list; settings retain their compact row metrics.
         double metrics=Math.max(1.25,Math.min(1.4/layout.pixels,(layout.width-428)/760));
         menuScale=editing?1:(float)(layout.pixels*physicalWidth/window.getWidth()*metrics);
@@ -68,7 +68,7 @@ public class UnboxScreen extends Screen {
         search=addRenderableWidget(new EditBox(font,left+pw-207,sy+7,179,20,PanelStyle.text("Search mods")));
         search.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());search.setBordered(false);search.setTextShadow(false);search.setHint(PanelStyle.text("Search mods..."));search.setValue(query);
         search.setResponder(s->{query=s;scroll=0;refreshGrid();});
-        String[] cats=PvpModules.available()?new String[]{"Survival","PvP","Favorites"}:new String[]{"Survival","Favorites"};
+        String[] cats=PvpModules.available()?new String[]{"Survival","PvP"}:new String[]{"Survival"};
         int x=left+18;for(String cat:cats){int w=76;Action b=button(x,sy,w,29,cat,()->{category=cat;scroll=0;init();});b.selected=cat.equals(category);x+=w+4;}
         bodyTop=top+108;bodyBottom=top+ph-31;refreshGrid();
     }
@@ -266,7 +266,7 @@ public class UnboxScreen extends Screen {
             PanelStyle.round(g,left+pw-218,top+62,200,29,6,0x993b3b40);
             if(content.isEmpty())PanelStyle.center(g,"No matching mods",width/2,top+180,PanelStyle.MUTED);
         }else {
-            PanelStyle.icon(g,VectorModsScreen.iconFor(detail),left+83,top+16,24,PanelStyle.ACCENT);PanelStyle.label(g,ModOptions.mod(detail).title().toUpperCase(Locale.ROOT),left+118,top+16,PanelStyle.TEXT);PanelStyle.label(g,ModOptions.mod(detail).hint(),left+118,top+32,PanelStyle.MUTED);
+            PanelStyle.icon(g,ClassicIcons.iconFor(detail),left+83,top+16,24,PanelStyle.ACCENT);PanelStyle.label(g,ModOptions.mod(detail).title().toUpperCase(Locale.ROOT),left+118,top+16,PanelStyle.TEXT);PanelStyle.label(g,ModOptions.mod(detail).hint(),left+118,top+32,PanelStyle.MUTED);
             if(!detail.equals("performance"))PanelStyle.round(g,left+pw-205,top+60,187,29,5,0x993b3b40);
             int rightWidth=Math.max(192,pw/3),rowWidth=detail.equals("performance")?pw-36:pw-rightWidth-47;
             g.enableScissor(left+17,bodyTop,left+pw-17,bodyBottom);
@@ -307,7 +307,7 @@ public class UnboxScreen extends Screen {
         else if(ClientHud.IDS.contains(detail)){
             int[] size=ClientHud.size(detail,true);float fit=Math.min(1.8f,Math.min((w-28f)/Math.max(1,size[0]*ClientHud.scale(detail)*ClientHud.unit()),(h-90f)/Math.max(1,size[1]*ClientHud.scale(detail)*ClientHud.unit())));g.enableScissor(x+8,y+36,x+w-8,y+h-38);g.pose().pushMatrix();g.pose().translate(x+(w-size[0]*ClientHud.scale(detail)*ClientHud.unit()*fit)/2f,y+60);g.pose().scale(fit);ClientHud.draw(g,detail,0,0,true);g.pose().popMatrix();g.disableScissor();PanelStyle.label(g,"Click preview to edit HUD layout",x+14,y+h-28,PanelStyle.MUTED);
         }else {
-            if(!detail.equals("chat"))PanelStyle.icon(g,VectorModsScreen.iconFor(detail),x+w/2-16,y+70,PanelStyle.ACCENT);
+            if(!detail.equals("chat"))PanelStyle.icon(g,ClassicIcons.iconFor(detail),x+w/2-16,y+70,PanelStyle.ACCENT);
             List<String> notes=switch(detail){
                 case "particles"->List.of("Changes affect new particles.","Existing particles fade normally.");
                 case "inventory"->List.of("Powered by Inventory Profiles Next.","Use inventory buttons to sort.","Advanced: keybinds and sort rules.","These toggles are managed by Unbox.");
@@ -371,7 +371,7 @@ public class UnboxScreen extends Screen {
         Card(int x,int y,int w,int h,ModOptions.Mod mod){super(x,y,w,h,PanelStyle.text(mod.title()));this.mod=mod;}
         @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float d){
             PanelStyle.round(g,getX(),getY(),width,height+30,7,PanelStyle.mix(0x9926262a,0xc33a3a40,hover.to(isHoveredOrFocused()?1:0)));
-            PanelStyle.icon(g,VectorModsScreen.iconFor(mod.id()),getX()+width/2-23,getY()+Math.max(20,(height-65)/2),46,0xffeef0f2);
+            PanelStyle.icon(g,ClassicIcons.iconFor(mod.id()),getX()+width/2-23,getY()+Math.max(20,(height-65)/2),46,0xffeef0f2);
             String title=mod.title();while(title.length()>2&&PanelStyle.width(title)>width-16)title=title.substring(0,title.length()-2)+"…";PanelStyle.center(g,title,getX()+width/2,getY()+height-25,PanelStyle.TEXT);
             if(isFocused())PanelStyle.outline(g,getX(),getY(),width,height,PanelStyle.ACCENT);
         }
