@@ -2,9 +2,11 @@
 
 **A Minecraft Java client focused on survival quality-of-life mods, performance optimization, and easier multiplayer with friends.**
 
-Unbox Client combines a desktop launcher with native Fabric and NeoForge in-game modules for **Minecraft Java 26.1 / 26.1.2**. The goal is to make survival play smoother and help friends share a consistent modded setup without manually matching every file. The interface is English; product and research documents are Chinese.
+Unbox Client combines a desktop launcher with native Fabric and NeoForge in-game modules for **Minecraft Java 26.1 / 26.1.2 / 26.3**, with additional Beta profiles for 1.21.11, 1.20.1 and 1.8.9. The goal is to make survival play smoother and help friends share a consistent modded setup without manually matching every file. The interface is English; product and research documents are Chinese.
 
 **Status: early testing release, under active development.** Local launcher and client-mod functionality are implemented. Friend accounts and invitations are deployed on Cloudflare Free. LAN-first joining with e4mc fallback passed a two-instance test on one Mac; Fabric / NeoForge shared environments cache gameplay JARs and ZIP resource/shader packs in separate friend profiles. Independent-network testing and full modpack/configuration synchronization remain outstanding. See [implementation status](IMPLEMENTATION.md) for verification and limitations. No FPS advantage over other clients is claimed.
+
+The local development trunk is `main`. Its Glass desktop includes shared profiles, Friends messaging and Modrinth browsing. The new collaboration services have local test coverage and require a separate production deployment. See the [integration inventory](docs/Unbox主干整合清单.md).
 
 ## Focus
 

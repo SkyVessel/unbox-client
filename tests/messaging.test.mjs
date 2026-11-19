@@ -77,5 +77,6 @@ test('shared profiles preserve beta channels and reject unsupported environments
   assert.equal(snapshot(value).channel,'beta');
   if(!version.startsWith('26.'))assert.throws(()=>snapshot({...value,channel:'stable'}));
  }
+ assert.equal(snapshot({...profile(),version:'1.8.9',loader:'forge'}).channel,'beta');
  assert.equal(snapshot(profile()).channel,'stable');assert.throws(()=>snapshot({...profile(),channel:'beta',loader:'vanilla'}));
 });

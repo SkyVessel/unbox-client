@@ -15,7 +15,7 @@
 | 根目录 `outputs/unbox-glass-test/source/` | 独立测试应用源码在未跟踪的输出目录，沿用 0.2.21。预览脚本使用了截图中的 Duel Club／1.8.9，组件实现对应的底部选择器与右侧导航 | 新桌面外观与交互来源。按组件迁入，正式账号、启动器和更新器沿用功能基线 |
 | 根目录 `outputs/desktop-ui-handoff-2026-11-17/` | 从 `9e8c74c` 生成的累计桌面交接，58 个前端变更文件。classic 树已吸收并扩展此成果 | 查漏与溯源。旧增量 `profile-modlist.patch`、累计前端补丁和后端参考补丁均不再向 classic 整包重打 |
 
-桌面视觉依据为[用户提供的 3840×2160 参考图](../design/client-glass-preview/home-user-reference-2026-11-19.png)。[Glass II 设计目录](../design/client-glass-preview/v2/)另有 Home、Mods、Packs、Shaders、News、Explore、Friends、Skins 八张导出图。[本地实现预览](../outputs/unbox-glass-test/preview/)可核对实际组件。截图中的 Profile 名、版本和登录状态是示例，界面读取当前用户的真实状态。
+桌面视觉依据为[用户提供的 3840×2160 参考图](../design/client-glass-preview/home-user-reference-2026-11-19.png)。原工作树的 `design/client-glass-preview/v2/`另有 Home、Mods、Packs、Shaders、News、Explore、Friends、Skins 八张导出图。原工作树的 `outputs/unbox-glass-test/preview/` 存有原型预览，主干整合后的实际画面见[Glass 验收截图](../design/validation/glass-integration-2026-11-19/)。截图中的 Profile 名、版本和登录状态是示例，界面读取当前用户的真实状态。
 
 ## 功能盘点与取舍
 

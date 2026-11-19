@@ -15,7 +15,7 @@ test('invitation timeout and Hide preserve the world; launcher and game share re
    if(cmd==='social_action'){window.__socialActions.push(args.op);window.__view.seenInvites.push(args.id);return structuredClone(window.__view)}
    if(cmd==='status')return {busy:false,stage:'Idle'};if(cmd==='read_modules')return {};return [];
   }};
- });await p.goto(url);await p.locator('.invitation-popup').waitFor();assert.equal(await p.locator('.world-invite').count(),1);
+ });await p.goto(url);await p.locator('.home-modes').getByText('Mods',{exact:true}).click();await p.locator('.invitation-popup').waitFor();assert.equal(await p.locator('.world-invite').count(),1);
  await p.clock.fastForward(16000);await p.waitForFunction(()=>document.querySelectorAll('.invitation-popup').length===0);assert.equal(await p.locator('.world-invite').count(),1);assert.deepEqual(await p.evaluate(()=>window.__socialActions),[]);
  await p.evaluate(()=>{window.__view.invites[0].id='two'});await p.clock.fastForward(1100);await p.locator('.invitation-popup').waitFor();await p.locator('.invitation-popup').getByRole('button',{name:'Hide',exact:true}).click();assert.equal(await p.locator('.world-invite').count(),1);assert.deepEqual(await p.evaluate(()=>window.__socialActions),['hide']);
  await p.evaluate(()=>{window.__view.invites[0].id='three';window.__view.seenInvites.push('three')});await p.clock.fastForward(1100);assert.equal(await p.locator('.invitation-popup').count(),0);assert.equal(await p.locator('.world-invite').count(),1);
@@ -34,11 +34,11 @@ test('recent friend profile shows an avatar and refreshes an existing slot after
    if(cmd==='news_list')return [];return [];
   }};
  });await p.goto(url);
- await p.locator('.profile-friend-avatar img').waitFor();assert.equal(await p.locator('.profile-page .profile-item').count(),2);
- const badge=p.locator('.profile-friend-avatar');const button=p.locator('.profile-item:has(.profile-friend-avatar)');const b=await badge.boundingBox(),r=await button.boundingBox();assert.ok(b.x>r.x+r.width/2&&b.y<r.y+r.height/2);
+ await p.getByLabel('Switch profile').click();await p.locator('.picker-owner').waitFor();assert.equal(await p.locator('.picker-item').count(),2);
+ const badge=p.locator('.picker-owner');const button=p.locator('.picker-item:has(.picker-owner)');const b=await badge.boundingBox(),r=await button.boundingBox();assert.ok(b.x>r.x+r.width/2&&b.y>=r.y&&b.y+b.height<=r.y+r.height);
  await button.click();await p.waitForFunction(()=>window.__state.selected==='friend-profile');
  await p.evaluate(()=>{window.__state.profiles[1]={...window.__state.profiles[1],name:'Last played · Builder',version:'26.3',loader:'neoforge'};window.__job={busy:true,stage:'Playing',profileId:'friend-profile'}});
- await p.getByRole('button',{name:'Last played · Builder · neoforge 26.3',exact:true}).waitFor();assert.equal(await p.locator('.profile-page .profile-item').count(),2);
+ await p.getByLabel('Switch profile').click();await p.getByRole('button',{name:'Last played · Builder · neoforge 26.3',exact:true}).waitFor();assert.equal(await p.locator('.picker-item').count(),2);
  await p.screenshot({path:'.cache/friend-profile-desktop.png'});await p.setViewportSize({width:1000,height:720});await p.screenshot({path:'.cache/friend-profile-small.png'});
  const small=await badge.boundingBox();assert.ok(small.x>=0&&small.x+small.width<=1000&&small.y>=0&&small.y+small.height<=720);
  await p.close();

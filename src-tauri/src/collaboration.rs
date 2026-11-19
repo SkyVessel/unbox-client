@@ -58,11 +58,11 @@ async fn message(rt:&Runtime,scope:&str,args:&Value)->Result<Value,String>{let t
 async fn apply(rt:&Runtime,scope:&str,value:&Value,id:Option<&str>)->Result<Value,String>{
  if !pending(rt,scope,value).is_empty(){return Err("Review unverified mods before syncing.".into())}
  if rt.job.lock().unwrap()["busy"]==true{return Err("Close Minecraft before applying a profile".into())}
- let version=value["version"].as_str().ok_or("Missing version")?;let loader=value["loader"].as_str().ok_or("Missing loader")?;if !crate::versions::profile_supported(version,loader,value["channel"].as_str().unwrap_or("stable")){return Err("Unsupported environment".into())}
+ let version=value["version"].as_str().ok_or("Missing version")?;let loader=value["loader"].as_str().ok_or("Missing loader")?;if !crate::versions::profile_supported(version,loader,crate::versions::channel(value)){return Err("Unsupported environment".into())}
  let before=id.map(|id|fingerprint(rt,id)).transpose()?;
  let local=id.map(str::to_owned).unwrap_or_else(||uuid::Uuid::new_v4().to_string());let dir=profile_dir(rt,&local)?;let stage_id=uuid::Uuid::new_v4().to_string();let stage=profile_dir(rt,&stage_id)?;
  let mut p=if id.is_some(){crate::catalog::writable(rt,&local)?}else{json!({})};let previous=p.clone();
- for key in ["name","version","loader","icon","channel"]{p[key]=value[key].clone();}p["id"]=json!(stage_id);atomic(&stage.join("profile.json"),&serde_json::to_vec(&p).unwrap())?;
+ for key in ["name","version","loader","icon"]{p[key]=value[key].clone();}p["channel"]=json!(crate::versions::channel(value));p["id"]=json!(stage_id);atomic(&stage.join("profile.json"),&serde_json::to_vec(&p).unwrap())?;
  let result=async{
   for m in value["mods"].as_array().ok_or("Invalid mod list")?{
    let plan=crate::catalog::make_plan_version(rt,&stage_id,"Mods",m["projectId"].as_str().ok_or("Invalid project")?,Some(m["versionId"].as_str().ok_or("Invalid version")?.into())).await?;

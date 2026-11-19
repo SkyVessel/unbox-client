@@ -274,3 +274,9 @@
 - 图二 Bookshelf / Resourcify / Spatial GUI / Effortless Building / Block Shapes / Performance 恢复旧图标；原先圈选 16 项保留。34 项新图标从已认可原稿提取轮廓，禁止继续手工近似替代。
 - 运行时按显示尺寸从矢量轮廓生成抗锯齿缓存，24 MiB 上限，不逐帧解析 SVG；后备 PNG 必须开启线性过滤。源 SVG 变化后同步生成 `module-vectors.json` 与各版本资源。
 - 本轮更新六版本本地 Beta 构建；stable 保持冻结。菜单验证不代表世界视角、FPS、Windows 或线上服务验收。
+
+## 2026-11-19 开发主干与桌面 Glass
+
+- 日常开发从本地 `main` 开短期分支。成果位置、版本矩阵和分支来源见 `docs/Unbox主干整合清单.md`。
+- 桌面 Glass 的可运行源码在 `app/src/`；参考图在 `design/client-glass-preview/`。游戏内经典菜单与图标按文档 124，26.x Stable 客户端资源保持冻结。构建前运行 `python3 scripts/verify-beta-bundle.py`。
+- 本轮仅制作本地测试包。共享与消息的生产服务部署、客户端推送与公开发布需要单独授权。

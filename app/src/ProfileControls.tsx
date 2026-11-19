@@ -1,24 +1,15 @@
 import {useEffect,useRef,useState} from 'react';
-import {Box,Check,ChevronLeft,ChevronRight,LoaderCircle,Plus,Users,X} from 'lucide-react';
-import {blocks,blockLabel,validName,profileVersion,type Profile} from './model';
+import {Check,ChevronLeft,ChevronRight,LoaderCircle,Users,X} from 'lucide-react';
+import {blocks,blockLabel,validName,type Profile} from './model';
 import {call} from './bridge';
 import {useSocial} from './Social';
 import './profile-controls.css';
-import {ProfileSharing,profileDragType} from './Community';
+import {ProfileSharing} from './Community';
 
 export function Block({name,size=40}:{name:string;size?:number}){
  return <img className="block" alt={blockLabel(name)} width={size} height={size} src={`/assets/blocks-3d/${blocks.includes(name)?name:'grass_block'}.svg`}/>;
 }
 export function SharedWith({profile}:{profile?:Profile;account:string}){return <ProfileSharing profile={profile}/>}
-export function ProfileBar({profiles,selected,onSelect,onCreate}:{profiles:Profile[];selected?:Profile;onSelect:(id:string)=>void;onCreate:()=>void}){
- const {view}=useSocial();const viewport=useRef<HTMLDivElement>(null);const [width,setWidth]=useState(0),[page,setPage]=useState(0);
- const overflow=profiles.length>Math.max(1,Math.floor((width+6)/54));
- const capacity=Math.max(1,Math.floor((width-(overflow?80:0)+6)/54));
- useEffect(()=>{const el=viewport.current;if(!el)return;const observer=new ResizeObserver(([entry])=>setWidth(entry.contentRect.width));observer.observe(el);return()=>observer.disconnect()},[]);
- useEffect(()=>{const index=profiles.findIndex(p=>p.id===selected?.id);if(index>=0)setPage(Math.floor(index/capacity))},[selected?.id,capacity]);
- const pages=Math.max(1,Math.ceil(profiles.length/capacity)),current=Math.min(page,pages-1);
- return <div className="top-profiles" aria-label="Game profiles"><button className="profile-add" title="Create profile" aria-label="Create profile" onClick={onCreate}><Plus size={25}/></button><div className={`profile-viewport ${overflow?'has-pages':''}`} ref={viewport}><div className="profile-page">{profiles.slice(current*capacity,(current+1)*capacity).map(p=>{const friend=(view.friends||[]).find(f=>f.id===p.sharedHost);return <button draggable={!p.sharedHost} onDragStart={e=>{e.dataTransfer.setData(profileDragType,p.id);e.dataTransfer.effectAllowed="copy"}} key={p.id} aria-label={`${p.name} · ${p.loader} ${profileVersion(p)}`} aria-pressed={p.id===selected?.id} title={`${p.name} · ${p.loader} ${profileVersion(p)}`} className={`profile-item ${p.id===selected?.id?'active':''}`} onClick={()=>onSelect(p.id)}><Block name={p.icon}/>{p.sharedHost&&<span className="profile-friend-avatar">{friend?.face||p.sharedHostFace?<img src={friend?.face||p.sharedHostFace||''} alt=""/>:<Box size={12}/>}</span>}</button>})}</div>{pages>1&&<div className="profile-pagination"><button className="profile-page-arrow" aria-label="Previous profiles" disabled={current===0} onClick={()=>setPage(current-1)}><ChevronLeft size={20}/></button><button className="profile-page-arrow" aria-label="Next profiles" disabled={current===pages-1} onClick={()=>setPage(current+1)}><ChevronRight size={20}/></button></div>}</div></div>;
-}
 const versions:readonly {id:string;channel:'stable'|'beta';note:string;cleanTest?:boolean}[]=[{id:'26.3',channel:'stable',note:'Classic'},{id:'26.3',channel:'beta',note:'Beta · Client UI'},{id:'1.21.11',channel:'beta',note:'Beta · PvP'},{id:'1.20.1',channel:'beta',note:'Beta · Mod Panel Test'},{id:'1.8.9',channel:'beta',note:'Beta · unpvp'},{id:'26.1.2',channel:'stable',note:'Java Edition'},{id:'26.1.2',channel:'beta',note:'Beta · Mod Panel Test'},{id:'26.1',channel:'stable',note:'Java Edition'},{id:'26.1',channel:'beta',note:'Beta · Mod Panel Test'}];
 const steps=['Name','Version','Loader','Icon','Friends'];
 const titles=['Profile Name','Minecraft Version','Mod Loader','Profile Icon','Share with friends'];

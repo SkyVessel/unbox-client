@@ -34,7 +34,7 @@ async function fixture(page){
   }};
  });
  await page.goto((process.env.UNBOX_UI_TEST_URL||'http://127.0.0.1:1420'));
- await page.getByRole('tab',{name:'Mods',exact:true}).click();
+ await page.locator('.home-modes').getByText('Mods').click();
  await page.locator('.installed-mod-row').first().waitFor();
 }
 

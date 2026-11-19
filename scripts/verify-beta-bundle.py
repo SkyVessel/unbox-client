@@ -9,11 +9,24 @@ for name,digest in manifest['beta'].items():
  assert hashlib.sha256((res/name).read_bytes()).hexdigest()==digest,name
  with zipfile.ZipFile(res/name) as z:
   assert not any('SilentAgent' in n or 'CustomerSync' in n for n in z.namelist()),name
-for entry in json.loads((res/'beta-mods-1.21.11.json').read_text()):
- assert Path(entry['filename']).name==entry['filename']
- if 'resource' in entry:assert hashlib.sha512((res/entry['resource']).read_bytes()).hexdigest()==entry['sha512'],entry['filename']
- else:assert entry['url'].startswith('https://')
- assert len(entry['sha512'])==128
+for lock in ['beta-mods-1.21.11.json','beta-mods-1.20.1.json']:
+ for entry in json.loads((res/lock).read_text()):
+  assert Path(entry['filename']).name==entry['filename']
+  if 'resource' in entry:assert hashlib.sha512((res/entry['resource']).read_bytes()).hexdigest()==entry['sha512'],entry['filename']
+  else:assert entry['url'].startswith('https://')
+  assert len(entry['sha512'])==128
+icons=json.loads((root/'design/mod-icons/manifest.json').read_text())
+assets={item['asset'] for item in icons.values()}
+resources=root/'client-mod/src/main/resources'
+vectors='assets/unbox/ui/module-vectors.json'
+for name in manifest['beta']:
+ if name.startswith('unbox-client-') or name=='unpvp-forge-1.8.9.jar':
+  with zipfile.ZipFile(res/name) as jar:
+   assert jar.read(vectors)==(resources/vectors).read_bytes(),name
+   for asset in assets:
+    path=f'assets/unbox/textures/ui/module-{asset}.png'
+    assert jar.read(path)==(resources/path).read_bytes(),(name,path)
+    assert json.loads(jar.read(path+'.mcmeta'))['texture']['blur'],(name,path)
 for loader in ['','neoforge-']:
  assert (res/f'unbox-client-{loader}26.3.jar').read_bytes()!=(res/f'unbox-client-{loader}26.3-beta.jar').read_bytes()
 for name in ['look-behind-1.21.11','pvp-independent','patcher-performance','unpvp-network','clean-test']:

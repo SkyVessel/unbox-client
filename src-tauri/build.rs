@@ -9,5 +9,10 @@ fn main() {
                 .unwrap_or_else(|e| panic!("Invalid bundled JSON {}: {e}", path.display()));
         }
     }
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rerun-if-changed=src/window_blur.m");
+        cc::Build::new().file("src/window_blur.m").compile("window_blur");
+        println!("cargo:rustc-link-lib=framework=CoreGraphics");
+    }
     tauri_build::build()
 }

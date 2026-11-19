@@ -19,8 +19,9 @@ export function Updates({gameBusy}:{gameBusy:boolean}){
  <p className="context-note">Updates install only when you choose. Profiles and worlds are kept.</p></section>
 }
 
-export function UpdateIndicator({onOpen}:{onOpen:()=>void}){
+export function UpdateIndicator({onOpen,onlyAvailable=false}:{onOpen:()=>void;onlyAvailable?:boolean}){
  const[available,setAvailable]=useState(false);
  useEffect(()=>{if(!native)return;let live=true;const check=()=>call<Status>('check_update').then(v=>{if(live)setAvailable(v.status==='available')}).catch(()=>{});void check();const refresh=setInterval(()=>void call<Status>('update_status').then(v=>{if(live)setAvailable(['available','downloading','installing','restarting'].includes(v.status))}).catch(()=>{}),2000);const periodic=setInterval(check,3600000);return()=>{live=false;clearInterval(refresh);clearInterval(periodic)}},[]);
+ if(onlyAvailable&&!available)return null;
  return <button className={`nav-btn ${available?'update-available':''}`} aria-label={available?'Update available':'Check for updates'} title={available?'Update available':'Check for updates'} onClick={onOpen}>{available?<Download size={22}/>:<RefreshCw size={22}/>}</button>;
 }

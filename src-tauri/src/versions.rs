@@ -1,6 +1,6 @@
 pub const SUPPORTED: &[&str] = &["26.1", "26.1.2", "26.3"];
 pub fn supported(version: &str) -> bool { SUPPORTED.contains(&version) }
-pub fn channel(profile:&serde_json::Value)->&str{profile["channel"].as_str().unwrap_or("stable")}
+pub fn channel(profile:&serde_json::Value)->&str{profile["channel"].as_str().unwrap_or_else(|| if profile["version"]=="1.8.9" && profile["loader"]=="forge" {"beta"} else {"stable"})}
 pub fn profile_supported(version:&str,loader:&str,channel:&str)->bool{
     match channel {
         "stable"=>supported(version)&&["fabric","neoforge","vanilla"].contains(&loader),
@@ -100,6 +100,11 @@ pub fn shared_namespace(loader: &str, version: &str) -> String {
 
 #[cfg(test)]mod beta_tests{
  use super::*;use serde_json::json;
+ #[test]fn legacy_forge_profile_keeps_its_supported_client(){
+  let profile=json!({"version":"1.8.9","loader":"forge"});
+  assert_eq!(channel(&profile),"beta");
+  assert_eq!(profile_resource(&profile).unwrap(),"resources/unpvp-forge-1.8.9.jar");
+ }
  #[test]fn beta_is_opt_in_and_old_profiles_select_published_modules(){
   for loader in ["fabric","neoforge"]{
    let mut p=json!({"version":"26.3","loader":loader});let stable=profile_resource(&p).unwrap();assert_eq!(stable,client_resource(loader,"26.3").unwrap());
