@@ -144,7 +144,7 @@ async fn list_content(rt: tauri::State<'_,Runtime>, id: String, kind: String) ->
 }
 fn managed_mod_names(game:&std::path::Path)->std::collections::HashSet<String>{
     let mut names=std::collections::HashSet::from(["unbox-client.jar".to_owned()]);
-    for manifest in ["unbox-performance-lock.json","unbox-survival-mods-lock.json","unbox-beta-mods.json"]{if let Ok(bytes)=fs::read(game.join(manifest)){if let Ok(Value::Array(entries))=serde_json::from_slice::<Value>(&bytes){for m in entries{if let Some(name)=m["filename"].as_str(){names.insert(name.to_owned());}}}}}
+    for manifest in ["unbox-performance-lock.json","unbox-survival-mods-lock.json","unbox-beta-mods.json"]{if let Ok(bytes)=fs::read(game.join(manifest)){if let Ok(Value::Array(entries))=serde_json::from_slice::<Value>(&bytes){for m in entries{if let Some(name)=m["filename"].as_str(){names.insert(name.to_owned());names.insert(format!("{name}.disabled"));}}}}}
     names
 }
 #[cfg(test)]mod content_tests{

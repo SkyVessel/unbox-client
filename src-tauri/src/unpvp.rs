@@ -39,10 +39,40 @@ fn optifine_link(page:&str)->Result<String,String>{
     for quote in ['\'', '"']{let marker=format!("href={quote}downloadx?");if let Some(rest)=page.split_once(&marker).map(|p|p.1){if let Some(query)=rest.split(quote).next(){return Ok(format!("https://optifine.net/downloadx?{}",query.replace("&amp;","&")))}}}
     Err("The official OptiFine download link is unavailable. Retry later.".into())
 }
+fn performance_entries() -> Result<Vec<Value>, String> {
+    let lock: Value = serde_json::from_str(include_str!("../resources/unpvp-performance.json")).map_err(|e| e.to_string())?;
+    lock["mods"].as_array().cloned().ok_or_else(|| "Missing performance manifest".into())
+}
+
+fn pack_files(entries: &[Value], clean: bool) -> std::collections::HashSet<String> {
+    let mut names: std::collections::HashSet<_> = entries.iter().filter_map(|e| e["path"].as_str().map(str::to_owned)).collect();
+    names.insert("unpvp-patcher-performance.jar".into());
+    if clean {
+        names.insert("unbox-clean-test.jar".into());
+    } else {
+        names.extend(["unpvp.jar".into(), "unpvp-pvp.jar".into(), "unpvp-network.jar".into()]);
+    }
+    names
+}
+
+pub(crate) fn installed_pack(rt: &Runtime, profile: &Value) -> Result<Vec<Value>, String> {
+    let dir = crate::game_dir(rt, profile)?.join("mods");
+    let mut rows = Vec::new();
+    for name in pack_files(&performance_entries()?, clean_test(profile)) {
+        let path = dir.join(&name);
+        let Ok(file) = fs::symlink_metadata(&path) else { continue };
+        if !file.is_file() { continue; }
+        let mut row = crate::content::metadata(&path, "Mods").unwrap_or_else(|_| json!({}));
+        row["name"] = json!(name);
+        row["managed"] = json!(true);
+        row["size"] = json!(file.len());
+        rows.push(row);
+    }
+    Ok(rows)
+}
 async fn performance_pack(client:&reqwest::Client,rt:&Runtime,shared:&Path,game:&Path,receipts:&RuntimeCache,clean:bool)->Result<(),String>{
     use futures_util::{stream,StreamExt,TryStreamExt};
-    let lock:Value=serde_json::from_str(include_str!("../resources/unpvp-performance.json")).map_err(|e|e.to_string())?;
-    let entries=lock["mods"].as_array().ok_or("Missing performance manifest")?.clone();
+    let entries = performance_entries()?;
     let cache=shared.join("performance");let mods=game.join("mods");
     stream::iter(entries.clone().into_iter().map(|entry|{let cache=&cache;let mods=&mods;async move{
         let name=text(&entry,"path")?;let path=safe_path(cache,name)?;let hash=text(&entry,"sha1")?;
@@ -59,7 +89,7 @@ async fn performance_pack(client:&reqwest::Client,rt:&Runtime,shared:&Path,game:
     receipts.copy(&rt.resources.join("resources/unpvp-patcher-performance.jar"),&mods.join("unpvp-patcher-performance.jar"))?;
     if !clean {receipts.copy(&rt.resources.join("resources/unpvp-pvp.jar"),&mods.join("unpvp-pvp.jar"))?;
     receipts.copy(&rt.resources.join("resources/unpvp-network.jar"),&mods.join("unpvp-network.jar"))?;}
-    let mut allowed:std::collections::HashSet<String>=entries.iter().filter_map(|e|e["path"].as_str().map(str::to_owned)).collect();allowed.insert("unpvp-patcher-performance.jar".into());if clean{allowed.insert("unbox-clean-test.jar".into());}else{allowed.extend(["unpvp.jar".into(),"unpvp-pvp.jar".into(),"unpvp-network.jar".into()]);}
+    let allowed = pack_files(&entries, clean);
     for entry in fs::read_dir(&mods).map_err(|e|e.to_string())?{let p=entry.map_err(|e|e.to_string())?.path();if p.extension().is_some_and(|e|e=="jar")&&!allowed.contains(p.file_name().unwrap().to_string_lossy().as_ref()){return Err(format!("Unmanaged mod {}. Move it outside this profile’s mods folder to use the verified performance pack.",p.file_name().unwrap().to_string_lossy()))}}
     default_file(&game.join("config/splash.properties"),b"enabled=false\n")?;
     default_file(&game.join("config/renderlib.cfg"),b"general {\n B:mainMenuFPSSynced=true\n}\n")?;

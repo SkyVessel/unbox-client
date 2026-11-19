@@ -42,6 +42,17 @@ pub fn folder(kind: &str) -> Result<&'static str, String> {
         _ => Err("Unknown content type".into()),
     }
 }
+fn collect_icon_paths(value: &Value, paths: &mut Vec<String>) {
+    if let Some(path) = value.as_str() {
+        paths.push(path.to_owned());
+    } else if let Some(sizes) = value.as_object() {
+        let mut candidates: Vec<_> = sizes.iter().filter_map(|(size, path)| {
+            Some((size.parse::<u32>().ok()?, path.as_str()?))
+        }).collect();
+        candidates.sort_by_key(|(size, _)| std::cmp::Reverse(*size));
+        paths.extend(candidates.into_iter().map(|(_, path)| path.to_owned()));
+    }
+}
 pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
     let mut zip = zip::ZipArchive::new(fs::File::open(path).map_err(|e| e.to_string())?)
         .map_err(|_| "Not a valid JAR/ZIP file")?;
@@ -70,7 +81,7 @@ pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
         return Err("Shader pack needs a shaders folder".into());
     }
     let mut result = json!({});
-    let mut icon = "pack.png".to_string();
+    let mut icons = Vec::new();
     if kind == "Mods" {
         for manifest in ["META-INF/mods.toml", "META-INF/neoforge.mods.toml"] {
             if let Ok(mut f) = zip.by_name(manifest) {
@@ -82,7 +93,7 @@ pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
                                 result["modId"] = json!(first.get("modId").and_then(toml::Value::as_str));
                                 result["title"] = json!(first.get("displayName").and_then(toml::Value::as_str));
                                 if let Some(path) = first.get("logoFile").or_else(|| m.get("logoFile")).and_then(toml::Value::as_str).filter(|s| !s.is_empty()) {
-                                    icon = path.trim_start_matches('/').into();
+                                    icons.push(path.to_owned());
                                 }
                             }
                         }
@@ -96,7 +107,7 @@ pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
                     let m = m.as_array().or_else(|| m["modList"].as_array()).and_then(|a| a.first()).unwrap_or(&m);
                     result["modId"] = m["modid"].clone();
                     result["title"] = m["name"].clone();
-                    if let Some(i) = m["logoFile"].as_str().filter(|s| !s.is_empty()) {icon = i.into();}
+                    if let Some(i) = m["logoFile"].as_str().filter(|s| !s.is_empty()) {icons.push(i.to_owned());}
                 }
             }
         }
@@ -107,32 +118,40 @@ pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
                 if let Ok(m) = fabric_metadata(s.as_bytes()) {
                     result["modId"] = m["id"].clone();
                     result["title"] = m["name"].clone();
-                    if let Some(i) = m["icon"].as_str() {
-                        icon = i.into()
-                    } else if let Some(icons) = m["icon"].as_object() {
-                        if let Some(i) = icons.iter().filter_map(|(size, path)| Some((size.parse::<u32>().ok()?, path.as_str()?))).max_by_key(|(size, _)| *size).map(|(_, path)| path) {
-                            icon = i.into()
-                        }
-                    }
+                    collect_icon_paths(&m["icon"], &mut icons);
                 }
             }
         }
-    }
-    if let Ok(mut f) = zip.by_name(&icon) {
-        if f.size() < 131072 {
-            let mut bytes = Vec::new();
-            f.read_to_end(&mut bytes).map_err(|_| "Cannot read icon")?;
-            if bytes.len() >= 24
-                && bytes.starts_with(b"\x89PNG\r\n\x1a\n")
-                && (1..=1024).contains(&u32::from_be_bytes(bytes[16..20].try_into().unwrap()))
-                && (1..=1024).contains(&u32::from_be_bytes(bytes[20..24].try_into().unwrap()))
-            {
-                use base64::Engine;
-                result["icon"] = json!(format!(
-                    "data:image/png;base64,{}",
-                    base64::engine::general_purpose::STANDARD.encode(bytes)
-                ));
+        if let Ok(f) = zip.by_name("quilt.mod.json") {
+            if f.size() < 262144 {
+                if let Ok(manifest) = serde_json::from_reader::<_, Value>(f) {
+                    let loader = &manifest["quilt_loader"];
+                    if result["modId"].is_null() { result["modId"] = loader["id"].clone(); }
+                    if result["title"].is_null() { result["title"] = loader["metadata"]["name"].clone(); }
+                    collect_icon_paths(&loader["metadata"]["icon"], &mut icons);
+                }
             }
+        }
+        if let Some(id) = result["modId"].as_str() {
+            icons.push(format!("assets/{id}/icon.png"));
+            icons.push(format!("assets/{id}/logo.png"));
+        }
+        icons.extend(["icon.png".to_owned(), "logo.png".to_owned()]);
+    }
+    icons.push("pack.png".to_owned());
+    for path in icons {
+        let normalized = path.trim_start_matches('/').trim_start_matches("./");
+        let Ok(mut file) = zip.by_name(normalized) else { continue };
+        if file.size() >= 131072 { continue; }
+        let mut bytes = Vec::new();
+        if file.read_to_end(&mut bytes).is_err() { continue; }
+        if bytes.len() >= 24 && bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+            && (1..=1024).contains(&u32::from_be_bytes(bytes[16..20].try_into().unwrap()))
+            && (1..=1024).contains(&u32::from_be_bytes(bytes[20..24].try_into().unwrap()))
+        {
+            use base64::Engine;
+            result["icon"] = json!(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)));
+            break;
         }
     }
     Ok(result)
@@ -140,8 +159,17 @@ pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
 pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
     let game = profile_dir(rt, id)?;
     let dir = game.join(folder(kind)?);
+    let mut files = Vec::new();
+    if kind == "Mods" {
+        let profile: Value = fs::read(game.join("profile.json")).ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or(Value::Null);
+        if profile["id"] == id && profile["version"] == "1.8.9" && profile["loader"] == "forge" {
+            files = crate::unpvp::installed_pack(rt, &profile)?;
+        }
+    }
     if !dir.exists() {
-        return Ok(json!([]));
+        files.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+        return Ok(json!(files));
     }
     let managed = managed_mod_names(&game);
     let shared: Value = fs::read(game.join("unbox-shared-manifest.json"))
@@ -150,7 +178,6 @@ pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
         .unwrap_or_else(|| json!({}));
     let shared_files = shared["files"].as_array().cloned().unwrap_or_default();
     let catalog = crate::catalog::index(&dir);
-    let mut files = Vec::new();
     for e in fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         if name.starts_with('.')
@@ -177,7 +204,13 @@ pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
                     .is_some_and(|h| digest.as_deref() == Some(h))
         });
         v["source"] = json!("Your library");
+        let embedded_icon = v.get("icon").cloned();
         crate::catalog::decorate(&catalog,&e.path(),&name,&mut v);
+        if kind == "Mods" {
+            if let Some(icon) = embedded_icon.filter(|icon| icon != &v["icon"]) {
+                v["embeddedIcon"] = icon;
+            }
+        }
         v["origin"] = json!(if host { "host" } else { "yours" });
         if host { v["source"] = json!("Required by host"); }
         files.push(v)
@@ -362,14 +395,31 @@ mod tests {
     #[test]
     fn managed_public_mods_are_visible_but_private_client_is_hidden() {
         let f=Fixture::new();let dir=profile_dir(&f.rt,&f.id).unwrap();fs::create_dir_all(dir.join("mods")).unwrap();
-        for (name,id) in [("sodium.jar","sodium"),("unbox-client.jar","unbox")] {
+        for (name,id) in [("sodium.jar","sodium"),("overlay.jar.disabled","overlay"),("unbox-client.jar","unbox")] {
             let metadata=format!(r#"{{"id":"{id}","name":"{id}","version":"1"}}"#);
             let source=f.archive(name,&[("fabric.mod.json",metadata.as_bytes())]);fs::copy(source,dir.join("mods").join(name)).unwrap();
         }
-        fs::write(dir.join("unbox-performance-lock.json"),r#"[{"filename":"sodium.jar"}]"#).unwrap();
-        let entries=list(&f.rt,&f.id,"Mods").unwrap();assert_eq!(entries.as_array().unwrap().len(),1);
-        assert_eq!(entries[0]["name"],"sodium.jar");assert_eq!(entries[0]["managed"],true);
+        fs::write(dir.join("unbox-performance-lock.json"),r#"[{"filename":"sodium.jar"},{"filename":"overlay.jar"}]"#).unwrap();
+        let entries=list(&f.rt,&f.id,"Mods").unwrap();assert_eq!(entries.as_array().unwrap().len(),2);
+        assert!(entries.as_array().unwrap().iter().all(|entry| entry["managed"] == true));
+        assert!(crate::removal::remove_file(&f.rt,&f.id,"Mods","overlay.jar.disabled").is_err());
         assert!(crate::removal::remove_file(&f.rt,&f.id,"Mods","sodium.jar").is_err());
+    }
+    #[test]
+    fn legacy_profile_lists_installed_pack_and_personal_files_from_their_own_directories() {
+        let f = Fixture::new();
+        let root = profile_dir(&f.rt, &f.id).unwrap();
+        let profile = json!({"id":f.id,"version":"1.8.9","loader":"forge"});
+        fs::write(root.join("profile.json"), serde_json::to_vec(&profile).unwrap()).unwrap();
+        let mods = crate::game_dir(&f.rt, &profile).unwrap().join("mods");
+        fs::create_dir_all(&mods).unwrap();
+        fs::write(mods.join("OptiFine_1.8.9_HD_U_M5.jar"), b"fixture").unwrap();
+        assert_eq!(list(&f.rt, &f.id, "Mods").unwrap()[0]["managed"], true);
+        fs::create_dir_all(root.join("mods")).unwrap();
+        fs::write(root.join("mods/personal.jar"), b"fixture").unwrap();
+        let rows = list(&f.rt, &f.id, "Mods").unwrap();
+        assert_eq!(rows.as_array().unwrap().len(), 2);
+        assert_eq!(rows[1]["managed"], false);
     }
     #[test]
     fn reads_mod_names_and_icons_from_modern_and_legacy_manifests() {
@@ -380,6 +430,7 @@ mod tests {
             ("META-INF/mods.toml", "logoFile='icon.png'\n[[mods]]\nmodId='forge_demo'\ndisplayName='Forge Demo'", "Forge Demo"),
             ("META-INF/neoforge.mods.toml", "[[mods]]\nmodId='neo_demo'\ndisplayName='NeoForge Demo'\nlogoFile='icon.png'", "NeoForge Demo"),
             ("fabric.mod.json", r#"{"id":"fabric_demo","name":"Fabric Demo","icon":{"32":"missing.png","128":"icon.png"}}"#, "Fabric Demo"),
+            ("quilt.mod.json", r#"{"quilt_loader":{"id":"demo","metadata":{"name":"Quilt Demo","icon":{"256":"missing.png","32":"./icon.png"}}}}"#, "Quilt Demo"),
             ("mcmod.info", r#"{"modList":[{"modid":"legacy_demo","name":"Legacy Demo","logoFile":"icon.png"}]}"#, "Legacy Demo"),
         ] {
             let path = f.archive("hash-only.jar", &[(manifest, data.as_bytes()), ("icon.png", &icon)]);

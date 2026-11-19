@@ -1,7 +1,8 @@
-// Keep the imported bytes local, including after the original file is moved or deleted.
-export type BackgroundImage = {name: string; type: string; bytes: ArrayBuffer};
+// Version 1 stored a single import under "background". Keep that key selectable.
+type StoredImage = {name: string; type: string; bytes: ArrayBuffer};
+export type GalleryPicture = {id: string; name: string; url: string};
 
-export async function backgroundImage(replacement?: BackgroundImage): Promise<BackgroundImage | undefined> {
+async function imageTransaction<T>(mode: IDBTransactionMode, operation: (store: IDBObjectStore) => () => T): Promise<T> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const open = indexedDB.open('unbox-appearance', 1);
     open.onupgradeneeded = () => open.result.createObjectStore('images');
@@ -9,14 +10,41 @@ export async function backgroundImage(replacement?: BackgroundImage): Promise<Ba
     open.onerror = () => reject(open.error);
   });
   try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction('images', replacement ? 'readwrite' : 'readonly');
-      const store = tx.objectStore('images');
-      const request = replacement ? store.put(replacement, 'background') : store.get('background');
-      tx.oncomplete = () => resolve(replacement ?? request.result);
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction('images', mode);
+      const result = operation(tx.objectStore('images'));
+      tx.oncomplete = () => resolve(result());
       tx.onabort = () => reject(tx.error);
     });
   } finally {
     db.close();
   }
+}
+
+export function listBackgrounds() {
+  return imageTransaction('readonly', store => {
+    const entries: {id: string; image: StoredImage}[] = [];
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      entries.push({id: String(cursor.key), image: cursor.value});
+      cursor.continue();
+    };
+    return () => entries;
+  });
+}
+
+export function saveBackground(id: string, image: StoredImage) {
+  return imageTransaction('readwrite', store => {
+    store.add(image, id);
+    return () => undefined;
+  });
+}
+
+export function deleteBackground(id: string) {
+  return imageTransaction('readwrite', store => {
+    store.delete(id);
+    return () => undefined;
+  });
 }

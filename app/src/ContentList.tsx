@@ -2,10 +2,19 @@ import {useEffect,useRef,useState} from 'react';
 import {Box,Puzzle,Image,Sun,Upload,LoaderCircle,Trash2,Undo2,Lock,Eye} from 'lucide-react';
 import {listen} from '@tauri-apps/api/event';
 import {call,native} from './bridge';
+import iconManifest from '../../design/mod-icons/manifest.json';
 import './content-list.css';
-type Entry={managed?:boolean;modId?:string;projectId?:string;versionId?:string;name:string;title?:string;size:number;icon?:string;origin?:'host'|'yours';source?:string};
+type Entry={managed?:boolean;modId?:string;projectId?:string;versionId?:string;name:string;title?:string;size:number;icon?:string;embeddedIcon?:string;origin?:'host'|'yours';source?:string};
 export type ContentProject={projectId:string;title:string;icon?:string};
-function ModIcon({src}:{src?:string}){const [failed,setFailed]=useState(false);useEffect(()=>setFailed(false),[src]);return <span className="installed-mod-icon">{src&&!failed?<img src={src} alt="" onError={()=>setFailed(true)}/>:<Puzzle size={25}/>}</span>}
+function ModIcon({entry}: {entry: Entry}) {
+ const known = entry.modId && Object.hasOwn(iconManifest, entry.modId)
+   ? iconManifest[entry.modId as keyof typeof iconManifest].asset : undefined;
+ const sources = [entry.icon, entry.embeddedIcon, known && `/assets/mod-icons/${known}.svg`].filter(Boolean);
+ const [index, setIndex] = useState(0);
+ return <span className="installed-mod-icon">{sources[index]
+   ? <img src={sources[index]} alt="" onError={() => setIndex(i => i + 1)}/>
+   : <Puzzle size={18}/>}</span>;
+}
 export function ContentList({id,kind,busy,readOnly=false,onCreate,onViewProject}:{id?:string;kind:string;busy:boolean;readOnly?:boolean;onCreate:()=>void;onViewProject:(project:ContentProject)=>void}){
  const root=useRef<HTMLDivElement>(null),importing=useRef(false);const [items,setItems]=useState<Entry[]>([]),[hover,setHover]=useState(false),[working,setWorking]=useState(false),[message,setMessage]=useState(''),[errors,setErrors]=useState<string[]>([]);
  useEffect(()=>{let live=true;setItems([]);setMessage('');setErrors([]);const refresh=()=>id&&call<Entry[]>('list_content',{id,kind}).then(v=>{if(live)setItems(v)}).catch(e=>{if(live)setErrors([String(e)])});void refresh();const focus=()=>void refresh();window.addEventListener('focus',focus);
@@ -16,13 +25,25 @@ export function ContentList({id,kind,busy,readOnly=false,onCreate,onViewProject}
  const [removed,setRemoved]=useState<{token:string;name:string}|null>(null);
  const remove=async(name:string)=>{setWorking(true);setErrors([]);try{const r=await call<{token:string}>('remove_content',{id,kind,name});setRemoved({...r,name});setItems(await call<Entry[]>('list_content',{id,kind}));setMessage('')}catch(e){setErrors([String(e)])}finally{setWorking(false)}};
  const undo=async()=>{if(!removed)return;setWorking(true);try{await call('restore_removed',{token:removed.token});setRemoved(null);setItems(await call<Entry[]>('list_content',{id,kind}))}catch(e){setErrors([String(e)])}finally{setWorking(false)}};
- const Icon=kind==='Mods'?Puzzle:kind==='Packs'?Image:Sun;
+ const mods = kind === 'Mods';
+ const Icon = kind === 'Packs' ? Image : Sun;
+ const hostItems = items.filter(item => item.origin === 'host');
+ const groups = mods
+   ? [{label:'Client Mods', entries:items.filter(item => item.managed && item.origin !== 'host')},
+      {label:'Your Mods', entries:items.filter(item => !item.managed || item.origin === 'host')}]
+   : [...(hostItems.length ? [{label:'From host', entries:hostItems}] : []),
+      {label:'Yours', entries:items.filter(item => item.origin !== 'host')}];
  return <div ref={root} className={`content-drop ${kind==='Mods'?'installed-mods':''} ${hover?'drag-over':''}`} aria-label={`${kind} file list`} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!native)setErrors(['Open the desktop app to import files.'])}}>
  {readOnly&&<p className="content-readonly"><Lock size={13}/>Managed by your friend · Read-only</p>}
- {items.length?<div className={kind==='Mods'?'installed-mod-groups':items.some(i=>i.origin==='host')?'content-origins':'file-grid'}>{(['host','yours'] as const).filter(origin=>origin==='yours'||items.some(i=>i.origin==='host')).map(origin=><section key={origin}><header className="origin-title"><strong>{origin==='host'?'From host':'Yours'}</strong><small>{items.filter(i=>(i.origin||'yours')===origin).length}</small></header><div className="file-grid">{items.filter(i=>(i.origin||'yours')===origin).map(f=>{
+ {(items.length || (id && mods)) ? <div className={mods ? 'installed-mod-groups' : hostItems.length ? 'content-origins' : 'file-grid'}>
+  {groups.map(({label, entries}) => <section key={label} aria-label={label}>
+   <header className="origin-title"><strong>{label}</strong><small>{entries.length}</small></header>
+   <div className="file-grid" role={mods ? 'region' : undefined} aria-label={mods ? label + ' list' : undefined} tabIndex={mods ? 0 : undefined}>
+   {mods && !entries.length && <small className="mod-list-empty">{label === 'Client Mods' ? 'No client mods installed' : readOnly ? 'No shared mods' : 'Drop .jar mods here'}</small>}
+   {entries.map(f=>{
   const title=f.title?.trim()||f.name,locked=readOnly||f.origin==='host'||f.managed;
   return <article className={`file-card ${kind==='Mods'?'installed-mod-row':''}`} key={f.name}>
-   {kind==='Mods'?<><ModIcon src={f.icon}/><strong className="installed-mod-name" title={title}>{title}</strong><div className="installed-mod-actions">
+   {kind==='Mods'?<><ModIcon key={JSON.stringify([f.icon,f.embeddedIcon,f.modId])} entry={f}/><strong className="installed-mod-name" title={title}>{title}</strong><div className="installed-mod-actions">
     <button className="icon-btn" aria-label={`Details for ${title}`} aria-disabled={!f.projectId} title={f.projectId?'View mod details':'No project details available'} onClick={()=>{if(f.projectId)onViewProject({projectId:f.projectId,title,icon:f.icon})}}><Eye size={17}/></button>
     <button className="icon-btn file-remove" disabled={locked||busy||working} title={f.managed?'Managed by Unbox':locked?'Required by host':busy?'Close this profile’s game first':'Remove mod'} aria-label={`Remove ${f.name}`} onClick={()=>void remove(f.name)}><Trash2 size={17}/></button>
    </div></>:<>{f.icon?<img src={f.icon} alt=""/>:<Icon size={32}/>}<div><strong>{title}</strong>{f.title&&<small>{f.name}</small>}<small>{f.source||'Your library'} · {(f.size/1048576).toFixed(1)} MB</small></div>{locked?<span className="pill">Required</span>:<button className="icon-btn file-remove" disabled={busy||working} title={busy?"Close this profile’s game first":"Remove file"} aria-label={`Remove ${f.name}`} onClick={()=>void remove(f.name)}><Trash2 size={17}/></button>}</>}

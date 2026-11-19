@@ -1,9 +1,14 @@
 import {useEffect, useRef, useState} from 'react';
 import {getCurrentWindow} from '@tauri-apps/api/window';
 import {call, native} from './bridge';
-import {backgroundImage} from './backgroundImage';
+import {Check, Plus, X} from 'lucide-react';
+import {deleteBackground, listBackgrounds, saveBackground, type GalleryPicture} from './backgroundImage';
 
-const defaultPicture = {url: '/assets/alpine-evening.png', name: 'Alpine evening'};
+const builtInPictures: GalleryPicture[] = [
+  ['alpine-evening', 'Alpine evening'], ['autumn-ravine', 'Autumn ravine'],
+  ['underwater-ruins', 'Underwater ruins'], ['coast', 'Coast'], ['lake', 'Lake'], ['valley', 'Valley'],
+].map(([id, name]) => ({id, name, url: '/assets/' + id + '.png'}));
+const selectedKey = 'unbox-background-picture';
 const transparencyKey = 'unbox-window-transparency';
 const blurKey = 'unbox-background-blur';
 const modeKey = 'unbox-background-mode';
@@ -19,7 +24,10 @@ export function useWindowAppearance(reduced: boolean) {
   const [blur, setBlur] = useState(() => readNumber(blurKey, 16, 32));
   const [textColor, setTextColor] = useState<'black'|'white'>(() => localStorage.getItem('unbox-text-color') === 'white' ? 'white' : 'black');
   const [source, setSource] = useState<'image'|'desktop'>(() => localStorage.getItem(modeKey) === 'desktop' ? 'desktop' : 'image');
-  const [picture, setPicture] = useState(defaultPicture);
+  const [imports, setImports] = useState<GalleryPicture[]>([]);
+  const [selected, setSelected] = useState(() => localStorage.getItem(selectedKey) ?? 'background');
+  const picture = [...builtInPictures, ...imports].find(p => p.id === selected) ?? builtInPictures[0];
+  const urls = useRef(new Set<string>());
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [blurError, setBlurError] = useState('');
@@ -56,15 +64,23 @@ export function useWindowAppearance(reduced: boolean) {
 
   useEffect(() => {
     let live = true;
-    backgroundImage().then(saved => {
+    const owned = urls.current;
+    listBackgrounds().then(entries => {
       if (!live) return;
-      if (saved) setPicture({url: URL.createObjectURL(new Blob([saved.bytes], {type: saved.type})), name: saved.name});
+      setImports(entries.map(({id, image}) => {
+        const url = URL.createObjectURL(new Blob([image.bytes], {type: image.type}));
+        owned.add(url);
+        return {id, name: image.name, url};
+      }));
     }).catch(() => {
-      if (live) { setError('Could not load your background image.'); }
+      if (live) setError('Could not load your wallpaper gallery.');
     }).finally(() => { if (live) setBusy(false); });
-    return () => { live = false; };
+    return () => {
+      live = false;
+      owned.forEach(url => URL.revokeObjectURL(url));
+      owned.clear();
+    };
   }, []);
-  useEffect(() => () => { if (picture.url.startsWith('blob:')) URL.revokeObjectURL(picture.url); }, [picture]);
 
   const opaque = reduced || systemReduced;
   const desktopRadius = source === 'desktop' && !fullscreen && !opaque && transparency > 0 ? blur : 0;
@@ -84,6 +100,31 @@ export function useWindowAppearance(reduced: boolean) {
     localStorage.setItem(modeKey, next);
   }
 
+  function selectPicture(id: string) {
+    setSelected(id);
+    localStorage.setItem(selectedKey, id);
+    changeSource('image');
+  }
+
+  async function removePicture(item: GalleryPicture) {
+    setBusy(true);
+    setError('');
+    try {
+      await deleteBackground(item.id);
+      if (selected === item.id) {
+        setSelected(builtInPictures[0].id);
+        localStorage.setItem(selectedKey, builtInPictures[0].id);
+      }
+      setImports(current => current.filter(p => p.id !== item.id));
+      URL.revokeObjectURL(item.url);
+      urls.current.delete(item.url);
+    } catch {
+      setError('Could not remove this wallpaper.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function importImage(file: File) {
     if (busy) return;
     setBusy(true);
@@ -95,10 +136,13 @@ export function useWindowAppearance(reduced: boolean) {
       const image = new Image();
       image.src = url;
       try { await image.decode(); } catch { throw Error('This image could not be opened.'); }
-      await backgroundImage({name: file.name, type: file.type, bytes: await file.arrayBuffer()});
-      setPicture({name: file.name, url});
+      const id = Date.now().toString(36) + '-' + crypto.randomUUID();
+      await saveBackground(id, {name: file.name, type: file.type, bytes: await file.arrayBuffer()});
+      const item = {id, name: file.name, url};
+      urls.current.add(url);
+      setImports(current => [...current, item]);
+      selectPicture(id);
       url = '';
-      changeSource('image');
     } catch (reason) {
       setError(reason instanceof Error && reason.name === 'Error' ? reason.message : 'Could not save this image to local storage.');
     } finally {
@@ -109,7 +153,7 @@ export function useWindowAppearance(reduced: boolean) {
 
   return {transparency, blur, textColor,
     changeTextColor(value: 'black'|'white') { setTextColor(value); localStorage.setItem('unbox-text-color', value); },
-    source, picture, fullscreen, opaque, error, blurError, busy, changeSource, importImage,
+    source, picture, imports, selectPicture, removePicture, fullscreen, opaque, error, blurError, busy, changeSource, importImage,
     changeTransparency(value: number) { setTransparency(value); localStorage.setItem(transparencyKey, String(value)); },
     changeBlur(value: number) { setBlur(value); localStorage.setItem(blurKey, String(value)); }};
 }
@@ -126,12 +170,30 @@ export function BackgroundSettings({appearance: a}: {appearance: Appearance}) {
         <select id="background-source" value={a.source} disabled={a.busy} onChange={e => a.changeSource(e.target.value as 'desktop'|'image')}>
           <option value="desktop">Desktop</option><option value="image" disabled={!a.picture}>Image</option>
         </select>
-        <button type="button" className="secondary" disabled={a.busy} onClick={() => input.current?.click()}>Import image</button>
-        <input hidden ref={input} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Import background image" onChange={event => {
-          const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void a.importImage(file);
-        }}/>
       </div>
     </div>
+    <section className="wallpaper-gallery" aria-label="Wallpaper gallery">
+      {[{label: 'Built-in wallpapers', pictures: builtInPictures}, {label: 'Imported wallpapers', pictures: a.imports}].map(({label, pictures}, row) =>
+        <div className="wallpaper-group" key={label}>
+          <h3>{label}</h3>
+          <div className="wallpaper-strip" role="group" aria-label={label}>
+            {pictures.map(p => <div className="wallpaper-tile" key={p.id}>
+              <button type="button" className="wallpaper-select" title={p.name} aria-label={`Use ${p.name}`}
+                aria-pressed={isImage && a.picture.id === p.id} disabled={a.busy} onClick={() => a.selectPicture(p.id)}>
+                <img src={p.url} alt="" loading="lazy"/>
+                <span>{p.name}</span>
+                {isImage && a.picture.id === p.id && <Check className="wallpaper-check" size={16}/>}
+              </button>
+              {row === 1 && <button type="button" className="wallpaper-remove" title="Remove wallpaper"
+                aria-label={`Remove ${p.name}`} disabled={a.busy} onClick={() => void a.removePicture(p)}><X size={14}/></button>}
+            </div>)}
+            {row === 1 && <button type="button" className="wallpaper-import" disabled={a.busy} onClick={() => input.current?.click()}><Plus size={19}/>Import image</button>}
+          </div>
+        </div>)}
+      <input hidden ref={input} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Import background image" onChange={event => {
+        const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void a.importImage(file);
+      }}/>
+    </section>
     <div className="setting"><div><label htmlFor="background-text-color"><strong>Text color</strong></label>
       <small>Choose a color to contrast with your background.</small></div>
       <select id="background-text-color" value={a.textColor} onChange={event => a.changeTextColor(event.target.value as 'black'|'white')}>

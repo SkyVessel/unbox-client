@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {chromium,webkit} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
 
-const evidence='design/validation/profile-content-2026-11-17';
+const evidence='test-results/desktop-phase-one';
 mkdirSync(evidence,{recursive:true});
 async function fixture(page){
  await page.route('https://cdn.modrinth.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="9" fill="#8355ba"/><path d="M12 30 24 10 36 30Z" fill="#f9d378"/></svg>'}));
@@ -12,6 +12,7 @@ async function fixture(page){
   window.__files=[
    {name:'a'.repeat(64)+'.jar',title:'Iris Shaders',icon:'https://cdn.modrinth.com/data/iris/icon.png',projectId:'iris',origin:'host',size:1000000},
    {name:'b'.repeat(64)+'.jar',title:'A very long installed mod name that must stay on one line without pushing either action off the card',icon:'https://cdn.modrinth.com/data/demo/icon.png',origin:'host',size:1500000},
+   {name:'appleskin.jar',title:'AppleSkin',modId:'appleskin',managed:true,size:5000},
    {name:'sodium.jar',title:'Sodium',icon:'https://cdn.modrinth.com/data/sodium/icon.png',projectId:'sodium',size:2000000},
    {name:'local-unknown-'+'c'.repeat(64)+'.jar',icon:'/missing-mod-icon.png',size:2000},
   ];
@@ -49,10 +50,30 @@ for(const [engineName,engine] of Object.entries({chromium,webkit})){
      const r=row.getBoundingClientRect(),t=title.getBoundingClientRect(),a=actions.getBoundingClientRect(),i=icon.getBoundingClientRect(),css=getComputedStyle(title);
      return{overflow:row.scrollWidth>row.clientWidth+1,height:r.height,iconWidth:i.width,actionWidth:a.width,space:a.left-t.right,right:r.right-a.right,ellipsis:css.textOverflow,whiteSpace:css.whiteSpace,clipped:title.scrollWidth>title.clientWidth};
     }));
-    assert.ok(layout.every(r=>!r.overflow&&r.height<=80&&r.iconWidth===42&&r.actionWidth===68&&r.space>=11&&r.right>=13),JSON.stringify(layout));
+    assert.ok(layout.every(r=>!r.overflow&&r.height<=46&&r.iconWidth===30&&r.actionWidth>=54&&r.space>=6&&r.right>=4),JSON.stringify(layout));
     assert.ok(layout.every(r=>r.ellipsis==='ellipsis'&&r.whiteSpace==='nowrap'));
-    assert.ok(layout[1].clipped);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    assert.ok(layout.some(r=>r.clipped));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.screenshot({path:`${evidence}/mods-${engineName}-${width}.png`});
+   }
+   const client=page.getByRole('region',{name:'Client Mods list'}), yours=page.getByRole('region',{name:'Your Mods list'});
+   assert.equal(await client.locator('.installed-mod-name').allTextContents().then(names=>names.join()),'AppleSkin');
+   assert.ok(await client.locator('img').evaluate(image=>image.complete && image.naturalWidth>0));
+   assert.equal(await yours.getByText('Iris Shaders',{exact:true}).count(),1);
+   await page.evaluate(()=>{
+    for (let i=0;i<50;i++) for (const managed of [true,false]) window.__files.push({
+     name:`scroll-${managed}-${i}.jar`, title:`Example mod ${i}`, managed, size:500
+    });
+    window.dispatchEvent(new Event('focus'));
+   });
+   await page.getByText('Example mod 49',{exact:true}).first().waitFor();
+   for(const [width,height] of [[1000,720],[1440,900]]) {
+    await page.setViewportSize({width,height});
+    const c=await client.boundingBox(), y=await yours.boundingBox();
+    assert.ok(y.x>=c.x+c.width && Math.abs(y.y-c.y)<2);
+    await client.evaluate(el=>{el.scrollTop=100});
+    assert.equal(await client.evaluate(el=>el.scrollTop),100);
+    assert.equal(await yours.evaluate(el=>el.scrollTop),0);
+    assert.ok(await yours.evaluate(el=>el.scrollHeight>el.clientHeight));
    }
    assert.equal(await page.getByRole('button',{name:/^Share /}).count(),0);
    assert.equal(await page.getByRole('button',{name:'Remove '+'a'.repeat(64)+'.jar'}).isDisabled(),true);
