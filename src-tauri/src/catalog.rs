@@ -46,7 +46,7 @@ fn client() -> Result<reqwest::Client, String> {
         .timeout(Duration::from_secs(120))
         .redirect(reqwest::redirect::Policy::none())
         .build()
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("Modrinth setup: {e}"))
 }
 async fn response(r: reqwest::Response) -> Result<Value, String> {
     if !r.status().is_success() {
@@ -73,7 +73,7 @@ async fn get(c: &reqwest::Client, path: &str, query: &[(&str, String)]) -> Resul
             .query(query)
             .send()
             .await
-            .map_err(|_| "Could not reach Modrinth. Check your connection and retry.")?,
+            .map_err(|e| format!("Modrinth: {e}"))?,
     )
     .await
 }
@@ -97,6 +97,7 @@ pub(crate) fn writable(rt: &Runtime, id: &str) -> Result<Value, String> {
     }
     Ok(p)
 }
+fn shader_loader(p:&Value)->&'static str {if p["version"]=="1.8.9"{"optifine"}else{"iris"}}
 fn compatible(v: &Value, p: &Value, kind: &str) -> bool {
     v["game_versions"]
         .as_array()
@@ -108,7 +109,7 @@ fn compatible(v: &Value, p: &Value, kind: &str) -> bool {
         && (kind != "Shaders"
             || v["loaders"]
                 .as_array()
-                .is_some_and(|a| a.iter().any(|x| x == "iris")))
+                .is_some_and(|a| a.iter().any(|x| x == shader_loader(p))))
 }
 fn safe_image(v: &Value) -> Value {
     v.as_str()
@@ -139,8 +140,8 @@ fn facets(p: &Value, kind: &str, category: &str) -> Result<Value, String> {
     if kind == "Mods" && p["loader"].is_string() {
         v.push(json!([format!("categories:{}", field(p, "loader")?)]))
     }
-    if kind == "Shaders" {
-        v.push(json!(["categories:iris"]))
+    if kind == "Shaders" && p["loader"].is_string() {
+        v.push(json!([format!("categories:{}",shader_loader(p))]))
     }
     if category.len() > 1024 || category.split(',').count() > 12 {
         return Err("Too many categories".into());
@@ -160,8 +161,14 @@ pub async fn catalog_search(
     category: String,
     sort: String,
     offset: u32,
+    version_filter:Option<String>,
+    loader_filter:Option<String>,
 ) -> Result<Value, String> {
-    let p = if id.is_empty() { Value::Null } else { profile(&rt, &id)? };
+    let mut p = if id.is_empty() { json!({}) } else { profile(&rt, &id)? };
+    if id.is_empty(){
+     if let Some(v)=version_filter.filter(|v|!v.is_empty()){if !["26.3","26.1.2","26.1","1.21.11","1.20.1","1.8.9"].contains(&v.as_str()){return Err("Unsupported version filter".into())}p["version"]=json!(v);}
+     if let Some(v)=loader_filter.filter(|v|!v.is_empty()){if !["fabric","neoforge","forge"].contains(&v.as_str()){return Err("Unsupported loader filter".into())}p["loader"]=json!(v);}
+    }
     if (kind == "Mods" || kind == "Shaders") && p["loader"] == "vanilla" {
         return Err("Choose a Fabric or NeoForge profile to browse mods or shaders.".into());
     }
@@ -349,7 +356,7 @@ async fn versions(c: &reqwest::Client, id: &str, p: &Value, kind: &str) -> Resul
         q.push(("loaders", json!([p["loader"]]).to_string()))
     }
     if kind == "Shaders" {
-        q.push(("loaders", json!(["iris"]).to_string()))
+        q.push(("loaders", json!([shader_loader(p)]).to_string()))
     }
     get(c, &format!("project/{id}/version"), &q).await
 }
@@ -361,7 +368,7 @@ fn choose(versions: &Value, p: &Value, kind: &str) -> Result<Value, String> {
         .cloned()
         .ok_or("No compatible file for this profile's exact version and loader".into())
 }
-fn filename<'a>(f: &'a Value, kind: &str) -> Result<&'a str, String> {
+pub(crate) fn filename<'a>(f: &'a Value, kind: &str) -> Result<&'a str, String> {
     let n = field(f, "filename")?;
     if n.is_empty()
         || n.len() > 180
@@ -409,6 +416,9 @@ fn file(v: &Value, kind: &str) -> Result<Value, String> {
     Ok(f)
 }
 async fn make_plan(rt: &Runtime, id: &str, kind: &str, project: &str) -> Result<Value, String> {
+ make_plan_version(rt,id,kind,project,None).await
+}
+pub(crate) async fn make_plan_version(rt: &Runtime, id: &str, kind: &str, project: &str, pinned_version:Option<String>) -> Result<Value, String> {
     let p = writable(rt, id)?;
     {
         let job = rt.job.lock().unwrap();
@@ -425,7 +435,7 @@ async fn make_plan(rt: &Runtime, id: &str, kind: &str, project: &str) -> Result<
     let before = snapshot(&game)?;
     let c = client()?;
     let existing = installed(&c, &game, &p).await?;
-    let mut queue = VecDeque::from([(project.to_owned(), None::<String>, kind.to_owned())]);
+    let mut queue = VecDeque::from([(project.to_owned(), pinned_version, kind.to_owned())]);
     let mut selected: HashMap<String, String> = HashMap::new();
     let mut entries = vec![];
     let mut provided = vec![];
@@ -541,6 +551,15 @@ async fn make_plan(rt: &Runtime, id: &str, kind: &str, project: &str) -> Result<
     )?;
     Ok(plan)
 }
+pub(crate) async fn identify_hashes(hashes:&[String])->Result<Value,String>{
+ let c=client()?;let mut found=serde_json::Map::new();for batch in hashes.chunks(100){let values=response(c.post(format!("{API}/version_files")).json(&json!({"hashes":batch,"algorithm":"sha512"})).send().await.map_err(|e|format!("Modrinth: {e}"))?).await?;if let Some(values)=values.as_object(){found.extend(values.clone());}}Ok(Value::Object(found))
+}
+#[tauri::command]
+pub async fn catalog_compatible(rt:tauri::State<'_,Runtime>,project:String)->Result<Value,String>{
+ identifier(&project)?;let c=client()?;let v=get(&c,&format!("project/{project}/version"),&[]).await?;
+ let state:Value=serde_json::from_slice(&fs::read(rt.root.join("state.json")).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+ let profiles=state["profiles"].as_array().ok_or("Missing profiles")?.iter().filter(|p|!p["sharedHost"].is_string()&&choose(&v,p,"Mods").and_then(|v|file(&v,"Mods")).is_ok()).map(|p|p["id"].clone()).collect::<Vec<_>>();Ok(json!({"profiles":profiles}))
+}
 #[tauri::command]
 pub async fn catalog_plan(
     rt: tauri::State<'_, Runtime>,
@@ -608,7 +627,7 @@ async fn download(
     }
     let request = c.get(cdn(field(f, "url")?)?);
     let res = tokio::select! {
-        response = request.send() => response.map_err(|_| "Download failed. Check your connection and retry.")?,
+        response = request.send() => response.map_err(|e| format!("Modrinth download: {e}"))?,
         _ = wait_cancel(token) => return Err("Installation canceled. No profile files were changed.".into()),
     };
     if !res.status().is_success() {
@@ -783,7 +802,7 @@ fn commit(rt: &Runtime, plan: &Value) -> Result<(), String> {
     let _ = fs::remove_file(journal);
     Ok(())
 }
-async fn install(rt: &Runtime, token: &str) -> Result<Value, String> {
+pub(crate) async fn install(rt: &Runtime, token: &str) -> Result<Value, String> {
     static LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
     let _guard = LOCK
         .get_or_init(Default::default)
@@ -988,6 +1007,8 @@ mod tests {
     #[test]
     fn browse_all_and_combined_filters_keep_profile_constraints() {
         assert_eq!(facets(&Value::Null, "Mods", "").unwrap(), json!([["project_type:mod"]]));
+        assert_eq!(facets(&Value::Null, "Shaders", "").unwrap(), json!([["project_type:shader"]]));
+        assert_eq!(facets(&Value::Null, "Packs", "").unwrap(), json!([["project_type:resourcepack"]]));
         assert_eq!(facets(&Value::Null, "Mods", "adventure,decoration").unwrap(), json!([["project_type:mod"],["categories:adventure"],["categories:decoration"]]));
         assert!(facets(&Value::Null,"Mods","bad:filter").is_err());
         assert!(facets(&Value::Null,"Mods",&vec!["a";13].join(",")).is_err());

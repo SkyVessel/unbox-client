@@ -1,0 +1,4582 @@
+{
+  "modern": [
+    {
+      "id": "minimap",
+      "title": "Minimap",
+      "group": "HUD",
+      "hint": "Terrain and death markers",
+      "tabs": {
+        "General": [
+          {
+            "key": "minimap.zoom",
+            "label": "Blocks per pixel",
+            "kind": "slider",
+            "fallback": "2",
+            "min": 1,
+            "max": 8
+          },
+          {
+            "key": "minimap.deaths",
+            "label": "Death markers",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "minimap.relief",
+            "label": "Terrain shading",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "minimap.budget",
+            "label": "Maximum samples per tick",
+            "kind": "slider",
+            "fallback": "2048",
+            "min": 512,
+            "max": 8192
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "minimap.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "minimap.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "minimap.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "minimap.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "ping",
+      "title": "Latency",
+      "group": "HUD",
+      "hint": "Server status ping, measured in the background every 10 seconds.",
+      "tabs": {
+        "General": [
+          {
+            "key": "ping.label",
+            "label": "Show ms label",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "ping.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "ping.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.backgroundColor",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#191E24",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "60",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "ping.padding",
+            "label": "Padding",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 12
+          },
+          {
+            "key": "ping.rounded",
+            "label": "Rounded corners",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "ping.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fps",
+      "title": "FPS",
+      "group": "HUD",
+      "hint": "Frame rate",
+      "tabs": {
+        "General": [
+          {
+            "key": "fps.label",
+            "label": "Show FPS label",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "fps.interval",
+            "label": "Refresh interval",
+            "kind": "choice",
+            "fallback": "250 ms",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "100 ms",
+              "250 ms",
+              "500 ms",
+              "1000 ms"
+            ]
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "fps.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "fps.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "fps.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "fps.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "fps.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "fps.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "cps",
+      "title": "CPS",
+      "group": "HUD",
+      "hint": "Left and right clicks",
+      "tabs": {
+        "General": [
+          {
+            "key": "cps.width",
+            "label": "Button width",
+            "kind": "slider",
+            "fallback": "48",
+            "min": 36,
+            "max": 80
+          },
+          {
+            "key": "cps.height",
+            "label": "Button height",
+            "kind": "slider",
+            "fallback": "32",
+            "min": 28,
+            "max": 48
+          },
+          {
+            "key": "cps.spacing",
+            "label": "Button spacing",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 16
+          },
+          {
+            "key": "cps.pressText",
+            "label": "Pressed text color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.mode",
+            "label": "Mouse buttons",
+            "kind": "choice",
+            "fallback": "Both",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Both",
+              "Left",
+              "Right"
+            ]
+          },
+          {
+            "key": "cps.feedback",
+            "label": "Click feedback",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.pressColor",
+            "label": "Pressed color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.pressOpacity",
+            "label": "Pressed opacity %",
+            "kind": "slider",
+            "fallback": "35",
+            "min": 10,
+            "max": 100
+          },
+          {
+            "key": "cps.fade",
+            "label": "Fade duration (ms)",
+            "kind": "slider",
+            "fallback": "180",
+            "min": 50,
+            "max": 500
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "cps.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "cps.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "cps.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "keystrokes",
+      "title": "Keystrokes",
+      "group": "HUD",
+      "hint": "Movement and mouse feedback",
+      "tabs": {
+        "General": [
+          {
+            "key": "keystrokes.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "keystrokes.movement",
+            "label": "Movement keys",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.mouse",
+            "label": "Mouse buttons",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.space",
+            "label": "Jump key",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.cps",
+            "label": "Show CPS",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.arrows",
+            "label": "Use arrows",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.size",
+            "label": "Key size",
+            "kind": "slider",
+            "fallback": "24",
+            "min": 18,
+            "max": 36
+          },
+          {
+            "key": "keystrokes.gap",
+            "label": "Key spacing",
+            "kind": "slider",
+            "fallback": "3",
+            "min": 0,
+            "max": 8
+          },
+          {
+            "key": "keystrokes.fade",
+            "label": "Release fade (ms)",
+            "kind": "slider",
+            "fallback": "180",
+            "min": 0,
+            "max": 500
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "keystrokes.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "keystrokes.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.idleColor",
+            "label": "Key background",
+            "kind": "color",
+            "fallback": "#191E24",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.opacity",
+            "label": "Key opacity %",
+            "kind": "slider",
+            "fallback": "40",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "keystrokes.pressColor",
+            "label": "Pressed background",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.pressText",
+            "label": "Pressed text",
+            "kind": "color",
+            "fallback": "#171D23",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.borderColor",
+            "label": "Border color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.border",
+            "label": "Key border",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "keystrokes.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "coordinates",
+      "title": "Coordinates",
+      "group": "HUD",
+      "hint": "Position and direction",
+      "tabs": {
+        "General": [
+          {
+            "key": "coordinates.direction",
+            "label": "Show direction",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.labels",
+            "label": "Show XYZ labels",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.layout",
+            "label": "Layout",
+            "kind": "choice",
+            "fallback": "Stacked",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Stacked",
+              "Single line"
+            ]
+          },
+          {
+            "key": "coordinates.decimals",
+            "label": "Decimal places",
+            "kind": "slider",
+            "fallback": "0",
+            "min": 0,
+            "max": 2
+          },
+          {
+            "key": "coordinates.biome",
+            "label": "Show biome",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.dimension",
+            "label": "Show dimension",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.nether",
+            "label": "Nether / Overworld position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "coordinates.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "coordinates.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.backgroundColor",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#191E24",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "60",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "coordinates.padding",
+            "label": "Padding",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 12
+          },
+          {
+            "key": "coordinates.rounded",
+            "label": "Rounded corners",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "coordinates.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "armor",
+      "title": "Armor Status",
+      "group": "HUD",
+      "hint": "Equipment durability",
+      "tabs": {
+        "General": [
+          {
+            "key": "armor.layout",
+            "label": "Layout",
+            "kind": "choice",
+            "fallback": "Vertical",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Vertical",
+              "Horizontal"
+            ]
+          },
+          {
+            "key": "armor.format",
+            "label": "Durability",
+            "kind": "choice",
+            "fallback": "Remaining",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Remaining",
+              "Percentage",
+              "Both",
+              "Remaining / Max",
+              "Off"
+            ]
+          },
+          {
+            "key": "armor.names",
+            "label": "Item names",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.count",
+            "label": "Stack count",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.spacing",
+            "label": "Slot spacing",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 12
+          },
+          {
+            "key": "armor.reverse",
+            "label": "Reverse order",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.bar",
+            "label": "Durability bars",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.warning",
+            "label": "Warning below %",
+            "kind": "slider",
+            "fallback": "20",
+            "min": 0,
+            "max": 50
+          },
+          {
+            "key": "armor.warningColor",
+            "label": "Warning color",
+            "kind": "color",
+            "fallback": "#EF7078",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Equipment": [
+          {
+            "key": "armor.helmet",
+            "label": "Helmet",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.chestplate",
+            "label": "Chestplate",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.leggings",
+            "label": "Leggings",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.boots",
+            "label": "Boots",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.hand",
+            "label": "Main hand",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.offhand",
+            "label": "Offhand",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.empty",
+            "label": "Show empty slots",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "armor.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "armor.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.backgroundColor",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#191E24",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "60",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "armor.padding",
+            "label": "Padding",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 12
+          },
+          {
+            "key": "armor.rounded",
+            "label": "Rounded corners",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "armor.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "crosshair",
+      "title": "Crosshair",
+      "group": "Visuals",
+      "hint": "Shape and color",
+      "tabs": {
+        "General": [
+          {
+            "key": "crosshair.shape",
+            "label": "Shape",
+            "kind": "choice",
+            "fallback": "Cross",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Cross",
+              "Dot",
+              "T",
+              "Custom"
+            ]
+          },
+          {
+            "key": "crosshair.color",
+            "label": "Color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.size",
+            "label": "Arm length",
+            "kind": "slider",
+            "fallback": "5",
+            "min": 2,
+            "max": 20
+          },
+          {
+            "key": "crosshair.gap",
+            "label": "Center gap",
+            "kind": "slider",
+            "fallback": "2",
+            "min": 0,
+            "max": 10
+          },
+          {
+            "key": "crosshair.thickness",
+            "label": "Thickness",
+            "kind": "slider",
+            "fallback": "1",
+            "min": 1,
+            "max": 5
+          },
+          {
+            "key": "crosshair.dot",
+            "label": "Center dot",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.dotSize",
+            "label": "Dot size",
+            "kind": "slider",
+            "fallback": "1",
+            "min": 1,
+            "max": 7
+          },
+          {
+            "key": "crosshair.outline",
+            "label": "Outline",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.outlineWidth",
+            "label": "Outline thickness",
+            "kind": "slider",
+            "fallback": "1",
+            "min": 1,
+            "max": 3
+          },
+          {
+            "key": "crosshair.outlineColor",
+            "label": "Outline color",
+            "kind": "color",
+            "fallback": "#000000",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.opacity",
+            "label": "Opacity %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 10,
+            "max": 100
+          },
+          {
+            "key": "crosshair.attack",
+            "label": "Attack cooldown",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Presets": [],
+        "Canvas": [
+          {
+            "key": "crosshair.mirror",
+            "label": "Mirror",
+            "kind": "choice",
+            "fallback": "Off",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Off",
+              "Horizontal",
+              "Both"
+            ]
+          }
+        ],
+        "Behavior": [
+          {
+            "key": "crosshair.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "crosshair.rotation",
+            "label": "Rotation",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -180,
+            "max": 180
+          },
+          {
+            "key": "crosshair.target",
+            "label": "Target color",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.targetColor",
+            "label": "Target color",
+            "kind": "color",
+            "fallback": "#FF7979",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.thirdPerson",
+            "label": "Show in third person",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.spectator",
+            "label": "Show in spectator",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "sprint",
+      "title": "Auto Sprint",
+      "group": "Controls",
+      "hint": "Automatically sprint while moving forward. Double-tap W is disabled while enabled.",
+      "tabs": {
+        "General": [
+          {
+            "key": "sprint.indicator",
+            "label": "Show sprint status",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "zoom",
+      "title": "Zoom",
+      "group": "Controls",
+      "hint": "Hold the activation key to zoom. Configure it below.",
+      "tabs": {
+        "General": [
+          {
+            "key": "zoom.factor",
+            "label": "Magnification",
+            "kind": "slider",
+            "fallback": "3",
+            "min": 2,
+            "max": 12
+          },
+          {
+            "key": "zoom.mode",
+            "label": "Activation",
+            "kind": "choice",
+            "fallback": "Hold",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Hold",
+              "Toggle"
+            ]
+          },
+          {
+            "key": "zoom.smooth",
+            "label": "Smooth transition",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "zoom.duration",
+            "label": "Transition time (ms)",
+            "kind": "slider",
+            "fallback": "170",
+            "min": 50,
+            "max": 500
+          },
+          {
+            "key": "zoom.scroll",
+            "label": "Scroll to zoom",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "chat",
+      "title": "Chat",
+      "group": "Visuals",
+      "hint": "Appearance and history. Ctrl+F in chat opens search.",
+      "tabs": {
+        "General": [
+          {
+            "key": "chat.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "chat.color",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#000000",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "chat.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "50",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "chat.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 100
+          },
+          {
+            "key": "chat.width",
+            "label": "Width %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 20,
+            "max": 100
+          },
+          {
+            "key": "chat.lines",
+            "label": "Visible lines (maximum)",
+            "kind": "slider",
+            "fallback": "20",
+            "min": 1,
+            "max": 40
+          },
+          {
+            "key": "chat.textOpacity",
+            "label": "Text opacity %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 10,
+            "max": 100
+          },
+          {
+            "key": "chat.history",
+            "label": "Stored chat lines",
+            "kind": "slider",
+            "fallback": "500",
+            "min": 100,
+            "max": 2000,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "freelook",
+      "title": "Freelook",
+      "group": "Controls",
+      "hint": "Look around independently",
+      "tabs": {
+        "General": [
+          {
+            "key": "freelook.invertX",
+            "label": "Invert horizontal",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "freelook.invertY",
+            "label": "Invert vertical",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "freelook.smooth",
+            "label": "Smooth camera",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "veinminer",
+      "title": "VeinMiner",
+      "group": "Survival",
+      "hint": "Host-controlled connected ore mining",
+      "tabs": {
+        "General": [
+          {
+            "key": "veinminer.maxChain",
+            "label": "Maximum blocks per vein",
+            "kind": "slider",
+            "fallback": "64",
+            "min": 1,
+            "max": 256
+          },
+          {
+            "key": "veinminer.cooldown",
+            "label": "Cooldown (ticks)",
+            "kind": "slider",
+            "fallback": "20",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "veinminer.mustSneak",
+            "label": "Also require sneaking",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "veinminer.correctTool",
+            "label": "Require the correct tool",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fallingtree",
+      "title": "FallingTree",
+      "group": "Survival",
+      "hint": "Host-controlled tree felling",
+      "tabs": {
+        "General": [
+          {
+            "key": "fallingtree.maxSize",
+            "label": "Maximum tree size",
+            "kind": "slider",
+            "fallback": "128",
+            "min": 16,
+            "max": 512
+          },
+          {
+            "key": "fallingtree.leaves",
+            "label": "Break leaves",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "fallingtree.requireSneak",
+            "label": "Require sneaking",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "gravestones",
+      "title": "Gravestones",
+      "group": "Survival",
+      "hint": "Death items protected by the host",
+      "tabs": {
+        "General": [
+          {
+            "key": "gravestones.nameDistance",
+            "label": "Nameplate distance (blocks)",
+            "kind": "slider",
+            "fallback": "32",
+            "min": 16,
+            "max": 64
+          }
+        ]
+      }
+    },
+    {
+      "id": "inventory",
+      "title": "Inventory Sort",
+      "group": "Survival",
+      "hint": "Inventory and container sorting",
+      "tabs": {
+        "General": [
+          {
+            "key": "inventory.buttons",
+            "label": "Inventory buttons",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "inventory.tooltips",
+            "label": "Button tooltips",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "inventory.includeHotbar",
+            "label": "Include hotbar when sorting",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "inventory.refill",
+            "label": "Auto refill",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "inventory.lockSlots",
+            "label": "Slot locking",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "inventory.highlight",
+            "label": "Highlight matching items",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "inventory.profiles",
+            "label": "Inventory profiles",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "items",
+      "title": "Dropped Items",
+      "group": "Visuals",
+      "hint": "Item display on the ground",
+      "tabs": {
+        "General": [
+          {
+            "key": "items.rotationSpeed",
+            "label": "Rotation speed %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 0,
+            "max": 300
+          },
+          {
+            "key": "items.oldRotation",
+            "label": "Classic rotation",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "dynamiclight",
+      "title": "Dynamic Lights",
+      "group": "Visuals",
+      "hint": "Held lights illuminate the scene",
+      "tabs": {
+        "General": []
+      }
+    },
+    {
+      "id": "nickname",
+      "title": "Nickname",
+      "group": "Visuals",
+      "hint": "Local display only; your account and messages retain their identity.",
+      "tabs": {
+        "General": []
+      }
+    },
+    {
+      "id": "scoreboard",
+      "title": "Scoreboard",
+      "group": "Visuals",
+      "hint": "VanillaHUD renderer, adapted to Unbox.",
+      "tabs": {
+        "General": [
+          {
+            "key": "scoreboard.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "scoreboard.backgroundColor",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#000000",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "35",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "scoreboard.titleBackground",
+            "label": "Title background",
+            "kind": "color",
+            "fallback": "#000000",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.titleOpacity",
+            "label": "Title opacity %",
+            "kind": "slider",
+            "fallback": "50",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "scoreboard.textColor",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.titleColor",
+            "label": "Title color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.scoreColor",
+            "label": "Score color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.showTitle",
+            "label": "Show title",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.showScores",
+            "label": "Show scores",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "freecam",
+      "title": "Freecam",
+      "group": "Survival",
+      "hint": "Public Freecam camera and settings",
+      "tabs": {
+        "General": []
+      }
+    },
+    {
+      "id": "mousetweaks",
+      "title": "Mouse Tweaks",
+      "group": "Controls",
+      "hint": "Drag and scroll inventory items",
+      "tabs": {
+        "General": [
+          {
+            "key": "mousetweaks.rightDrag",
+            "label": "Right-button drag",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "mousetweaks.leftDrag",
+            "label": "Left-button drag",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "mousetweaks.collect",
+            "label": "Collect matching stacks",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "mousetweaks.scroll",
+            "label": "Scroll to move items",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "shulker",
+      "title": "Easy Shulker Boxes",
+      "group": "Survival",
+      "hint": "Host-controlled portable container interactions",
+      "tabs": {
+        "General": [
+          {
+            "key": "shulker.preview",
+            "label": "Contents preview",
+            "kind": "choice",
+            "fallback": "SHIFT",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "SHIFT",
+              "ALWAYS",
+              "NEVER"
+            ]
+          },
+          {
+            "key": "shulker.count",
+            "label": "Show item counts",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "shulker.indicator",
+            "label": "Storage indicator",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "shulker.nested",
+            "label": "Nested item tooltips",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "shulker.reverseScroll",
+            "label": "Reverse scrolling",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "effectbars",
+      "title": "Status Effect Bars",
+      "group": "Visuals",
+      "hint": "Duration bars for active effects",
+      "tabs": {
+        "General": [
+          {
+            "key": "effectbars.hudLayout",
+            "label": "Show HUD bars",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "effectbars.inventoryLayout",
+            "label": "Show inventory bars",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "effectbars.thickness",
+            "label": "Bar thickness",
+            "kind": "slider",
+            "fallback": "2",
+            "min": 1,
+            "max": 6
+          },
+          {
+            "key": "effectbars.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "50",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "effectbars.color",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#000000",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "bookshelf",
+      "title": "Bookshelf Visualizer",
+      "group": "Visuals",
+      "hint": "Inspect books in chiseled bookshelves",
+      "tabs": {
+        "General": [
+          {
+            "key": "bookshelf.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "bookshelf.roman",
+            "label": "Roman enchantment levels",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "resources",
+      "title": "Resourcify",
+      "group": "System",
+      "hint": "Browse packs, shaders and worlds",
+      "tabs": {
+        "General": [
+          {
+            "key": "resources.ResourcePacks",
+            "label": "Resource packs",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "resources.DataPacks",
+            "label": "Data packs",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "resources.ShaderPacks",
+            "label": "Shader packs",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "resources.Worlds",
+            "label": "World downloads",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "resources.fullImages",
+            "label": "Full-resolution thumbnails",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "resources.animate",
+            "label": "Animated thumbnails",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "resources.openLinks",
+            "label": "Open supported links",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "spatial",
+      "title": "Spatial GUI",
+      "group": "Visuals",
+      "hint": "Inventory screens in the world",
+      "tabs": {
+        "General": [
+          {
+            "key": "spatial.autoCamera",
+            "label": "Follow current camera perspective",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.firstInventory",
+            "label": "First-person inventory",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.firstContainers",
+            "label": "First-person containers",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.crosshair",
+            "label": "First-person crosshair cursor",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.disableFirst",
+            "label": "Disable in first person",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.disableThird",
+            "label": "Disable in third person",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.inventory",
+            "label": "Player inventory",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.containers",
+            "label": "Containers",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.hideHud",
+            "label": "Hide HUD while open",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.hideHotbar",
+            "label": "Hide hotbar while open",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.blur",
+            "label": "Blur world",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "spatial.opacity",
+            "label": "Screen opacity %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 20,
+            "max": 100
+          },
+          {
+            "key": "spatial.transition",
+            "label": "Transition duration (ms)",
+            "kind": "slider",
+            "fallback": "200",
+            "min": 0,
+            "max": 600
+          }
+        ]
+      }
+    },
+    {
+      "id": "ghast",
+      "title": "Happy Ghast",
+      "group": "Survival",
+      "hint": "Host-controlled ridden flight speed",
+      "tabs": {
+        "General": [
+          {
+            "key": "ghast.speed",
+            "label": "Ridden flight speed %",
+            "kind": "slider",
+            "fallback": "200",
+            "min": 100,
+            "max": 500
+          },
+          {
+            "key": "ghast.wait",
+            "label": "Wait after arrival (seconds)",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 1,
+            "max": 30
+          },
+          {
+            "key": "ghast.range",
+            "label": "Call area side length (blocks)",
+            "kind": "slider",
+            "fallback": "15",
+            "min": 1,
+            "max": 15
+          }
+        ]
+      }
+    },
+    {
+      "id": "building",
+      "title": "Effortless Building",
+      "group": "Building",
+      "hint": "Creative-only shapes, mirrors and undo",
+      "tabs": {
+        "General": [
+          {
+            "key": "building.opacity",
+            "label": "Preview opacity %",
+            "kind": "slider",
+            "fallback": "50",
+            "min": 10,
+            "max": 100
+          },
+          {
+            "key": "building.previews",
+            "label": "Maximum preview blocks",
+            "kind": "slider",
+            "fallback": "1000",
+            "min": 50,
+            "max": 5000
+          },
+          {
+            "key": "building.protect",
+            "label": "Protect block entities",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "variants",
+      "title": "Block Shapes",
+      "group": "Building",
+      "hint": "Creative-only same-material shape cycling",
+      "tabs": {
+        "General": [
+          {
+            "key": "variants.reverse",
+            "label": "Reverse scroll direction",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "variants.stripped",
+            "label": "Include stripped wood",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "cape",
+      "title": "OptiFine Cape",
+      "group": "Visuals",
+      "hint": "Display owned capes",
+      "tabs": {
+        "General": [
+          {
+            "key": "cape.selfOnly",
+            "label": "Only my cape",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "performance",
+      "title": "Performance",
+      "group": "System",
+      "hint": "Installed engines",
+      "tabs": {
+        "General": []
+      }
+    }
+  ],
+  "legacy": [
+    {
+      "id": "ping",
+      "title": "Latency",
+      "group": "HUD",
+      "hint": "Server status ping, measured in the background every 10 seconds.",
+      "tabs": {
+        "General": [
+          {
+            "key": "ping.label",
+            "label": "Show ms label",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "ping.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "ping.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.backgroundColor",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#191E24",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "60",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "ping.padding",
+            "label": "Padding",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 12
+          },
+          {
+            "key": "ping.rounded",
+            "label": "Rounded corners",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "ping.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "ping.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fps",
+      "title": "FPS",
+      "group": "HUD",
+      "hint": "Frame rate",
+      "tabs": {
+        "General": [
+          {
+            "key": "fps.label",
+            "label": "Show FPS label",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "fps.interval",
+            "label": "Refresh interval",
+            "kind": "choice",
+            "fallback": "250 ms",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "100 ms",
+              "250 ms",
+              "500 ms",
+              "1000 ms"
+            ]
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "fps.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "fps.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "fps.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "fps.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "fps.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "fps.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "cps",
+      "title": "CPS",
+      "group": "HUD",
+      "hint": "Left and right clicks",
+      "tabs": {
+        "General": [
+          {
+            "key": "cps.width",
+            "label": "Button width",
+            "kind": "slider",
+            "fallback": "48",
+            "min": 36,
+            "max": 80
+          },
+          {
+            "key": "cps.height",
+            "label": "Button height",
+            "kind": "slider",
+            "fallback": "32",
+            "min": 28,
+            "max": 48
+          },
+          {
+            "key": "cps.spacing",
+            "label": "Button spacing",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 16
+          },
+          {
+            "key": "cps.pressText",
+            "label": "Pressed text color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.mode",
+            "label": "Mouse buttons",
+            "kind": "choice",
+            "fallback": "Both",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Both",
+              "Left",
+              "Right"
+            ]
+          },
+          {
+            "key": "cps.feedback",
+            "label": "Click feedback",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.pressColor",
+            "label": "Pressed color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.pressOpacity",
+            "label": "Pressed opacity %",
+            "kind": "slider",
+            "fallback": "35",
+            "min": 10,
+            "max": 100
+          },
+          {
+            "key": "cps.fade",
+            "label": "Fade duration (ms)",
+            "kind": "slider",
+            "fallback": "180",
+            "min": 50,
+            "max": 500
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "cps.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "cps.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "cps.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "cps.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "keystrokes",
+      "title": "Keystrokes",
+      "group": "HUD",
+      "hint": "Movement and mouse feedback",
+      "tabs": {
+        "General": [
+          {
+            "key": "keystrokes.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "keystrokes.movement",
+            "label": "Movement keys",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.mouse",
+            "label": "Mouse buttons",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.space",
+            "label": "Jump key",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.cps",
+            "label": "Show CPS",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.arrows",
+            "label": "Use arrows",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.size",
+            "label": "Key size",
+            "kind": "slider",
+            "fallback": "24",
+            "min": 18,
+            "max": 36
+          },
+          {
+            "key": "keystrokes.gap",
+            "label": "Key spacing",
+            "kind": "slider",
+            "fallback": "3",
+            "min": 0,
+            "max": 8
+          },
+          {
+            "key": "keystrokes.fade",
+            "label": "Release fade (ms)",
+            "kind": "slider",
+            "fallback": "180",
+            "min": 0,
+            "max": 500
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "keystrokes.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "keystrokes.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.idleColor",
+            "label": "Key background",
+            "kind": "color",
+            "fallback": "#191E24",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.opacity",
+            "label": "Key opacity %",
+            "kind": "slider",
+            "fallback": "40",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "keystrokes.pressColor",
+            "label": "Pressed background",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.pressText",
+            "label": "Pressed text",
+            "kind": "color",
+            "fallback": "#171D23",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.borderColor",
+            "label": "Border color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.border",
+            "label": "Key border",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "keystrokes.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "keystrokes.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "coordinates",
+      "title": "Coordinates",
+      "group": "HUD",
+      "hint": "Position and direction",
+      "tabs": {
+        "General": [
+          {
+            "key": "coordinates.direction",
+            "label": "Show direction",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.labels",
+            "label": "Show XYZ labels",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.layout",
+            "label": "Layout",
+            "kind": "choice",
+            "fallback": "Stacked",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Stacked",
+              "Single line"
+            ]
+          },
+          {
+            "key": "coordinates.decimals",
+            "label": "Decimal places",
+            "kind": "slider",
+            "fallback": "0",
+            "min": 0,
+            "max": 2
+          },
+          {
+            "key": "coordinates.biome",
+            "label": "Show biome",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.dimension",
+            "label": "Show dimension",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.nether",
+            "label": "Nether / Overworld position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "coordinates.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "coordinates.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.backgroundColor",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#191E24",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "60",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "coordinates.padding",
+            "label": "Padding",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 12
+          },
+          {
+            "key": "coordinates.rounded",
+            "label": "Rounded corners",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "coordinates.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "coordinates.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "armor",
+      "title": "Armor Status",
+      "group": "HUD",
+      "hint": "Equipment durability",
+      "tabs": {
+        "General": [
+          {
+            "key": "armor.layout",
+            "label": "Layout",
+            "kind": "choice",
+            "fallback": "Vertical",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Vertical",
+              "Horizontal"
+            ]
+          },
+          {
+            "key": "armor.format",
+            "label": "Durability",
+            "kind": "choice",
+            "fallback": "Remaining",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Remaining",
+              "Percentage",
+              "Both",
+              "Remaining / Max",
+              "Off"
+            ]
+          },
+          {
+            "key": "armor.names",
+            "label": "Item names",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.count",
+            "label": "Stack count",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.spacing",
+            "label": "Slot spacing",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 12
+          },
+          {
+            "key": "armor.reverse",
+            "label": "Reverse order",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.bar",
+            "label": "Durability bars",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.warning",
+            "label": "Warning below %",
+            "kind": "slider",
+            "fallback": "20",
+            "min": 0,
+            "max": 50
+          },
+          {
+            "key": "armor.warningColor",
+            "label": "Warning color",
+            "kind": "color",
+            "fallback": "#EF7078",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Equipment": [
+          {
+            "key": "armor.helmet",
+            "label": "Helmet",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.chestplate",
+            "label": "Chestplate",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.leggings",
+            "label": "Leggings",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.boots",
+            "label": "Boots",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.hand",
+            "label": "Main hand",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.offhand",
+            "label": "Offhand",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.empty",
+            "label": "Show empty slots",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Appearance": [
+          {
+            "key": "armor.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "armor.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.backgroundColor",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#191E24",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "60",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "armor.padding",
+            "label": "Padding",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 12
+          },
+          {
+            "key": "armor.rounded",
+            "label": "Rounded corners",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Visibility": [
+          {
+            "key": "armor.locked",
+            "label": "Lock position",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.inChat",
+            "label": "Show in chat",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "armor.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "crosshair",
+      "title": "Crosshair",
+      "group": "Visuals",
+      "hint": "Shape and color",
+      "tabs": {
+        "General": [
+          {
+            "key": "crosshair.shape",
+            "label": "Shape",
+            "kind": "choice",
+            "fallback": "Cross",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Cross",
+              "Dot",
+              "T",
+              "Custom"
+            ]
+          },
+          {
+            "key": "crosshair.color",
+            "label": "Color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.size",
+            "label": "Arm length",
+            "kind": "slider",
+            "fallback": "5",
+            "min": 2,
+            "max": 20
+          },
+          {
+            "key": "crosshair.gap",
+            "label": "Center gap",
+            "kind": "slider",
+            "fallback": "2",
+            "min": 0,
+            "max": 10
+          },
+          {
+            "key": "crosshair.thickness",
+            "label": "Thickness",
+            "kind": "slider",
+            "fallback": "1",
+            "min": 1,
+            "max": 5
+          },
+          {
+            "key": "crosshair.dot",
+            "label": "Center dot",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.dotSize",
+            "label": "Dot size",
+            "kind": "slider",
+            "fallback": "1",
+            "min": 1,
+            "max": 7
+          },
+          {
+            "key": "crosshair.outline",
+            "label": "Outline",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.outlineWidth",
+            "label": "Outline thickness",
+            "kind": "slider",
+            "fallback": "1",
+            "min": 1,
+            "max": 3
+          },
+          {
+            "key": "crosshair.outlineColor",
+            "label": "Outline color",
+            "kind": "color",
+            "fallback": "#000000",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.opacity",
+            "label": "Opacity %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 10,
+            "max": 100
+          },
+          {
+            "key": "crosshair.attack",
+            "label": "Attack cooldown",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ],
+        "Presets": [],
+        "Canvas": [
+          {
+            "key": "crosshair.mirror",
+            "label": "Mirror",
+            "kind": "choice",
+            "fallback": "Off",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Off",
+              "Horizontal",
+              "Both"
+            ]
+          }
+        ],
+        "Behavior": [
+          {
+            "key": "crosshair.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200
+          },
+          {
+            "key": "crosshair.rotation",
+            "label": "Rotation",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -180,
+            "max": 180
+          },
+          {
+            "key": "crosshair.target",
+            "label": "Target color",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.targetColor",
+            "label": "Target color",
+            "kind": "color",
+            "fallback": "#FF7979",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.inDebug",
+            "label": "Show in debug screen",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.thirdPerson",
+            "label": "Show in third person",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "crosshair.spectator",
+            "label": "Show in spectator",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "sprint",
+      "title": "Auto Sprint",
+      "group": "Controls",
+      "hint": "Automatically sprint while moving forward. Double-tap W is disabled while enabled.",
+      "tabs": {
+        "General": [
+          {
+            "key": "sprint.indicator",
+            "label": "Show sprint status",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "zoom",
+      "title": "Zoom",
+      "group": "Controls",
+      "hint": "Hold the activation key to zoom. Configure it below.",
+      "tabs": {
+        "General": [
+          {
+            "key": "zoom.factor",
+            "label": "Magnification",
+            "kind": "slider",
+            "fallback": "3",
+            "min": 2,
+            "max": 12
+          },
+          {
+            "key": "zoom.mode",
+            "label": "Activation",
+            "kind": "choice",
+            "fallback": "Hold",
+            "min": 0,
+            "max": 0,
+            "choices": [
+              "Hold",
+              "Toggle"
+            ]
+          },
+          {
+            "key": "zoom.smooth",
+            "label": "Smooth transition",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "zoom.duration",
+            "label": "Transition time (ms)",
+            "kind": "slider",
+            "fallback": "170",
+            "min": 50,
+            "max": 500
+          },
+          {
+            "key": "zoom.scroll",
+            "label": "Scroll to zoom",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "chat",
+      "title": "Chat",
+      "group": "Visuals",
+      "hint": "Appearance and history. Ctrl+F in chat opens search.",
+      "tabs": {
+        "General": [
+          {
+            "key": "chat.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "chat.color",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#000000",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "chat.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "50",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "chat.scale",
+            "label": "Scale %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 100
+          },
+          {
+            "key": "chat.width",
+            "label": "Width %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 20,
+            "max": 100
+          },
+          {
+            "key": "chat.lines",
+            "label": "Visible lines (maximum)",
+            "kind": "slider",
+            "fallback": "20",
+            "min": 1,
+            "max": 40
+          },
+          {
+            "key": "chat.textOpacity",
+            "label": "Text opacity %",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 10,
+            "max": 100
+          },
+          {
+            "key": "chat.history",
+            "label": "Stored chat lines",
+            "kind": "slider",
+            "fallback": "500",
+            "min": 100,
+            "max": 2000,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "nickname",
+      "title": "Nickname",
+      "group": "Visuals",
+      "hint": "Local display only; your account and messages retain their identity.",
+      "tabs": {
+        "General": []
+      }
+    },
+    {
+      "id": "scoreboard",
+      "title": "Scoreboard",
+      "group": "Visuals",
+      "hint": "VanillaHUD renderer, adapted to Unbox.",
+      "tabs": {
+        "General": [
+          {
+            "key": "scoreboard.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "scoreboard.backgroundColor",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#000000",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.opacity",
+            "label": "Background opacity %",
+            "kind": "slider",
+            "fallback": "35",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "scoreboard.titleBackground",
+            "label": "Title background",
+            "kind": "color",
+            "fallback": "#000000",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.titleOpacity",
+            "label": "Title opacity %",
+            "kind": "slider",
+            "fallback": "50",
+            "min": 0,
+            "max": 100
+          },
+          {
+            "key": "scoreboard.textColor",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.titleColor",
+            "label": "Title color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.scoreColor",
+            "label": "Score color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.showTitle",
+            "label": "Show title",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          },
+          {
+            "key": "scoreboard.showScores",
+            "label": "Show scores",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "performance",
+      "title": "Performance",
+      "group": "System",
+      "hint": "Installed engines",
+      "tabs": {
+        "General": []
+      }
+    },
+    {
+      "id": "potions",
+      "title": "Potion Effects",
+      "group": "HUD",
+      "hint": "Active effects and remaining duration.",
+      "tabs": {
+        "General": [
+          {
+            "key": "potions.scale",
+            "label": "Scale",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 200,
+            "choices": []
+          },
+          {
+            "key": "potions.color",
+            "label": "Text color",
+            "kind": "color",
+            "fallback": "#F4F6F8",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "potions.shadow",
+            "label": "Text shadow",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "potions.background",
+            "label": "Background",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "potions.backgroundColor",
+            "label": "Background color",
+            "kind": "color",
+            "fallback": "#191E24",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "potions.opacity",
+            "label": "Background opacity",
+            "kind": "slider",
+            "fallback": "60",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "potions.padding",
+            "label": "Padding",
+            "kind": "slider",
+            "fallback": "4",
+            "min": 0,
+            "max": 12,
+            "choices": []
+          },
+          {
+            "key": "potions.rounded",
+            "label": "Rounded corners",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "fullbright",
+      "title": "Fullbright",
+      "group": "Visuals",
+      "hint": "Brightens standard world lighting. Shaders may override this effect.",
+      "tabs": {
+        "General": []
+      }
+    },
+    {
+      "id": "sneak",
+      "title": "Toggle Sneak",
+      "group": "Controls",
+      "hint": "Press sneak to toggle. Cleared in menus and on lost focus.",
+      "tabs": {
+        "General": []
+      }
+    },
+    {
+      "id": "hitcolor",
+      "title": "Hit Color",
+      "group": "Visuals",
+      "hint": "DamageTint: local hurt overlay on players and mobs.",
+      "tabs": {
+        "General": [
+          {
+            "key": "hitcolor.color",
+            "label": "Hurt color",
+            "kind": "color",
+            "fallback": "#FF0000",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "hitcolor.opacity",
+            "label": "Opacity",
+            "kind": "slider",
+            "fallback": "30",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "hitcolor.fade",
+            "label": "Fade with hurt animation",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "particles",
+      "title": "Particles",
+      "group": "Visuals",
+      "hint": "OverflowParticles adaptation; spawn filtering keeps rendering batched.",
+      "tabs": {
+        "General": [
+          {
+            "key": "particles.density",
+            "label": "Particle density",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "particles.size",
+            "label": "Particle size",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 25,
+            "max": 200,
+            "choices": []
+          },
+          {
+            "key": "particles.limit",
+            "label": "Particles per layer",
+            "kind": "slider",
+            "fallback": "2000",
+            "min": 100,
+            "max": 4000,
+            "choices": []
+          },
+          {
+            "key": "particles.crit",
+            "label": "Critical hits",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "particles.magic",
+            "label": "Enchanted hits",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "particles.explosions",
+            "label": "Explosions",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "particles.smoke",
+            "label": "Smoke",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "particles.potions",
+            "label": "Potion particles",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "particles.blocks",
+            "label": "Block particles",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "particles.tint",
+            "label": "Override color",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "particles.color",
+            "label": "Particle color",
+            "kind": "color",
+            "fallback": "#FFFFFF",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "classic",
+      "title": "Classic Animations",
+      "group": "Visuals",
+      "hint": "OverflowAnimations 1.7 item transformations.",
+      "tabs": {
+        "General": [
+          {
+            "key": "classic.oldBlockhitting",
+            "label": "Classic block hitting",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "classic.firstTransformations",
+            "label": "Classic item positions",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "classic.fishingRodPosition",
+            "label": "Classic fishing rod",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "classic.oldItemRotations",
+            "label": "Remove item sway",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "hand",
+      "title": "Hand Animations",
+      "group": "Visuals",
+      "hint": "Antimations: independently suppress first-person animations.",
+      "tabs": {
+        "General": [
+          {
+            "key": "hand.cancelAllHandResets",
+            "label": "Suppress all equip resets",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "hand.cancelItemUpdateHandResets",
+            "label": "Suppress item update resets",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "hand.cancelItemUseHandResets",
+            "label": "Suppress use resets",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "hand.cancelOwnBlockAnimations",
+            "label": "Suppress blocking animation",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "hand.cancelOwnBowAnimations",
+            "label": "Suppress bow animation",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "hand.cancelEatingAnimations",
+            "label": "Suppress eating animation",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "hand.cancelDrinkingAnimations",
+            "label": "Suppress drinking animation",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "hurtcam",
+      "title": "Hurt Camera",
+      "group": "Visuals",
+      "hint": "Scale the damage camera rotation.",
+      "tabs": {
+        "General": [
+          {
+            "key": "hurtcam.strength",
+            "label": "Shake strength",
+            "kind": "slider",
+            "fallback": "0",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "bobbing",
+      "title": "View Bobbing",
+      "group": "Visuals",
+      "hint": "NoScreenShake: control world and hand bobbing separately.",
+      "tabs": {
+        "General": [
+          {
+            "key": "bobbing.world",
+            "label": "World bobbing",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "bobbing.hand",
+            "label": "Hand bobbing",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "time",
+      "title": "Time Changer",
+      "group": "Visuals",
+      "hint": "PolyTime adaptation. Visual time only; server time stays authoritative.",
+      "tabs": {
+        "General": [
+          {
+            "key": "time.ticks",
+            "label": "Visual time (0 = sunrise)",
+            "kind": "slider",
+            "fallback": "6000",
+            "min": 0,
+            "max": 23999,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "lookback",
+      "title": "Look Back",
+      "group": "Controls",
+      "hint": "Hold the activation key to look behind. Configure it below.",
+      "tabs": {
+        "General": [
+          {
+            "key": "lookback.mode",
+            "label": "Mode",
+            "kind": "choice",
+            "fallback": "Hold",
+            "min": 0,
+            "max": 100,
+            "choices": [
+              "Hold",
+              "Toggle"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blur",
+      "title": "Motion Blur",
+      "group": "Visuals",
+      "hint": "PolyBlur phosphor effect. Uses additional GPU time; off by default.",
+      "tabs": {
+        "General": [
+          {
+            "key": "blur.strength",
+            "label": "Strength",
+            "kind": "slider",
+            "fallback": "3",
+            "min": 1,
+            "max": 9,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "hotbar",
+      "title": "Hotbar",
+      "group": "HUD",
+      "hint": "VanillaHUD adaptation: preserve vanilla slots and item rendering.",
+      "tabs": {
+        "General": [
+          {
+            "key": "hotbar.scale",
+            "label": "Scale",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 50,
+            "max": 150,
+            "choices": []
+          },
+          {
+            "key": "hotbar.offset",
+            "label": "Bottom offset",
+            "kind": "slider",
+            "fallback": "0",
+            "min": 0,
+            "max": 150,
+            "choices": []
+          },
+          {
+            "key": "hotbar.label",
+            "label": "Held item name",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "tab",
+      "title": "Player List",
+      "group": "HUD",
+      "hint": "VanillaHUD adaptation: player list header, footer and numeric latency.",
+      "tabs": {
+        "General": [
+          {
+            "key": "tab.header",
+            "label": "Server header",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "tab.footer",
+            "label": "Server footer",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "tab.ping",
+            "label": "Numeric ping",
+            "kind": "toggle",
+            "fallback": "true",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "itemphysics",
+      "title": "Item Physics",
+      "group": "Visuals",
+      "hint": "Local dropped-item rotation and resting pose.",
+      "tabs": {
+        "General": [
+          {
+            "key": "itemphysics.speed",
+            "label": "Spin speed",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 0,
+            "max": 200,
+            "choices": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "resources",
+      "title": "Resource Packs",
+      "group": "Visuals",
+      "hint": "Browse installed packs and compatible Modrinth packs.",
+      "tabs": {
+        "General": []
+      }
+    },
+    {
+      "id": "viewmodel",
+      "title": "Viewmodel",
+      "group": "Visuals",
+      "hint": "First-person arm and item position, size and rotation.",
+      "tabs": {
+        "General": [
+          {
+            "key": "viewmodel.item.x",
+            "label": "Horizontal offset",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -100,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.item.y",
+            "label": "Vertical offset",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -100,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.item.z",
+            "label": "Distance offset",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -100,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.item.scale",
+            "label": "Size (%)",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 25,
+            "max": 150,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.item.pitch",
+            "label": "Pitch",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -180,
+            "max": 180,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.item.yaw",
+            "label": "Yaw",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -180,
+            "max": 180,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.item.roll",
+            "label": "Roll",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -180,
+            "max": 180,
+            "choices": []
+          }
+        ],
+        "Empty hand": [
+          {
+            "key": "viewmodel.separateHand",
+            "label": "Separate empty-hand settings",
+            "kind": "toggle",
+            "fallback": "false",
+            "min": 0,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.empty.x",
+            "label": "Horizontal offset",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -100,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.empty.y",
+            "label": "Vertical offset",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -100,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.empty.z",
+            "label": "Distance offset",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -100,
+            "max": 100,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.empty.scale",
+            "label": "Size (%)",
+            "kind": "slider",
+            "fallback": "100",
+            "min": 25,
+            "max": 150,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.empty.pitch",
+            "label": "Pitch",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -180,
+            "max": 180,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.empty.yaw",
+            "label": "Yaw",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -180,
+            "max": 180,
+            "choices": []
+          },
+          {
+            "key": "viewmodel.empty.roll",
+            "label": "Roll",
+            "kind": "slider",
+            "fallback": "0",
+            "min": -180,
+            "max": 180,
+            "choices": []
+          }
+        ]
+      }
+    }
+  ],
+  "pvp": [
+    {
+      "slug": "crosshair-addons-public",
+      "title": "Crosshair Addons Public",
+      "id": "crosshairaddons",
+      "project_id": "QrKEZXN9",
+      "version_id": "MVhSfA50",
+      "version": "2.2.2+1.21.11",
+      "filename": "CrosshairAddons-2.2.2+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/QrKEZXN9/versions/MVhSfA50/CrosshairAddons-2.2.2%2B1.21.11.jar",
+      "sha512": "e30940cf71874eb1b1789e516c5f422adba050e3aeba68b0d195234da1f1644167092c11cd1763f39e11fd6d7120431953a34cea97042957925e9762751e30fb",
+      "sha1": "6db9f5478ff3d6e8e17d0643cf82365355b0e3bb",
+      "license": {
+        "id": "MIT",
+        "name": "MIT License",
+        "url": null
+      },
+      "source": "https://github.com/Walksy/Crosshair-Addons",
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "complete-shield-fixes",
+      "title": "Shield Fixes",
+      "id": "shieldfixes",
+      "project_id": "HfLFMeJe",
+      "version_id": "U0KdeHqo",
+      "version": "2.1.0+1.21.11",
+      "filename": "ShieldFixes-2.1.0+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/HfLFMeJe/versions/U0KdeHqo/ShieldFixes-2.1.0%2B1.21.11.jar",
+      "sha1": "936f01cce1b994a6b8934065f9f02238473df61d",
+      "sha512": "8480360ff8c504164df4bab02f9f16632d906f239be0b268834079f0903356bf3c71ed580af728cfa1ca2cecbfde1c0c11ccf86f9b04363458f7e08ccd4b1745",
+      "license": {
+        "id": "MIT",
+        "name": "MIT License",
+        "url": null
+      },
+      "source": "https://github.com/Walksy/ShieldFixes",
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "better-totem-counter",
+      "title": "Better Totem Counter",
+      "id": "bettertotemcounter",
+      "project_id": "fsDp8XL8",
+      "version_id": "f1aWRKqv",
+      "version": "0.3.0+1.21.11",
+      "filename": "bettertotemcounter-0.1.0.jar",
+      "url": "https://cdn.modrinth.com/data/fsDp8XL8/versions/f1aWRKqv/bettertotemcounter-0.1.0.jar",
+      "sha512": "629f2726d44890bd073cae45cdceaeaba43a04621f4bbd06234c0c2c77d8c8930dd9ba05ef0bf94b5505e0656768b600e37c6e809761335b4d7b47565c38eb68",
+      "sha1": "75bc86ceef08add548a77c0cca909a2381e9a8f6",
+      "license": {
+        "id": "MIT",
+        "name": "MIT License",
+        "url": null
+      },
+      "source": null,
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "statuseffecttimer",
+      "title": "Status Effect Timer",
+      "id": "statuseffecttimer",
+      "project_id": "T9FDHbY5",
+      "version_id": "bARFUUiZ",
+      "version": "2.0.0+1.21.6",
+      "filename": "statuseffecttimer-2.0.0+1.21.6.jar",
+      "url": "https://cdn.modrinth.com/data/T9FDHbY5/versions/bARFUUiZ/statuseffecttimer-2.0.0%2B1.21.6.jar",
+      "sha1": "a7eca0f6869c0b86f50a4088ab359afbce2411eb",
+      "sha512": "c5531fde368e3b9fa0e74aa5aa36a04696a7fe448caaef27bde0002a4101a324c28aa6e575f613ea924ab470775ba75c395cefbebb0fc3235964ee2e8068bca5",
+      "license": {
+        "id": "LGPL-3.0-only",
+        "name": "GNU Lesser General Public License v3.0 only",
+        "url": null
+      },
+      "source": "https://github.com/magicus/statuseffecttimer",
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "appleskin",
+      "title": "AppleSkin",
+      "id": "appleskin",
+      "project_id": "EsAfCjCV",
+      "version_id": "59ti1rvg",
+      "version": "3.0.8+mc1.21.11",
+      "filename": "appleskin-fabric-mc1.21.11-3.0.8.jar",
+      "url": "https://cdn.modrinth.com/data/EsAfCjCV/versions/59ti1rvg/appleskin-fabric-mc1.21.11-3.0.8.jar",
+      "sha1": "441fdbf4e9c34fb61517ceb8e15618950dc4d314",
+      "sha512": "d32206cb8d6fac7f0b579f7269203135777283e1639ccb68f8605e9f5469b5b54305fd36ba82c64b48b89ae4f1a38501bfb5827284520c3ec622d95edcfa34de",
+      "license": {
+        "id": "Unlicense",
+        "name": "The Unlicense",
+        "url": null
+      },
+      "source": "https://github.com/squeek502/AppleSkin",
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "combat-hitboxes",
+      "title": "Combat Hitboxes",
+      "id": "combat-hitboxes",
+      "project_id": "geGZinIB",
+      "version_id": "xDTFU0cD",
+      "version": "1.0.10",
+      "filename": "combat-hitbox-1.0.10.jar",
+      "url": "https://cdn.modrinth.com/data/geGZinIB/versions/xDTFU0cD/combat-hitbox-1.0.10.jar",
+      "sha1": "095764fbc6a053ebc8d16382c9fb28901a55a0dc",
+      "sha512": "b2a3ef56a8c44f5d86165175a6c1a78a7c7b7897c526da53624ebd811500242009275eb03be67d35a81013034539381c48ac7c8aa9ddf18c727b2d2bd603acad",
+      "license": {
+        "id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": null
+      },
+      "source": "https://github.com/sootysplash/combat-hitboxes",
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "natural-motion-blur",
+      "title": "Natural Motion Blur",
+      "id": "naturalmotionblur",
+      "project_id": "RlEyqCCv",
+      "version_id": "va14I2ZU",
+      "version": "1.4.5",
+      "filename": "naturalmotionblur-1.4.5+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/RlEyqCCv/versions/va14I2ZU/naturalmotionblur-1.4.5%2Bmc1.21.11.jar",
+      "sha512": "796547cc12f617e1a5dc4ac1d0f5c316d06c22a2cc332a1095c9314677019ccbc1ab991c650dc41dc4f3386fe29d670ab4c8ed070feaf65cc5a91168c08c1e79",
+      "sha1": "1e143cf0f3d230efb806f0d2cbeff1ebf964c31c",
+      "license": {
+        "id": "LGPL-3.0-only",
+        "name": "GNU Lesser General Public License v3.0 only",
+        "url": null
+      },
+      "source": "https://github.com/ItsPasi/natural-motionblur-fabric",
+      "primary": true,
+      "defaultEnabled": false
+    },
+    {
+      "slug": "bactromod",
+      "title": "BactroMod",
+      "id": "bactromod",
+      "project_id": "2Ok6dkOD",
+      "version_id": "kJoTy4V3",
+      "version": "3.5",
+      "filename": "bactromod-3.5.jar",
+      "url": "https://cdn.modrinth.com/data/2Ok6dkOD/versions/kJoTy4V3/bactromod-3.5.jar",
+      "sha1": "b9fb2aa3d1d00a5de570e1d372a3f971905e5858",
+      "sha512": "ee7cc4c27fa5abb66f68b030eca8ffb24eb31716d5aa97e06a23e4b45962c0be9edd2b2fdb29420140ec388c09fc2a27cf5029841c1dfe9117be59cbb5926606",
+      "license": {
+        "id": "LGPL-3.0-only",
+        "name": "GNU Lesser General Public License v3.0 only",
+        "url": null
+      },
+      "source": "https://github.com/Bactrosaurus/bactromod",
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "shulkerboxtooltip",
+      "title": "Shulker Box Tooltip",
+      "id": "shulkerboxtooltip",
+      "project_id": "2M01OLQq",
+      "version_id": "rZovgkWT",
+      "version": "5.2.16+1.21.11-fabric",
+      "filename": "shulkerboxtooltip-fabric-5.2.16+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/2M01OLQq/versions/rZovgkWT/shulkerboxtooltip-fabric-5.2.16%2B1.21.11.jar",
+      "sha512": "98cd0950adafa086201d4595e558c15697ba1c9eda1b47c30803081ae48e2594e74cae5b743b3283990fa9d0da6caab87958bf2e97125bc3cb9107f6ab6f1882",
+      "sha1": "3f889de77a0aec69ffcfd28bf6fb2c077443788a",
+      "license": {
+        "id": "MIT",
+        "name": "MIT License",
+        "url": null
+      },
+      "source": "https://github.com/MisterPeModder/ShulkerBoxTooltip",
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "elytra-swapper-mrdefault",
+      "title": "Elytra Swapper +",
+      "id": "elytraswapperplus",
+      "project_id": "MCFkNZ5U",
+      "version_id": "MFtxxdeO",
+      "version": "1.0.0-1.21.11",
+      "filename": "ElytraSwapperPlus-1.0.0-1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/MCFkNZ5U/versions/MFtxxdeO/ElytraSwapperPlus-1.0.0-1.21.11.jar",
+      "sha1": "cff69ee8747c4673e139e9e5639d5408180ddc7e",
+      "sha512": "713f5b19f296d6ff268c2ff017c19238c220691bea69dc81154b36e2604d7ffac82b7243896f39ebfd8c1a696eb5a1afc19800d895be393fe6a92ad4f9f9fe1a",
+      "license": {
+        "id": "MIT",
+        "name": "MIT License",
+        "url": null
+      },
+      "source": "https://github.com/PavitraXD/Elytra-Swapper",
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "elytrapitch",
+      "title": "Elytra Pitch",
+      "id": "elytrapitch",
+      "project_id": "NSHJxibg",
+      "version_id": "R6jWgYEl",
+      "version": "1.4.5",
+      "filename": "elytrapitch-1.4.5.jar",
+      "url": "https://cdn.modrinth.com/data/NSHJxibg/versions/R6jWgYEl/elytrapitch-1.4.5.jar",
+      "sha1": "76e4e61274e9b43e6754bee5064e47ac839bd155",
+      "sha512": "c55054f9449c9097486a71af48b11905a9ca1547e6b6cbd362d84ba72c87720000bce5a6d485194b944c13dff75bcedcb2542f295717cf9993aafa934ddc9f70",
+      "license": {
+        "id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/kennethsible/elytrapitch/blob/main/LICENSE"
+      },
+      "source": "https://github.com/kennethsible/elytrapitch",
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "tweakhands",
+      "title": "TweakHands",
+      "id": "handtweaks",
+      "project_id": "kSdQkquZ",
+      "version_id": "hCL0TAJt",
+      "version": "1.0.0",
+      "filename": "tweakhands-1.0.0.jar",
+      "url": "https://cdn.modrinth.com/data/kSdQkquZ/versions/hCL0TAJt/tweakhands-1.0.0.jar",
+      "sha1": "269b1687e400e406d59469104c634b04b0c9e246",
+      "sha512": "3880c04e2dc3ab0644de9f09b9d7fd8b92db251a01ec53c8e2276dc3c017df8c28ddacc7567352aa3684ad522c55253f4990a1c97a121ee50c915669d9bf7a2b",
+      "license": {
+        "id": "MIT",
+        "name": "MIT License",
+        "url": null
+      },
+      "source": null,
+      "primary": true,
+      "defaultEnabled": false
+    },
+    {
+      "slug": "look-behind",
+      "title": "Look Behind",
+      "id": "lookbehind",
+      "project_id": "PgTT7cgt",
+      "version_id": "qxOid5sZ",
+      "version": "1.0.2+unbox.1.21.11",
+      "filename": "unbox-look-behind-1.0.2+unbox.1.21.11.jar",
+      "sha512": "767493fcdcde88b05d2dd7a2f40c3c07270fb8344cebc8693b394f4591885cac94aabef139161d878569fa2c4f2299ef542921be6ebedea715342819eeeecfaa",
+      "sha1": "04e8e705945a11fe85102ee89b89042680ba6ae7",
+      "license": {
+        "id": "GPL-3.0-or-later",
+        "name": "GNU General Public License v3.0 or later",
+        "url": null
+      },
+      "source": "https://github.com/R4z0rX/LookBehind",
+      "primary": true,
+      "defaultEnabled": true,
+      "upstreamFile": {
+        "filename": "lookbehind-1.0.2-1.21.9.jar",
+        "version": "1.0.2",
+        "url": "https://cdn.modrinth.com/data/PgTT7cgt/versions/qxOid5sZ/lookbehind-1.0.2-1.21.9.jar",
+        "sha1": "481c75ec39b2b287d121e86aeae65150c84d3b30",
+        "sha512": "ef0400ac8eb33978492de866329f7e986efa0e587793658eb4862e95fc011183d7506c8c5cbf3c1d9b41a555d223b415ff8e09ed58609efa3de47d215424aafa"
+      },
+      "localArtifact": "ports/look-behind-1.21.11/build/libs/unbox-look-behind-1.0.2+unbox.1.21.11.jar",
+      "sourceRecord": "ports/look-behind-1.21.11/UPSTREAM.json"
+    },
+    {
+      "slug": "shield-cooldown-hud",
+      "title": "Shield Cooldown HUD",
+      "id": "shieldreturn",
+      "project_id": "iMC3E00e",
+      "version_id": "H6a15jOw",
+      "version": "1.2.0",
+      "filename": "shieldcooldownhud-1.21.11-fabric-1.2.0.jar",
+      "url": "https://cdn.modrinth.com/data/iMC3E00e/versions/H6a15jOw/shieldcooldownhud-1.21.11-fabric-1.2.0.jar",
+      "sha512": "1ba8ffb463fe00d6df0e8dacc797f61a37e694f4748a78f537a93d2cf8ca35bb14decd1b7642686384c68346dba2e826bd1c4e65ecc13063920afe0632bec135",
+      "sha1": "e3d10bef68f14925be75115e7f88d9a804881dd1",
+      "license": {
+        "id": "LicenseRef-All-Rights-Reserved",
+        "name": "",
+        "url": null
+      },
+      "source": null,
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "hitcolor",
+      "title": "HitColor",
+      "id": "hitcolor",
+      "project_id": "VXFg68YU",
+      "version_id": "eUPVN3ut",
+      "version": "1.1.0+mc1.21.11",
+      "filename": "hitcolor-1.1.0+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/VXFg68YU/versions/eUPVN3ut/hitcolor-1.1.0%2Bmc1.21.11.jar",
+      "sha512": "0b61312e75482159e7fa22cdf6fd729afc48ccb65ed64f0921e35ae92555c3639b72f2b79862e642db40f503195942350ef504a8920cfff480bc33ac1ad68c83",
+      "sha1": "b7bc0c21e0b0ecc00e5981e4cb4745bcef917a3e",
+      "license": {
+        "id": "MIT",
+        "name": "MIT License",
+        "url": null
+      },
+      "source": "https://github.com/femboyPig/HitColor",
+      "primary": true,
+      "defaultEnabled": true
+    },
+    {
+      "slug": "betterhitreg",
+      "title": "Better Hitreg",
+      "id": "betterhitreg",
+      "project_id": "MIKwzoiY",
+      "version_id": "dQLrH5Dg",
+      "version": "1.0.7+1.21.11",
+      "filename": "BetterHitreg-1.0.7+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/MIKwzoiY/versions/dQLrH5Dg/BetterHitreg-1.0.7%2B1.21.11.jar",
+      "sha1": "04b77df31c742b515e29915dfa2104b4f09a5d21",
+      "sha512": "c39ec51a7923536fd10f665f6df2732bbc8470f09087d3a50e48a06aaccdb941aefde6130199eb6a0840980181d9be05cc335a59a49684db70c261c5150bbebb",
+      "license": {
+        "id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": null
+      },
+      "source": "https://github.com/jasspir/BetterHitreg",
+      "primary": true,
+      "defaultEnabled": true
+    }
+  ]
+}

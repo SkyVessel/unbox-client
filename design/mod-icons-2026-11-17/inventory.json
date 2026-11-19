@@ -1,0 +1,795 @@
+[
+  {
+    "id": "minimap",
+    "title": "Minimap",
+    "description": "Terrain and death markers",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "ping",
+    "title": "Latency",
+    "description": "Server status ping, measured in the background every 10 seconds.",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "fps",
+    "title": "FPS",
+    "description": "Frame rate",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "cps",
+    "title": "CPS",
+    "description": "Left and right clicks",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "keystrokes",
+    "title": "Keystrokes",
+    "description": "Movement and mouse feedback",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "coordinates",
+    "title": "Coordinates",
+    "description": "Position and direction",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "armor",
+    "title": "Armor Status",
+    "description": "Equipment durability",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "crosshair",
+    "title": "Crosshair",
+    "description": "Shape and color",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "sprint",
+    "title": "Auto Sprint",
+    "description": "Automatically sprint while moving forward. Double-tap W is disabled while enabled.",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "zoom",
+    "title": "Zoom",
+    "description": "Hold the activation key to zoom. Configure it below.",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "chat",
+    "title": "Chat",
+    "description": "Appearance and history. Ctrl+F in chat opens search.",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "freelook",
+    "title": "Freelook",
+    "description": "Look around independently",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "veinminer",
+    "title": "VeinMiner",
+    "description": "Host-controlled connected ore mining",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "fallingtree",
+    "title": "FallingTree",
+    "description": "Host-controlled tree felling",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "gravestones",
+    "title": "Gravestones",
+    "description": "Death items protected by the host",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": null
+  },
+  {
+    "id": "inventory",
+    "title": "Inventory Sort",
+    "description": "Inventory and container sorting",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "items",
+    "title": "Dropped Items",
+    "description": "Item display on the ground",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": null
+  },
+  {
+    "id": "dynamiclight",
+    "title": "Dynamic Lights",
+    "description": "Held lights illuminate the scene",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": null
+  },
+  {
+    "id": "nickname",
+    "title": "Nickname",
+    "description": "Local display only; your account and messages retain their identity.",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "scoreboard",
+    "title": "Scoreboard",
+    "description": "VanillaHUD renderer, adapted to Unbox.",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "freecam",
+    "title": "Freecam",
+    "description": "Public Freecam camera and settings",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 3
+  },
+  {
+    "id": "mousetweaks",
+    "title": "Mouse Tweaks",
+    "description": "Drag and scroll inventory items",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "shulker",
+    "title": "Easy Shulker Boxes",
+    "description": "Host-controlled portable container interactions",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 3
+  },
+  {
+    "id": "effectbars",
+    "title": "Status Effect Bars",
+    "description": "Duration bars for active effects",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 3
+  },
+  {
+    "id": "bookshelf",
+    "title": "Bookshelf Visualizer",
+    "description": "Inspect books in chiseled bookshelves",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": null
+  },
+  {
+    "id": "resources",
+    "title": "Resourcify",
+    "description": "Browse packs, shaders and worlds",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 3
+  },
+  {
+    "id": "spatial",
+    "title": "Spatial GUI",
+    "description": "Inventory screens in the world",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": null
+  },
+  {
+    "id": "ghast",
+    "title": "Happy Ghast",
+    "description": "Host-controlled ridden flight speed",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": null
+  },
+  {
+    "id": "building",
+    "title": "Effortless Building",
+    "description": "Creative-only shapes, mirrors and undo",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": null
+  },
+  {
+    "id": "variants",
+    "title": "Block Shapes",
+    "description": "Creative-only same-material shape cycling",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": null
+  },
+  {
+    "id": "cape",
+    "title": "OptiFine Cape",
+    "description": "Display owned capes",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": null
+  },
+  {
+    "id": "performance",
+    "title": "Performance",
+    "description": "Installed engines",
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "potions",
+    "title": "Potion Effects",
+    "description": "Active effects and remaining duration.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "fullbright",
+    "title": "Fullbright",
+    "description": "Brightens standard world lighting. Shaders may override this effect.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "sneak",
+    "title": "Toggle Sneak",
+    "description": "Press sneak to toggle. Cleared in menus and on lost focus.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "hitcolor",
+    "title": "Hit Color",
+    "description": "DamageTint: local hurt overlay on players and mobs.",
+    "versions": [
+      "1.8.9",
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "particles",
+    "title": "Particles",
+    "description": "OverflowParticles adaptation; spawn filtering keeps rendering batched.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "classic",
+    "title": "Classic Animations",
+    "description": "OverflowAnimations 1.7 item transformations.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 3
+  },
+  {
+    "id": "hand",
+    "title": "Hand Animations",
+    "description": "Antimations: independently suppress first-person animations.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 3
+  },
+  {
+    "id": "hurtcam",
+    "title": "Hurt Camera",
+    "description": "Scale the damage camera rotation.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "bobbing",
+    "title": "View Bobbing",
+    "description": "NoScreenShake: control world and hand bobbing separately.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "time",
+    "title": "Time Changer",
+    "description": "PolyTime adaptation. Visual time only; server time stays authoritative.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "lookback",
+    "title": "Look Back",
+    "description": "Hold the activation key to look behind. Configure it below.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "keep-1.8.9",
+    "proposalBatch": null
+  },
+  {
+    "id": "blur",
+    "title": "Motion Blur",
+    "description": "PolyBlur phosphor effect. Uses additional GPU time; off by default.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "hotbar",
+    "title": "Hotbar",
+    "description": "VanillaHUD adaptation: preserve vanilla slots and item rendering.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 3
+  },
+  {
+    "id": "tab",
+    "title": "Player List",
+    "description": "VanillaHUD adaptation: player list header, footer and numeric latency.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 3
+  },
+  {
+    "id": "itemphysics",
+    "title": "Item Physics",
+    "description": "Local dropped-item rotation and resting pose.",
+    "versions": [
+      "1.8.9"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": null
+  },
+  {
+    "id": "viewmodel",
+    "title": "Viewmodel",
+    "description": "First-person arm and item position, size and rotation.",
+    "versions": [
+      "1.8.9",
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "daytime",
+    "title": "Daytime",
+    "description": "Local visual time",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "eatingpack",
+    "title": "Eating Animation Pack",
+    "description": "Optional resource-pack entry, not bundled JAR",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "crosshairaddons",
+    "title": "Crosshair Addons Public",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "shieldfixes",
+    "title": "Shield Fixes",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "bettertotemcounter",
+    "title": "Better Totem Counter",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "statuseffecttimer",
+    "title": "Status Effect Timer",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "appleskin",
+    "title": "AppleSkin",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "combat-hitboxes",
+    "title": "Combat Hitboxes",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "naturalmotionblur",
+    "title": "Natural Motion Blur",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "bactromod",
+    "title": "BactroMod",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "shulkerboxtooltip",
+    "title": "Shulker Box Tooltip",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "elytraswapperplus",
+    "title": "Elytra Swapper +",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 1
+  },
+  {
+    "id": "elytrapitch",
+    "title": "Elytra Pitch",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "handtweaks",
+    "title": "TweakHands",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "lookbehind",
+    "title": "Look Behind",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "reuse-preserved-lookback",
+    "proposalBatch": null
+  },
+  {
+    "id": "shieldreturn",
+    "title": "Shield Cooldown HUD",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  },
+  {
+    "id": "betterhitreg",
+    "title": "Better Hitreg",
+    "description": "Public PvP integration; see locked upstream release",
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "iconAction": "redesign",
+    "proposalBatch": 2
+  }
+]

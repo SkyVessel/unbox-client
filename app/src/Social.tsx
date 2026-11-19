@@ -1,18 +1,30 @@
-import React,{createContext,useContext,useEffect,useRef,useState} from 'react';
+import React,{createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {Box} from 'lucide-react';
 import type {PublicLogo} from './AccountLogo';
 import {call,native} from './bridge';
 export type Friend={logo?:PublicLogo|null;id:string;name:string;code:string;face?:string;online:boolean;state:string;accepted:number;direction:string;kind:string};
 export type Invite={id:string;receiver:string;senderName:string;sender?:string;expires:number;room:{name:string}};
+export type Assets={items:{id:string;kind:string;name:string;resource:string|null}[];features:string[];equipment:{slot:string;item:string}[];duplicate?:boolean};
+type AssetCache={accountKey:string;value?:Assets;pending?:Promise<Assets>};
+const validAssets=(value:unknown):value is Assets=>!!value&&typeof value==='object'&&Array.isArray((value as Assets).items)&&Array.isArray((value as Assets).features)&&Array.isArray((value as Assets).equipment);
 export type SocialView={seenInvites?:string[];connected:boolean;assets?:{items:{id:string;kind:string;name:string;resource:string|null}[];equipment:{slot:string;item:string}[]};self?:{id:string;code:string};friends:Friend[];invites:Invite[];error?:string;canInvite?:boolean;gameError?:string;joining?:boolean};
 const empty:SocialView={connected:false,friends:[],invites:[]};
-const Context=createContext<{view:SocialView;action:(op:string,id:string)=>Promise<SocialView>}>({view:empty,action:async()=>empty});
+const Context=createContext<{view:SocialView;assets?:Assets;assetsBusy:boolean;assetAction:(op:string,value?:string)=>Promise<Assets>;action:(op:string,id:string)=>Promise<SocialView>}>({view:empty,assetsBusy:false,assetAction:async()=>{throw Error('Asset library unavailable')},action:async()=>empty});
 export const useSocial=()=>useContext(Context);
 export function SocialProvider({children,accountKey}:{children:React.ReactNode;accountKey:string}){
  const [view,setView]=useState(empty),generation=useRef(0);
- useEffect(()=>{let live=true,inFlight=false;generation.current++;setView(empty);const refresh=async()=>{if(!native||inFlight)return;inFlight=true;try{const next=await call<SocialView>('social_status');if(live&&next)setView(next)}catch{/* Cached rows survive connection errors. */}finally{inFlight=false}};void refresh();const timer=setInterval(refresh,1000);return()=>{live=false;clearInterval(timer)}},[accountKey]);
+ const cache=useRef<AssetCache>({accountKey}),[,setAssetRevision]=useState(0);
+ if(cache.current.accountKey!==accountKey)cache.current={accountKey};
+ useEffect(()=>{let live=true,inFlight=false;generation.current++;setView(empty);const refresh=async()=>{if(!native||inFlight)return;inFlight=true;const current=cache.current,pending=current.pending,value=current.value;try{const next=await call<SocialView>('social_status');if(live&&next){if(current===cache.current&&current.value===value&&!pending&&!current.pending&&validAssets(next.assets))current.value=next.assets;setView(next)}}catch{/* Cached rows survive connection errors. */}finally{inFlight=false}};void refresh();const timer=setInterval(refresh,1000);return()=>{live=false;clearInterval(timer)}},[accountKey]);
+ const assetAction=useCallback(async(op:string,value='')=>{
+  const current=cache.current;if(current.accountKey!==accountKey)throw Error('Account changed. Please try again.');
+  if(op==='list'&&current.value)return current.value;
+  if(current.pending)return current.pending;
+  const request=call<Assets>('asset_action',{accountId:accountKey,op,value}).then(result=>{if(!validAssets(result))throw Error('Could not load your assets. Please retry.');if(cache.current===current)current.value=result;return result}).finally(()=>{if(current.pending===request)current.pending=undefined;if(cache.current===current)setAssetRevision(v=>v+1)});
+  current.pending=request;setAssetRevision(v=>v+1);return request;
+ },[accountKey]);
  const action=async(op:string,id:string)=>{const g=generation.current;const next=await call<SocialView>('social_action',{op,id});if(g===generation.current)setView(next);return next};
- return <Context.Provider value={{view,action}}>{children}</Context.Provider>;
+ return <Context.Provider value={{view,action,assets:cache.current.value,assetsBusy:!!cache.current.pending,assetAction}}>{children}</Context.Provider>;
 }
 export function InvitationNotifications(){
  const {view,action}=useSocial();const [now,setNow]=useState(Date.now()),arrivals=useRef(new Map<string,number>());

@@ -19,4 +19,10 @@ public final class Platform {
  public static KeyMapping key(KeyMapping k){bus.addListener((RegisterKeyMappingsEvent e)->e.register(k));return k;}
  public static void onTick(Consumer<Minecraft> c){NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e)->c.accept(Minecraft.getInstance()));}
  public static void hud(Identifier id,java.util.function.BiConsumer<GuiGraphicsExtractor,DeltaTracker> draw){bus.addListener((RegisterGuiLayersEvent e)->e.registerAboveAll(id,draw::accept));}
+ public static java.util.List<ModLibrary.Entry> library(){
+  var result=new java.util.ArrayList<ModLibrary.Entry>();
+  for(var m:ModList.get().getMods())result.add(new ModLibrary.Entry(m.getModId(),m.getDisplayName(),m.getVersion().toString(),m.getDescription(),
+   ()->{String path=m.getLogoFile().orElse("");if(path.isEmpty()||path.startsWith("/")||path.contains(".."))return null;try(var in=m.getOwningFile().getFile().getContents().openFile(path)){return in==null?null:in.readNBytes(2097153);}}));
+  return result;
+ }
 }

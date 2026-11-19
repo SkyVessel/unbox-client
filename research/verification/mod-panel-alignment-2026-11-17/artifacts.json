@@ -1,0 +1,29 @@
+{
+  "stable": {
+    "unbox-client.jar": "1883e505d66d0ea84a61d83183067c5bf5be0b36f369a9d64ec932dcca09d8ae",
+    "unbox-client-neoforge-26.1.2.jar": "db44eedd766007cb40f8472d6ab70772460db13ea397035ee570e28bc45b05f1",
+    "unbox-client-26.3.jar": "98cd945be065d1b0caa2244389ca07aff37b6256d998cfb0d81fd7f06c97ea0f",
+    "unbox-client-neoforge.jar": "5035dc94d8c4265dc810af8fedd7d20a3f27e65d807830128df05013df8309dc",
+    "unbox-client-26.1.2.jar": "6856cd902601f4fd4a07d282bd308c8c6a33dd10c36696bc62aebf7b841d7682",
+    "unbox-client-neoforge-26.3.jar": "c314ca9ddd7a9c1dcc5c949700f120ecff9be1d00b7b6ef794efb6d4c8bd1f19"
+  },
+  "beta": {
+    "unbox-client-26.1-beta.jar": "83095274857871d07c1c7700a58fd04173c1c3ba7387487eab780d6f9f3bce89",
+    "unbox-client-26.1.2-beta.jar": "73882b7210d3de9e84a28b3bbed5bbdf7c63da369e62378c8330179359f8c0b2",
+    "unbox-client-26.3-beta.jar": "c28b06e2ec1e048c244af8fd9241c7d4eece5458808bd06ba903d8bc7192420d",
+    "unbox-client-1.21.11-beta.jar": "9a001efa8f95fa953d40c7dafa62d3e41ef1d0d661d725f20d5136ba48c38f33",
+    "unbox-client-1.20.1-beta.jar": "11f63e9f54733e36d1c1b7d61dcf64d25567d2d03c237bef436a372061d3da34",
+    "unbox-client-neoforge-26.1-beta.jar": "f4dcb1ed312a321effe4eae38b9dcd1a8effaa2edafaeaea95c85236503e1806",
+    "unbox-client-neoforge-26.1.2-beta.jar": "222aedca3a71ba2ecade4194e5ad127497e56b408bda057e7af27eaf93f1e14c",
+    "unbox-client-neoforge-26.3-beta.jar": "eb545ffcf68e1cd028cdf37191390c3a3e1c51475d6b9ff5c5161566bd460b70",
+    "unpvp-forge-1.8.9.jar": "8fa58e4695a87cf95689cbe08e7177fd2f710e2178eee40d68a2a8b8a9f95dc0"
+  },
+  "icons": {
+    "modules": 65,
+    "unique": 61,
+    "preserved": 16
+  },
+  "signedAppExecutableSha256": "126ae2847aa316a934b674b7ef55c7a9a9436b0810f4b532b6fa632194469d22",
+  "vectorGeometrySha256": "de2ad15ef355ed37656899495c7491ff31c32900b4bc7fb29ebcc78c20645694",
+  "verification": "codesign --verify --deep --strict: exit 0; beta vector data, geometry class, 61 PNGs and filtering metadata matched source; no LibraryFixture classes"
+}

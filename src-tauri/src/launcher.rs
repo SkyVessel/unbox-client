@@ -111,8 +111,8 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
             let hash=hash.split_whitespace().next().ok_or("Missing checksum")?;download(&client,&url,&path,Some(hash)).await?;classpath.push(path.to_string_lossy().to_string());
         }
         if let Some(a)=fabric["arguments"]["jvm"].as_array(){extra_jvm.extend(a.iter().filter_map(|v|v.as_str().map(str::to_owned)));}
-        let mut lock:Value=if version=="1.21.11"{json!([])}else{performance_lock("fabric",version)?};
-        if version!="1.21.11"{append_wick(&mut lock,"fabric",version)?;}
+        let mut lock:Value=if matches!(version,"1.21.11"|"1.20.1"){json!([])}else{performance_lock("fabric",version)?};
+        if !matches!(version,"1.21.11"|"1.20.1"){append_wick(&mut lock,"fabric",version)?;}
         check_survival_shared_dependency(&game,&lock)?;
         fs::create_dir_all(game.join("mods")).map_err(|e|e.to_string())?;
         for m in lock.as_array().unwrap(){phase(rt,&format!("Installing {}",m["slug"].as_str().unwrap()),85);let path=safe_path(&game.join("mods"),m["filename"].as_str().ok_or("Missing mod filename")?)?;download(&client,m["url"].as_str().ok_or("Missing mod URL")?,&path,m["sha1"].as_str()).await?;}
@@ -135,7 +135,7 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
         write_if_changed(&game.join("mods/unbox-client.jar"),&fs::read(own).map_err(|_|"Unbox NeoForge module is missing from this build")?)?;
         migrate_managed_mods(&game,&lock)?;atomic(&game.join("unbox-performance-lock.json"),&serde_json::to_vec_pretty(&lock).unwrap())?;
     }
-    if version=="1.21.11"{crate::beta::prepare(rt,&client,&game).await?;}else if let Some(loader @ ("fabric" | "neoforge"))=profile["loader"].as_str(){prepare_survival_mods(rt,&client,&game,loader,version).await?;}
+    if matches!(version,"1.21.11"|"1.20.1"){crate::beta::prepare(rt,&client,&game,version).await?;}else if let Some(loader @ ("fabric" | "neoforge"))=profile["loader"].as_str(){prepare_survival_mods(rt,&client,&game,loader,version).await?;}
     if profile["loader"]!="neoforge"{classpath.push(jar.to_string_lossy().to_string());}
     for folder in ["resourcepacks","shaderpacks","logs"]{fs::create_dir_all(game.join(folder)).map_err(|e|e.to_string())?;}
     atomic(&game.join("unbox-ready.json"),&serde_json::to_vec(&json!({"version":version,"verified":true})).unwrap())?;
@@ -299,7 +299,7 @@ async fn prepare_survival_entries(rt:&Runtime,client:&reqwest::Client,game:&Path
 }
 fn append_wick(lock: &mut Value, loader: &str, version: &str) -> Result<(), String> {
     let available: Value = serde_json::from_str(include_str!("../resources/wick-lock.json"))
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("Invalid bundled dynamic lights manifest (wick-lock.json): {e}"))?;
     let mut item = available
         .as_array()
         .and_then(|items| {
@@ -365,6 +365,16 @@ pub(crate) fn md5_offline(name:&str)->String{
         #[cfg(target_os="windows")]for path in [r"\absolute.jar",r"C:escape.jar",r"C:\absolute.jar",r"\\server\share\mod.jar"]{assert!(safe_path(Path::new("C:/root"),path).is_err(),"{path}");}
     }
     #[test]fn optional_features_are_not_enabled(){assert!(!allowed(&json!({"rules":[{"action":"allow","features":{"is_demo_user":true}}]})));}
+    #[test]fn bundled_wick_covers_all_modern_loader_targets(){
+        for version in ["26.1","26.1.2","26.3"]{for loader in ["fabric","neoforge"]{
+            let mut lock=performance_lock(loader,version).unwrap();let count=lock.as_array().unwrap().len();
+            append_wick(&mut lock,loader,version).unwrap();let mods=lock.as_array().unwrap();assert_eq!(mods.len(),count+1);
+            let wick=mods.last().unwrap();assert_eq!(wick["slug"],"wick");assert_eq!(wick["loader"],loader);
+            assert!(wick["gameVersions"].as_array().unwrap().contains(&json!(version)));
+            assert!(wick["filename"].as_str().unwrap().ends_with(".jar"));
+            for (key,len) in [("sha1",40),("sha512",128)]{let digest=wick[key].as_str().unwrap();assert_eq!(digest.len(),len);assert!(digest.bytes().all(|c|c.is_ascii_hexdigit()));}
+        }}
+    }
     #[test]fn offline_identity_matches_java(){assert_eq!(md5_offline("Notch"),"b50ad385829d3141a2167e7d7539ba7f");}
     #[test]fn managed_update_backs_up_only_verified_old_mods(){
         let root=std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());fs::create_dir_all(root.join("mods")).unwrap();

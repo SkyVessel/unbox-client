@@ -31,7 +31,7 @@ class BackportSources(unittest.TestCase):
     def sources(folder):
         return {p.name: p.read_text() for p in folder.glob('*.java')}
 
-    def test_existing_native_sources_match_branch_baseline(self):
+    def test_existing_native_sources_only_replace_requested_mod_panel(self):
         original = subprocess.check_output(['git', 'show', '9e8c74c911cacec7317efecadcab59eebdf1ddf5:scripts/prepare-version-sources.py'], cwd=ROOT, text=True)
         baseline = {'__file__': str(ROOT / 'scripts/prepare-version-sources.py'), '__name__': 'baseline'}
         exec(compile(original, 'baseline-prepare-version-sources.py', 'exec'), baseline)
@@ -40,7 +40,12 @@ class BackportSources(unittest.TestCase):
             for loader in ('fabric', 'neoforge'):
                 with self.subTest(version=version, loader=loader):
                     expected = self.sources(baseline['prepare'](version, loader))
-                    self.assertEqual(expected, self.sources(ports.prepare(version, loader)))
+                    current = self.sources(ports.prepare(version, loader))
+                    allowed = {'UnboxScreen.java', 'ClassicLayout.java', 'ClassicIcons.java', 'PvpModules.java', 'PvpSettings.java'}
+                    changed = {name for name in set(expected) | set(current) if expected.get(name) != current.get(name)}
+                    self.assertLessEqual(changed, allowed)
+                    self.assertIn('ModLibrary.additional()', current['UnboxScreen.java'])
+                    self.assertIn('return false;', current['PvpModules.java'])
 
     def test_263_ui_is_version_scoped(self):
         for loader in ('fabric','neoforge'):
@@ -53,7 +58,7 @@ class BackportSources(unittest.TestCase):
             self.assertIn('new ClassicLayout(',current['UnboxHomeScreen.java'])
             self.assertIn('SolidUiChecks.tick',current['UnboxClient.java'])
             self.assertNotIn('extends SolidScreen',current['SkinLibraryScreen.java'])
-            self.assertIn('new String[]{"Survival","PvP"}:new String[]{"Survival"}',current['UnboxScreen.java'])
+            self.assertIn('new String[]{"Survival","PvP","Installed"}:new String[]{"Survival","Installed"}',current['UnboxScreen.java'])
             self.assertIn('logicalWidth-74,28',current['UnboxHomeScreen.java'])
             self.assertIn('SolidTheme.opacity()>=1',current['SolidScreen.java'])
             port=self.sources(ports.prepare('1.21.11',loader))
@@ -66,6 +71,26 @@ class BackportSources(unittest.TestCase):
                 self.assertEqual('new Mod("'+name+'"' in port['ModOptions.java'],loader=='fabric')
             self.assertEqual('PvpSettings.write(key' in port['UnboxClient.java'],loader=='fabric')
             self.assertNotIn('PvpSettings.write(key',current['UnboxClient.java'])
+
+    def test_12111_classic_cards_have_readable_panel_without_author_covers(self):
+        # The prototype remains available in source, but production returns to classic cards.
+        for loader in ('fabric', 'neoforge'):
+            current=self.sources(ports.prepare('1.21.11',loader))
+            self.assertIn('NativeModsScreen.java',current)
+            self.assertIn('new UnboxScreen(this)',current['UnboxHomeScreen.java'])
+            self.assertNotIn('new NativeModsScreen(this)',current['UnboxHomeScreen.java'])
+            self.assertIn('boolean artwork=false;',current['UnboxScreen.java'])
+            self.assertIn('detail.isEmpty()?0x88505860:0x3526262a',current['UnboxScreen.java'])
+            self.assertNotIn('ModLibrary.cover(',current['UnboxScreen.java'])
+            browser=current['NativeModsScreen.java']
+            self.assertIn('extends AbstractSliderButton',browser)
+            self.assertIn('Button.builder',browser)
+            self.assertNotIn('renderBlurredBackground',browser)
+            self.assertNotIn('ModLibrary.cover(',browser)
+            for version in ('26.1','26.1.2','26.3','1.20.1'):
+                other=self.sources(ports.prepare(version,loader))
+                self.assertNotIn('NativeModsScreen.java',other)
+                self.assertNotIn('new NativeModsScreen(',other['UnboxHomeScreen.java'])
 
     def test_1201_removes_only_approved_module(self):
         baseline = self.sources(ports.prepare('26.1', 'fabric'))

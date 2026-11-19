@@ -34,11 +34,11 @@ test('recent friend profile shows an avatar and refreshes an existing slot after
    if(cmd==='news_list')return [];return [];
   }};
  });await p.goto(url);
- await p.locator('.profile-friend-avatar img').waitFor();assert.equal(await p.locator('.profile-rail .inventory-slot').count(),2);
- const badge=p.locator('.profile-friend-avatar');const button=p.locator('.friend-profile');const b=await badge.boundingBox(),r=await button.boundingBox();assert.ok(b.x>r.x+r.width/2&&b.y<r.y+r.height/2);
+ await p.locator('.profile-friend-avatar img').waitFor();assert.equal(await p.locator('.profile-page .profile-item').count(),2);
+ const badge=p.locator('.profile-friend-avatar');const button=p.locator('.profile-item:has(.profile-friend-avatar)');const b=await badge.boundingBox(),r=await button.boundingBox();assert.ok(b.x>r.x+r.width/2&&b.y<r.y+r.height/2);
  await button.click();await p.waitForFunction(()=>window.__state.selected==='friend-profile');
  await p.evaluate(()=>{window.__state.profiles[1]={...window.__state.profiles[1],name:'Last played · Builder',version:'26.3',loader:'neoforge'};window.__job={busy:true,stage:'Playing',profileId:'friend-profile'}});
- await p.getByRole('button',{name:'Last played · Builder · neoforge 26.3',exact:true}).waitFor();assert.equal(await p.locator('.profile-rail .inventory-slot').count(),2);
+ await p.getByRole('button',{name:'Last played · Builder · neoforge 26.3',exact:true}).waitFor();assert.equal(await p.locator('.profile-page .profile-item').count(),2);
  await p.screenshot({path:'.cache/friend-profile-desktop.png'});await p.setViewportSize({width:1000,height:720});await p.screenshot({path:'.cache/friend-profile-small.png'});
  const small=await badge.boundingBox();assert.ok(small.x>=0&&small.x+small.width<=1000&&small.y>=0&&small.y+small.height<=720);
  await p.close();

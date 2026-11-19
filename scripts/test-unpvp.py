@@ -6,7 +6,8 @@ from pathlib import Path
 import argparse,importlib.util,json,os,shutil,subprocess,zipfile,concurrent.futures,hashlib,time
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('build',ROOT/'scripts/build-unpvp.py');b=importlib.util.module_from_spec(spec);spec.loader.exec_module(b)
-p=argparse.ArgumentParser();p.add_argument('name');p.add_argument('--width',type=int,default=1600);p.add_argument('--gui-scale',type=int,default=2);p.add_argument('--render-distance',type=int,default=8);p.add_argument('--height',type=int,default=900);p.add_argument('--world',action='store_true');p.add_argument('--mods',type=Path);p.add_argument('--legacy-panorama',action='store_true');p.add_argument('--client-jar',type=Path,default=ROOT/'src-tauri/resources/unpvp-forge-1.8.9.jar');p.add_argument('--perf',action='store_true');p.add_argument('--retina',action='store_true');p.add_argument('--display-only',action='store_true');p.add_argument('--presentation',action='store_true');p.add_argument('--load',action='store_true');p.add_argument('--solid',action='store_true');p.add_argument('--pvp',action='store_true');p.add_argument('--response',action='store_true');p.add_argument('--lobby',action='store_true');p.add_argument('--occlusion',action='store_true');p.add_argument('--intel',action='store_true');p.add_argument('--no-culling',action='store_true');p.add_argument('--stock-startup',action='store_true');p.add_argument('--first-thread',action='store_true');p.add_argument('--manual',action='store_true');p.add_argument('--runtime',type=Path,default=ROOT/'.cache/unpvp-launcher-check/runtime');p.add_argument('--social',choices=['host','guest','ui']);p.add_argument('--reject',action='store_true');p.add_argument('--badges',action='store_true');p.add_argument('--combat',action='store_true');p.add_argument('--fullbright',action='store_true');p.add_argument('--g1',action='store_true');p.add_argument('--badge-cost',action='store_true');p.add_argument('--no-badge-hooks',action='store_true');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('name');p.add_argument('--width',type=int,default=1600);p.add_argument('--gui-scale',type=int,default=2);p.add_argument('--render-distance',type=int,default=8);p.add_argument('--height',type=int,default=900);p.add_argument('--world',action='store_true');p.add_argument('--mods',type=Path);p.add_argument('--legacy-panorama',action='store_true');p.add_argument('--client-jar',type=Path,default=ROOT/'src-tauri/resources/unpvp-forge-1.8.9.jar');p.add_argument('--perf',action='store_true');p.add_argument('--retina',action='store_true');p.add_argument('--display-only',action='store_true');p.add_argument('--presentation',action='store_true');p.add_argument('--load',action='store_true');p.add_argument('--solid',action='store_true');p.add_argument('--pvp',action='store_true');p.add_argument('--response',action='store_true');p.add_argument('--lobby',action='store_true');p.add_argument('--occlusion',action='store_true');p.add_argument('--intel',action='store_true');p.add_argument('--no-culling',action='store_true');p.add_argument('--stock-startup',action='store_true');p.add_argument('--first-thread',action='store_true');p.add_argument('--manual',action='store_true');p.add_argument('--runtime',type=Path,default=ROOT/'.cache/unpvp-launcher-check/runtime');p.add_argument('--social',choices=['host','guest','ui']);p.add_argument('--reject',action='store_true');p.add_argument('--badges',action='store_true');p.add_argument('--combat',action='store_true');p.add_argument('--fullbright',action='store_true');p.add_argument('--g1',action='store_true');p.add_argument('--badge-cost',action='store_true');p.add_argument('--no-badge-hooks',action='store_true');p.add_argument('--mod-library',action='store_true');a=p.parse_args()
+if a.mod_library and a.world:raise SystemExit('Mod library checks are menu-only')
 if a.combat:a.pvp=True
 if a.fullbright or a.badge_cost:a.lobby=True
 if a.no_badge_hooks and not a.badge_cost:raise SystemExit("--no-badge-hooks requires isolated --badge-cost")
@@ -53,7 +54,7 @@ if a.mods:
  if not (run/'config/renderlib.cfg').exists():(run/'config/renderlib.cfg').write_text('general {\n B:mainMenuFPSSynced=true\n}\n')
  if not (run/'optionsof.txt').exists():(run/'optionsof.txt').write_text('ofFastRender:false\nofFastMath:true\nofSmoothFps:false\nofSmoothWorld:false\nofRenderRegions:false\nofDynamicUpdates:false\nofChunkUpdates:1\nofLazyChunkLoading:true\nofAaLevel:0\nofAfLevel:1\n')
  for jar in a.mods.glob('*.jar'):shutil.copy2(jar,run/'mods'/jar.name)
-if a.mods:
+if a.mods and not a.mod_library:
  for name in ['unpvp-pvp.jar','unpvp-patcher-performance.jar','unpvp-network.jar']:shutil.copy2(ROOT/'src-tauri/resources'/name,run/'mods'/name)
 shutil.copy2(a.client_jar,run/'mods/unpvp.jar')
 if a.no_badge_hooks:
@@ -98,6 +99,8 @@ if a.response:
  args.remove('-Dunpvp.test=true');args.insert(1,'-Dunpvp.test.response=true')
 if a.solid:
  args.remove('-Dunpvp.test=true');args.insert(1,'-Dunpvp.test.solid=true')
+if a.mod_library:
+ args.remove('-Dunpvp.test=true');args.insert(1,'-Dunpvp.test.modLibrary=true')
 if a.load:
  args.remove('-Dunpvp.test=true');args.insert(1,'-Dunpvp.test.load=true')
 if a.perf:
@@ -123,4 +126,4 @@ with (run/'launch.log').open('w') as output:
  except subprocess.TimeoutExpired:proc.terminate();status=124
 print(run,status)
 if status != 0:raise SystemExit(1)
-if ('[unpvp-badges] PASS checks=18' if a.badges else '[unpvp-presentation] PASS' if a.presentation else '[unpvp-lobby] PASS' if a.lobby else '[unpvp-response] PASS' if a.response else '[unpvp-pvp-test] PASS' if a.pvp else '[unpvp-solid-test] PASS' if a.solid else '[unpvp-load-test] PASS' if a.load else '[unpvp-retina-test] PASS' if a.retina else '[unpvp-benchmark] PASS' if a.perf else '[unpvp-test] PASS') not in (run/'launch.log').read_text(errors='replace'):raise SystemExit(1)
+if ('[unpvp-mod-library] PASS' if a.mod_library else '[unpvp-badges] PASS checks=18' if a.badges else '[unpvp-presentation] PASS' if a.presentation else '[unpvp-lobby] PASS' if a.lobby else '[unpvp-response] PASS' if a.response else '[unpvp-pvp-test] PASS' if a.pvp else '[unpvp-solid-test] PASS' if a.solid else '[unpvp-load-test] PASS' if a.load else '[unpvp-retina-test] PASS' if a.retina else '[unpvp-benchmark] PASS' if a.perf else '[unpvp-test] PASS') not in (run/'launch.log').read_text(errors='replace'):raise SystemExit(1)

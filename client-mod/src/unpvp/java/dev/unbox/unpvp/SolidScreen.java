@@ -19,21 +19,25 @@ abstract class SolidScreen extends UiScreen {
     SolidScreen(String page,GuiScreen parent){super(parent);this.page=page;}
     String scene(){return SolidTheme.scene(page);}
     private double density(){ScaledResolution r=new ScaledResolution(mc);int selected=r.getScaleFactor()/RetinaDisplay.scale(),automatic=1;int w=mc.displayWidth/RetinaDisplay.scale(),h=mc.displayHeight/RetinaDisplay.scale();while(w/(automatic+1)>=320&&h/(automatic+1)>=240)automatic++;return Math.sqrt(Math.min(1,selected/(double)automatic));}
-    @Override final void layout(){if(surface==null)surface=new SolidSurface();layoutWidth=mc.displayWidth;layoutHeight=mc.displayHeight;density=density();viewport=new SolidLayout(page,layoutWidth,layoutHeight,density);scale=(float)(viewport.pixels*width/layoutWidth);logicalWidth=(int)Math.round(viewport.width);logicalHeight=(int)Math.round(viewport.height);offset=0;rebuild();}
-    final void rebuild(){controls.clear();paint.clear();atlasPaint.clear();atlasHeight=0;build();revision++;key=scene()+":"+layoutWidth+":"+layoutHeight+":"+density+":"+revision;}
-    boolean warm(){SolidSurface.Result ready=surface.poll(key,scene(),layoutWidth,layoutHeight,density,paint,atlasPaint,atlasHeight,atlasWidth);if(ready!=null&&mc.theWorld==null){for(SolidTexture.Pixels pixels:new SolidTexture.Pixels[]{ready.backing,ready.ink,ready.atlas})if(pixels!=null)new SolidTexture(pixels).close();}return surfaceReady();}
+    boolean classic(){return false;}
+    void classicLayout(){}
+    void classicPaint(float x,float y,float partial){}
+    @Override final void layout(){if(classic()){classicLayout();rebuild();return;}if(surface==null)surface=new SolidSurface();layoutWidth=mc.displayWidth;layoutHeight=mc.displayHeight;density=density();viewport=new SolidLayout(page,layoutWidth,layoutHeight,density);scale=(float)(viewport.pixels*width/layoutWidth);logicalWidth=(int)Math.round(viewport.width);logicalHeight=(int)Math.round(viewport.height);offset=0;rebuild();}
+    final void rebuild(){if(classic()){controls.clear();build();return;}controls.clear();paint.clear();atlasPaint.clear();atlasHeight=0;build();revision++;key=scene()+":"+layoutWidth+":"+layoutHeight+":"+density+":"+revision;}
+    boolean warm(){if(classic())return true;SolidSurface.Result ready=surface.poll(key,scene(),layoutWidth,layoutHeight,density,paint,atlasPaint,atlasHeight,atlasWidth);if(ready!=null&&mc.theWorld==null){for(SolidTexture.Pixels pixels:new SolidTexture.Pixels[]{ready.backing,ready.ink,ready.atlas})if(pixels!=null)new SolidTexture(pixels).close();}return surfaceReady();}
     void stopWarm(){if(surface!=null)surface.close();surface=null;}
     abstract void build();
     final void visit(String next){page=next;viewport=new SolidLayout(page,layoutWidth,layoutHeight,density);rebuild();}
-    @Override final void paint(float x,float y,float partial){}
+    @Override final void paint(float x,float y,float partial){if(classic())classicPaint(x,y,partial);}
     @Override boolean blurred(){return false;}
-    @Override boolean entrance(){return false;}
+    @Override boolean entrance(){return classic();}
     void content(float mx,float my,float partial){}
     void live(float mx,float my,float partial){}
     void atlasChanged(){}
-    boolean surfaceReady(){return surface!=null&&surface.ready(key);}
+    boolean surfaceReady(){return classic()||surface!=null&&surface.ready(key);}
     boolean coversWorld(){return backing!=null&&pw==mc.displayWidth&&ph==mc.displayHeight&&shownDensity==density&&surfaceReady()&&SolidTheme.opacity()>=1;}
     @Override public void drawScreen(int mx,int my,float partial){
+        if(classic()){super.drawScreen(mx,my,partial);return;}
         if(layoutWidth!=mc.displayWidth||layoutHeight!=mc.displayHeight||density!=density())layout();
         boolean panorama=mc.theWorld==null;if(panorama)Panorama.draw(width,height);
         SolidSurface.Result next=surface.poll(key,scene(),layoutWidth,layoutHeight,density,paint,atlasPaint,atlasHeight,atlasWidth);

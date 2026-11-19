@@ -10,7 +10,7 @@ if run.exists():raise SystemExit('Use a fresh run name')
 (run/'config').mkdir();(run/'config/unbox.properties').write_text('ui.theme='+str(a.theme)+'\n')
 if a.loader=='neoforge':
  (run/'config/fml.toml').write_text('earlyWindowControl = false\n')
-shutil.copy2(a.client_jar or ROOT/'src-tauri/resources'/('unbox-client'+('-neoforge' if a.loader=='neoforge' else '')+'-26.3.jar'),run/'mods/unbox-client.jar')
+shutil.copy2(a.client_jar or ROOT/'src-tauri/resources'/('unbox-client'+('-neoforge' if a.loader=='neoforge' else '')+'-26.3-beta.jar'),run/'mods/unbox-client.jar')
 lock=json.loads((ROOT/'src-tauri/resources'/('neoforge-performance-lock-26.3.json' if a.loader=='neoforge' else 'performance-lock-26.3.json')).read_text())
 for item in lock:
  if not a.manual and item['slug']=='dynamic-fps':continue

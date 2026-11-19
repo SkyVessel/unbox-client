@@ -1,3 +1,5 @@
+import {profileBlobs} from './profile-blobs.mjs';
+import {messaging} from './messaging.mjs';
 import {connectionFeedback} from './connection-feedback.mjs';
 import {exchange,transportVersion} from './transport.mjs';
 import {platformRoute,ownership,equippedLogos} from './platform.mjs';
@@ -6,7 +8,7 @@ import {verifyPlayerProof} from './player-proof.mjs';
 const reply=(b,s=200)=>Response.json(b,{status:s,headers:{'Cache-Control':'no-store'}});
 export const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const uuid=s=>typeof s==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(s);
-async function body(request){const reader=request.body?.getReader();if(!reader)return {};let size=0,parts=[];while(true){const{done,value}=await reader.read();if(done)break;if((size+=value.length)>98304){await reader.cancel();throw Error('Request too large')}parts.push(value)}const b=new Uint8Array(size);let n=0;for(const p of parts){b.set(p,n);n+=p.length}return JSON.parse(new TextDecoder().decode(b))}
+async function body(request){const reader=request.body?.getReader();if(!reader)return {};let size=0,parts=[];while(true){const{done,value}=await reader.read();if(done)break;if((size+=value.length)>(['/v1/mail/send','/v1/profiles/save'].includes(new URL(request.url).pathname)?400000:98304)){await reader.cancel();throw Error('Request too large')}parts.push(value)}const b=new Uint8Array(size);let n=0;for(const p of parts){b.set(p,n);n+=p.length}return JSON.parse(new TextDecoder().decode(b))}
 function profile(b){if(!/^[A-Za-z0-9_]{1,16}$/.test(b.name||'')||!['microsoft','local','unbox'].includes(b.kind)||!(/^[a-f0-9]{32}$/.test(b.uuid||'')||b.uuid===''))throw Error('Invalid player profile');if(b.face&&!/^data:image\/png;base64,[A-Za-z0-9+/=]{1,4096}$/.test(b.face))throw Error('Invalid face');return [b.name,b.uuid,b.kind,b.face||null]}
 async function activeBadges(db,players,now){
  if(players===undefined||players===null)return [];
@@ -21,7 +23,7 @@ export default {
   if(new URL(request.url).pathname==='/health')return reply({service:'unbox-friends',configured:!!env.DB,version:2,accountAuth:"minecraft",emailVerification:false});
   if(!env.DB)return reply({error:'Friends service is not connected'},503);
   try{
-   const path=new URL(request.url).pathname;const b=await body(request);if(path.startsWith('/v1/accounts/'))return reply({error:'Unbox email accounts have retired. Update Unbox to migrate this identity to local play.'},410);if(path==='/admin'||path==='/v1/news'||path.startsWith('/v1/admin/')){const response=await platformRoute(request,env,path,b);if(response)return response;}const token=request.headers.get('Authorization')?.replace(/^Bearer /,'')||'';if(!/^[a-f0-9]{64}$/.test(token))return reply({error:'Unauthorized'},401);
+   const path=new URL(request.url).pathname;const b=path.startsWith('/v1/profile-blobs/')&&request.method==='PUT'?{}:await body(request);if(path.startsWith('/v1/accounts/'))return reply({error:'Unbox email accounts have retired. Update Unbox to migrate this identity to local play.'},410);if(path==='/admin'||path==='/v1/news'||path.startsWith('/v1/admin/')){const response=await platformRoute(request,env,path,b);if(response)return response;}const token=request.headers.get('Authorization')?.replace(/^Bearer /,'')||'';if(!/^[a-f0-9]{64}$/.test(token))return reply({error:'Unauthorized'},401);
    const tokenHash=await hash(token);const db=env.DB,now=Date.now();
    if(path==='/v1/challenge'&&request.method==='POST'){
     if(!uuid(b.id))return reply({error:'Invalid identity'},400);const total=await db.prepare('SELECT COUNT(*) AS n FROM challenges').first();if(total.n>=2000)return reply({error:'Verification capacity reached. Try later.'},429);const nonce=crypto.randomUUID().replaceAll('-','');await db.prepare('INSERT INTO challenges(id,token_hash,nonce,expires) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET token_hash=excluded.token_hash,nonce=excluded.nonce,expires=excluded.expires').bind(b.id,tokenHash,nonce,now+120000).run();return reply({challenge:nonce,verification:"player-certificate-v2"});
@@ -54,7 +56,9 @@ export default {
    }
    if(path==='/v1/connection-feedback')return await connectionFeedback(request,db,me,b,now);
    if(path.startsWith('/v1/assets'))return await platformRoute(request,env,path,b,me);
+   const blob=await profileBlobs(request,env,db,me,b);if(blob)return blob;
    const mutual=async id=>!!await db.prepare('SELECT 1 FROM friendships WHERE accepted=1 AND ((sender=? AND receiver=?) OR (sender=? AND receiver=?))').bind(me.id,id,id,me.id).first();
+   const mail=await messaging(request,db,me,b,now,mutual);if(mail)return mail;
    if(path==='/v1/invites'&&request.method==='POST'){
     const invites=await db.prepare('SELECT i.*,p.name AS senderName FROM invites i JOIN people p ON p.id=i.sender WHERE (i.receiver=? OR i.sender=?) AND i.expires>? ORDER BY i.expires DESC LIMIT 100').bind(me.id,me.id,now).all();
     return reply({transport:transportVersion,invites:invites.results.map(i=>({...i,room:JSON.parse(i.room)}))});

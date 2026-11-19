@@ -17,7 +17,7 @@ public final class UiTransition {
     private static boolean own(Screen s){return s instanceof SolidScreen||s instanceof UnboxScreen||s instanceof UnboxHomeScreen||s instanceof FriendsScreen||s instanceof SkinLibraryScreen;}
     public static void open(Screen next){
         var mc=Minecraft.getInstance();if(next==mc.gui.screen()||(!own(next)&&!own(mc.gui.screen())))return;
-        release();if(SolidTheme.reduced()||!own(mc.gui.screen())&&mc.level==null)return;
+        release();if(next instanceof NativeModsScreen||mc.gui.screen() instanceof NativeModsScreen)return;if(SolidTheme.reduced()||!own(mc.gui.screen())&&mc.level==null)return;
         var source=mc.gameRenderer.mainRenderTarget().getColorTexture();if(source==null)return;
         width=mc.getWindow().getWidth();height=mc.getWindow().getHeight();target=next;requested=System.nanoTime();
         snapshot=new Snapshot(width,height);mc.getTextureManager().register(ID,snapshot);

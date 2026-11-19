@@ -638,3 +638,26 @@ pub(crate) async fn send_feedback(rt:&Runtime, account:&FeedbackAccount, report:
   fs::remove_dir_all(root).unwrap();
  }
 }
+
+/// Reuse the authenticated friends identity; tokens never cross IPC.
+pub(crate) async fn collaboration_request(rt:&Runtime,path:&str,body:Value)->Result<Value,String>{
+ let a=account(rt).await?;let key_before=key(&a);let value=request(rt,&endpoint(rt)?,&account_identity(&a)?,path,body).await?;
+ if key(&account(rt).await?)!=key_before{return Err("Account changed; retry".into())}Ok(value)
+}
+
+pub(crate) fn collaboration_scope_for(account:&Value)->String {
+ use sha2::{Sha256,Digest};format!("{:x}",Sha256::digest(key(account).as_bytes()))
+}
+pub(crate) async fn collaboration_scope(rt:&Runtime)->Result<String,String>{Ok(collaboration_scope_for(&account(rt).await?))}
+
+pub(crate) async fn collaboration_blob(rt:&Runtime,hash:&str,upload:Option<&std::path::Path>,destination:Option<&std::path::Path>)->Result<(),String>{
+ use tokio::io::{AsyncReadExt,AsyncWriteExt};
+ if hash.len()!=128||!hash.bytes().all(|b|b.is_ascii_hexdigit()){return Err("Invalid shared mod hash".into())}
+ let a=account(rt).await?;let identity=account_identity(&a)?;let client=reqwest::Client::builder().timeout(Duration::from_secs(180)).redirect(reqwest::redirect::Policy::none()).build().map_err(|e|e.to_string())?;let url=format!("{}/v1/profile-blobs/{hash}",endpoint(rt)?);
+ let response=if let Some(path)=upload{let file=tokio::fs::File::open(path).await.map_err(|e|e.to_string())?;let size=file.metadata().await.map_err(|e|e.to_string())?.len();if size>64*1024*1024{return Err("Mod exceeds the 64 MB sharing limit".into())}
+ let stream=futures_util::stream::try_unfold(file,|mut file|async move{let mut bytes=vec![0;65536];let n=file.read(&mut bytes).await?;bytes.truncate(n);Ok::<_,std::io::Error>(if n==0{None}else{Some((bytes,file))})});client.put(url).bearer_auth(&identity.token).header("Content-Length",size).body(reqwest::Body::wrap_stream(stream)).send().await
+ }else{client.get(url).bearer_auth(&identity.token).send().await}.map_err(|e|format!("Shared mod transfer: {e}"))?;
+ if !response.status().is_success(){let v:Value=response.json().await.unwrap_or(json!({}));return Err(v["error"].as_str().unwrap_or("Shared mod transfer failed").to_owned())}
+ if let Some(path)=destination{if let Some(parent)=path.parent(){tokio::fs::create_dir_all(parent).await.map_err(|e|e.to_string())?;}let temp=path.with_extension("part");let result=async{let mut file=tokio::fs::File::create(&temp).await.map_err(|e|e.to_string())?;let mut stream=response.bytes_stream();let mut size=0;use futures_util::StreamExt;while let Some(bytes)=stream.next().await{let bytes=bytes.map_err(|e|e.to_string())?;size+=bytes.len();if size>64*1024*1024{return Err("Shared mod is too large".to_string())}file.write_all(&bytes).await.map_err(|e|e.to_string())?;}file.flush().await.map_err(|e|e.to_string())?;drop(file);if crate::catalog::hash(&temp)?!=hash{return Err("Shared mod checksum failed".into())}tokio::fs::rename(&temp,path).await.map_err(|e|e.to_string())?;Ok(())}.await;if result.is_err(){let _=tokio::fs::remove_file(temp).await;}result?;}
+ if key(&account(rt).await?)!=key(&a){return Err("Account changed; retry".into())}Ok(())
+}

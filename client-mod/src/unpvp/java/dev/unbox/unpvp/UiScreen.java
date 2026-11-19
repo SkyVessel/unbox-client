@@ -21,13 +21,14 @@ abstract class UiScreen extends GuiScreen {
     boolean blurred(){return false;}
     boolean entrance(){return true;}
     boolean hudVisible(){return false;}
-    void background(float partial){if(mc.theWorld==null)Backdrop.panorama(width,height,partial);Painter.begin(1,0);try{Painter.fill(0,0,width,height,(Math.round(SolidTheme.opacity()*255)<<24)|(SolidTheme.background()&0xffffff));}finally{Painter.end();}}
+    void background(float partial){if(mc.theWorld==null)Backdrop.panorama(width,height,partial);if(blurred())Backdrop.blur();}
+
     @Override public void drawScreen(int mx,int my,float partial){
         if(!warmed){Painter.warm();warmed=true;}
         background(partial);
         if(hudVisible()){Painter.begin(1,0);try{for(String id:UiState.HUD)if(UiState.on(id)){float[] box=Preview.bounds(id,width,height);Preview.hud(id,box[0],box[1]);if(mx>=box[0]&&mx<=box[0]+box[2]&&my>=box[1]&&my<=box[1]+box[3])Painter.outline(box[0]-2,box[1]-2,box[2]+4,box[3]+4,0xffffffff);}}finally{Painter.end();}}
 
-        if(entered==0)entered=System.nanoTime();alpha=1;offset=0;
+        if(entered==0)entered=System.nanoTime();alpha=entrance()&&!SolidTheme.reduced()?Math.min(1,(System.nanoTime()-entered)/120000000f):1;offset=0;
         Painter.begin(scale,offset);Painter.opacity=alpha;
         try{paint(mx/scale,my/scale-offset,partial);for(Control c:controls){if(!c.visible)continue;if(c.clip)beginClip();c.draw(mx/scale,my/scale-offset);if(c.clip)Painter.unclip();}overlay(mx/scale,my/scale-offset);tooltip(mx/scale,my/scale-offset);}finally{Painter.end();}
         drawn=true;if(this instanceof HomeScreen)reportStartup();
@@ -80,19 +81,21 @@ abstract class UiScreen extends GuiScreen {
         void ring(){if(focus)Painter.outline(x,y,w,h,Painter.ACCENT);}
     }
     class Button extends Control {
-        final Runnable action;boolean selected,framed,strip,homeStyle,down;String icon="",module="";Supplier<String> display;UiState.Option option;Integer swatch;final Painter.Motion toggle=new Painter.Motion();
+        float stripRadius=5;final Runnable action;boolean selected,framed,strip,artworkStrip,homeStyle,down;String icon="",module="";Supplier<String> display;UiState.Option option;Integer swatch;final Painter.Motion toggle=new Painter.Motion();
         Button(float x,float y,float w,float h,String label,Runnable action){super(x,y,w,h,label);this.action=action;}
         void draw(float mx,float my){
             float over=hover.to(active&&(hit(mx,my)||focus)?1:0);boolean on=UiState.on(module);
-            int base=selected||framed?SolidTheme.input():0x00000000;
+            int base=!module.isEmpty()?(on?0x88357653:0x8888484d):selected||framed?SolidTheme.input():0x00000000;
             int bg=Painter.mix(base,(SolidTheme.text()&0xffffff)|0x18000000,over);
             if(swatch!=null){Painter.round(x,y,w,h,5,swatch);ring();return;}
             if(option!=null&&option.kind.equals("color")){Painter.round(x,y,w,h,4,UiState.color(option.key,option.fallback));ring();return;}
-            if(strip)Painter.bottomRound(x,y,w,h,5,bg);else Painter.round(x,y,w,h,homeStyle?4:5,bg);ring();
-            if(option!=null&&option.kind.equals("toggle")){boolean enabled=Boolean.parseBoolean(option.value());Painter.round(x+3,y+6,w-6,12,6,enabled?SolidTheme.accent():0xff999999);Painter.round(x+5+Math.round((w-20)*toggle.to(enabled?1:0)),y+8,8,8,4,SolidTheme.index()==2?0xff323437:0xfff5f3ed);return;}
-            if(!icon.isEmpty()){float size=framed||homeStyle?18:14;Painter.icon(icon,x+(w-size)/2,y+(h-size)/2,size,homeStyle?(active?Painter.TEXT:0xff6d777e):icon.equals("close")&&over>.1f?0xffff9098:selected?Painter.ACCENT:Painter.MUTED);return;}
+            if(homeStyle&&framed){Painter.round(x-1,y-1,w+2,h+2,5,Painter.mix(0x407e7e82,icon.equals("close")?0xffff9098:0xff9abaff,over));bg=Painter.mix(0x702a2a2e,icon.equals("close")?0xc5743942:0xc5465270,over);}
+            if(strip)Painter.bottomRound(x,y,w,h,stripRadius,bg);else Painter.round(x,y,w,h,homeStyle?4:5,bg);ring();
+            if(option!=null&&option.kind.equals("toggle")){boolean enabled=Boolean.parseBoolean(option.value());Painter.round(x+3,y+6,w-6,12,6,enabled?SolidTheme.accent():0xff999999);Painter.round(x+5+Math.round((w-20)*toggle.to(enabled?1:0)),y+8,8,8,4,0xfff5f7fc);return;}
+            if(!icon.isEmpty()){float size=homeStyle&&h>=70?30:framed||homeStyle?18:14;Painter.icon(icon,x+(w-size)/2,y+(h-size)/2,size,homeStyle?(active?Painter.TEXT:0xff6d777e):icon.equals("close")&&over>.1f?0xffff9098:selected?Painter.ACCENT:Painter.MUTED);return;}
             String text=display!=null?display.get():!module.isEmpty()?(module.equals("performance")?"Configure":on?"Enabled":"Disabled"):label;
-            Painter.center(text,x+w/2,y+(h-10)/2,active?Painter.TEXT:Painter.MUTED);
+            if(homeStyle&&h>=70){SolidText.draw(text,x+w/2,y+(h-20)/2,20,active?Painter.TEXT:Painter.MUTED,true);return;}
+            Painter.center(text,x+w/2,y+(h-10)/2,active?(artworkStrip?0xffffffff:Painter.TEXT):Painter.MUTED);
         }
         void click(float mx,float my,int b){if(b==0&&active)down=true;else if(b==1&&option!=null){UiState.VALUES.remove(option.key);UiState.save();}}
         @Override void release(){boolean run=down&&active&&hit(releaseX,releaseY);down=false;if(run)action.run();UiState.save();}

@@ -19,14 +19,15 @@ def prepare(version,loader):
     target.mkdir(parents=True)
     sources=[*(ROOT/'client-mod/src/main/java').rglob('*.java'),*(ROOT/f'client-mod/src/{loader}/java').rglob('*.java')]
     classic=ROOT/'client-mod/src/classic/java'
-    classic_enabled=version in ('1.21.11','26.3','1.20.1')
+    classic_enabled=version in ('1.21.11','26.3','1.20.1','26.1','26.1.2')
     if classic_enabled:
         names={p.name for p in sources}
-        sources += [p for p in classic.glob('*.java') if p.name not in names]
-        if version=='1.20.1':
+        sources += [p for p in classic.glob('*.java') if p.name not in names and (version not in ('26.1','26.1.2') or p.name in ('ClassicLayout.java','ClassicIcons.java'))]
+        if version in ('1.20.1','26.1','26.1.2'):
             sources += [ROOT/'client-mod/src/26.3/java'/name for name in ('PvpModules.java','PvpSettings.java')]
     names={p.name for p in sources}
     if version=='1.21.11':
+        sources += [p for p in (ROOT/'client-mod/src/1.21.11/java').glob('NativeMods*.java')]
         sources += [p for p in (ROOT/'client-mod/src/26.3/java').glob('*.java') if p.stem in solid_backport.FILES and p.name not in names]
     for source in sources:
         if version=='1.20.1' and source.name in EXCLUDED_SOURCES:continue
@@ -34,9 +35,12 @@ def prepare(version,loader):
         native_override=ROOT/'client-mod/src'/version/loader/'java'/source.name
         if native_override.exists():override=native_override
         if version=='1.21.11' and not override.exists() and source.stem in solid_backport.FILES:override=ROOT/'client-mod/src/26.3/java'/source.name
-        if classic_enabled and (classic/source.name).exists() and not (version=='1.20.1' and source.name=='PanelStyle.java'):
+        if classic_enabled and (classic/source.name).exists() and (version not in ('26.1','26.1.2') or source.name in ('UnboxScreen.java','ClassicLayout.java','ClassicIcons.java')) and not (version=='1.20.1' and source.name=='PanelStyle.java'):
             override=classic/source.name
         text=(override if override.exists() else source).read_text()
+        if version=='1.21.11':
+            if source.name=='UnboxClient.java':
+                text=text.replace('TestStartupDiagnostics.tick(client);','NativeModsChecks.tick(client);TestStartupDiagnostics.tick(client);')
         if version=='1.20.1' and source.name=='UnboxScreen.java':
             text=text.replace('float opacity=1;renderedOpacity=opacity;', 'float opacity=editing?1:entrance.frame();renderedOpacity=opacity;')
         if version in ('1.21.11','26.3'):
@@ -85,7 +89,9 @@ def prepare(version,loader):
                 text=text.replace('public static int number(String key,int fallback,int min,int max){','public static int number(String key,int fallback,int min,int max){if(PvpSettings.owns(key))try{return Math.clamp(Integer.parseInt(PvpSettings.value(key,""+fallback)),min,max);}catch(NumberFormatException e){return fallback;}')
                 text=text.replace('public static boolean configured(String key){','public static boolean configured(String key){if(PvpSettings.supports(key))return PvpModules.enabled(key);')
                 text=text.replace('public static boolean enabled(String key){','public static boolean enabled(String key){if(PvpSettings.supports(key))return PvpModules.enabled(key);')
-        if version=='1.20.1':text=adapt_api(source.name,java17(without_happy_ghast(source.name,text)))
+        if version=='1.20.1':
+            text=adapt_api(source.name,java17(without_happy_ghast(source.name,text)))
+            if source.name=='ClassicIcons.java':text=re.sub(r'\s*case \"ghast\"\s*->\s*\"module-ghast\";', '', text)
         if version=='1.21.11':
             if source.stem in solid_backport.FILES:text=solid_backport.adapt(source.name,text)
             replacements={

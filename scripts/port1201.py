@@ -125,6 +125,11 @@ def adapt_api(name,text):
     if name=='GraveDeathInventoryMixin.java':text=text.replace('ServerLevel level, CallbackInfo ci','CallbackInfo ci')
     if name=='ScoreboardAppearance.java':text=text.replace('.withColor(text(title, score))','.withStyle(style->style.withColor(text(title, score)))')
     if name=='WorldMap.java':text=text.replace('mc.player.getSkin()','mc.player.getSkinTextureLocation()').replace('DefaultPlayerSkin.get(id)','DefaultPlayerSkin.getDefaultSkin(id)').replace('info.getSkin()','info.getSkinLocation()').replace('skin.body().texturePath()','skin')
+    if name=='ModuleIconRenderer.java':
+        text=text.replace('pixels.setPixel(', 'pixels.setPixelRGBA(')
+        text=re.sub(r'sampler=com.mojang.blaze3d.systems.RenderSystem.getSamplerCache\(\).getSampler\(.*?false\);','setFilter(true,false);',text,flags=re.S)
+        text=text.replace('super(()->"Unbox module vector",image);','super(image);')
+        text=text.replace('g.pose().m00()','g.pose().last().pose().m00()').replace('g.pose().m01()','g.pose().last().pose().m01()')
     if name=='TestStartupDiagnostics.java':text=text.replace('mc.screen.mouseClicked(new dev.unbox.client.input.MouseButtonEvent(w.getX()+w.getWidth()/2.,w.getY()+w.getHeight()/2.,new dev.unbox.client.input.MouseButtonInfo(0,0)),false)','mc.screen.mouseClicked(w.getX()+w.getWidth()/2.,w.getY()+w.getHeight()/2.,0)')
     if name=='EnvironmentSync.java':
         text=text.replace('return buffer().writeByte(0);','var response=buffer();response.writeByte(0);return response;').replace('return buffer().writeByte(2);','var response=buffer();response.writeByte(2);return response;').replace('return buffer().writeByte(d.batch?3:1).writeUtf(d.hash,64).writeLong(d.offset);','var response=buffer();response.writeByte(d.batch?3:1);response.writeUtf(d.hash,64);response.writeLong(d.offset);return response;')

@@ -1,0 +1,206 @@
+{
+  "minimap": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x247+0+55",
+    "threshold": 0.6,
+    "svgSha256": "6194a7e39861156b05e246cbe2e9d274e67bc71882823bbc3fa6f1dc1d81de46"
+  },
+  "crosshair": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x247+362+55",
+    "threshold": 0.6,
+    "svgSha256": "ba43f42f38a60b7a0127c5e2fcafef03d6c36ea4ebd211541ce409ae2d57afbe"
+  },
+  "scoreboard": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x247+724+55",
+    "threshold": 0.6,
+    "svgSha256": "a53fcadd4962a93d1c44d8f7c6451408dba2abd5febe73736834d711b0ef5006"
+  },
+  "veinminer": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x253+0+391",
+    "threshold": 0.6,
+    "svgSha256": "2196b4fb30874d61f5234b826724b95c15049008f39fde6fb84bc8fc860c2366"
+  },
+  "fallingtree": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x253+362+391",
+    "threshold": 0.6,
+    "svgSha256": "f8284fc5b5ecf2327370df01227dc12ca78c43e9e39790fe00d032f56fbb164a"
+  },
+  "inventory": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x253+724+391",
+    "threshold": 0.6,
+    "svgSha256": "ea2f935ddb64fcf955f242e1f8ab5796b96f32048d6cf39a77b47293254837a2"
+  },
+  "particles": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x253+1086+391",
+    "threshold": 0.6,
+    "svgSha256": "5ff838532365d37bcf8a8cebac44f83665eb0437c9aa8500339c494f32b093d7"
+  },
+  "combat-hitboxes": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x249+0+741",
+    "threshold": 0.6,
+    "svgSha256": "eebad0ec290235cb47c644a56fc4b4640a0082b74f5e94438b9b1ebe437d457a"
+  },
+  "shieldfixes": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x249+362+741",
+    "threshold": 0.6,
+    "svgSha256": "e151fb2db24b6a0ec517cdce1ef9cc6b5b4ca48aae61e79480be4d086879c74f"
+  },
+  "bettertotemcounter": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x249+724+741",
+    "threshold": 0.6,
+    "svgSha256": "abf376742e48bb7be08d3cd85d8ffc42b8d12917ec7ca484c42720430109be8a"
+  },
+  "elytraswapperplus": {
+    "sheet": "batch-01-proposal.png",
+    "crop": "362x249+1086+741",
+    "threshold": 0.6,
+    "svgSha256": "4fbb68ebe102b2b59b1e3e8fbba4b310979b784b8585fc6e70314dee72657143"
+  },
+  "hitcolor": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x255+0+25",
+    "threshold": 0.6,
+    "svgSha256": "885aa1e8715a8b9c9ee934b4b20f69663b247010fb77bad40a4bbef2787ea960"
+  },
+  "daytime": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x255+362+25",
+    "threshold": 0.6,
+    "svgSha256": "20f686c7174aa6fc854606c8db40421e1c0e587f0cc81cacf80c669eeb1b65b7"
+  },
+  "statuseffecttimer": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x255+724+25",
+    "threshold": 0.6,
+    "svgSha256": "90f67763e20737924eb9d76c159d4c478d98780a027b22aa8f291599f70ea485"
+  },
+  "shieldreturn": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x255+1086+25",
+    "threshold": 0.6,
+    "svgSha256": "653ea93797d5dd11683223ee00ad4969e017347bc861f89451ff3e9f350cea23"
+  },
+  "appleskin": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x205+0+342",
+    "threshold": 0.6,
+    "svgSha256": "298b3092d2d06474cdf2159209bc89147feba03f048008b882a9721e74d26cca"
+  },
+  "shulkerboxtooltip": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x205+362+342",
+    "threshold": 0.6,
+    "svgSha256": "8767406d8a0d6dfc665475b5b1d9110325f96e92727052b24525548e730dd525"
+  },
+  "naturalmotionblur": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x205+724+342",
+    "threshold": 0.6,
+    "svgSha256": "c71f785a4a6957cf913ef48b65dfde9a0a7d4c9358d35dd51570b460852e96c4"
+  },
+  "viewmodel": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x205+1086+342",
+    "threshold": 0.6,
+    "svgSha256": "fe4154a34e202ea7539034c855d2cba7f90e73071cd3e759c12878dd2a7c3af0"
+  },
+  "handtweaks": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x186+0+604",
+    "threshold": 0.6,
+    "svgSha256": "53a17c9a2b1a2ba9c612fa6e5c0d42d7624c1d76765b2458a2739a05a039bc7f"
+  },
+  "bactromod": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x186+362+604",
+    "threshold": 0.6,
+    "svgSha256": "4e5ce9dbfa1ad0bca15a8181d98fa6fe5f76c52ee2740171b6ab078e5bde87c4"
+  },
+  "betterhitreg": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x186+724+604",
+    "threshold": 0.6,
+    "svgSha256": "8e2a09fbc6ac7aa6ea7d9e03b1a94c36fb51ade668fa1c5c16a0b4f7ec9468d9"
+  },
+  "crosshairaddons": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x186+1086+604",
+    "threshold": 0.6,
+    "svgSha256": "09bf3e8d1c14d143d427cb7f3d20cc30399bb3af37b46b47e5ee13794f2d2d2f"
+  },
+  "elytrapitch": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x160+0+850",
+    "threshold": 0.6,
+    "svgSha256": "6a4ec262ae37cff471740194780205a303353be4e3c32aed40c5a650cdb0d828"
+  },
+  "mousetweaks": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x160+362+850",
+    "threshold": 0.6,
+    "svgSha256": "0bc8bb90d89f5fa20d9720d6d537d56c93141abebe8c24d446e689e6644bd7d0"
+  },
+  "eatingpack": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x160+724+850",
+    "threshold": 0.6,
+    "svgSha256": "362967726fd06084a2b19ac7ce1993c7362f7a5075a823bceac46e96f9b3aec6"
+  },
+  "freelook": {
+    "sheet": "batch-02-conflicts.png",
+    "crop": "362x160+1086+850",
+    "threshold": 0.6,
+    "svgSha256": "886d25b06f46642f3a70fa1674c036b9cd71aa08d82e8a745e36d797b7929c91"
+  },
+  "tab": {
+    "sheet": "batch-03-hud-and-controls.png",
+    "crop": "443x322+0+40",
+    "threshold": 0.6,
+    "svgSha256": "242bc1b4e654bc3ba86a3fbb4a0919e11b9bff8a7ae47a66ce2ce72fb83eef1f"
+  },
+  "hotbar": {
+    "sheet": "batch-03-hud-and-controls.png",
+    "crop": "443x322+443+40",
+    "threshold": 0.6,
+    "svgSha256": "362f81495975dd4abcd1e95c7c9e7cf2e32ac7c59ccbc6cbfb9d820a54430dd3"
+  },
+  "shulker": {
+    "sheet": "batch-03-hud-and-controls.png",
+    "crop": "443x322+886+40",
+    "threshold": 0.6,
+    "svgSha256": "cb39f4e30d6a8e644eaadefed9b0a4058e4179423d859de04ee640aac3eda7c0"
+  },
+  "effectbars": {
+    "sheet": "batch-03-hud-and-controls.png",
+    "crop": "443x322+1329+40",
+    "threshold": 0.6,
+    "svgSha256": "3f5c94221dc9d0be74898c6c03fa5c27ac6c16dad929bbc4af501fd485c0d24e"
+  },
+  "classic": {
+    "sheet": "batch-03-hud-and-controls.png",
+    "crop": "443x317+0+460",
+    "threshold": 0.6,
+    "svgSha256": "df50be62d5e214769072d31c10f25f843c17396ec805747e19d046e5eb8f98e4"
+  },
+  "hand": {
+    "sheet": "batch-03-hud-and-controls.png",
+    "crop": "443x317+443+460",
+    "threshold": 0.6,
+    "svgSha256": "6e2a4c4c0490a10dace6fdc24c02165a41b4d7ff662d76cc9482a43ceeb05943"
+  },
+  "freecam": {
+    "sheet": "batch-03-hud-and-controls.png",
+    "crop": "443x317+1329+460",
+    "threshold": 0.6,
+    "svgSha256": "fb1dd9b92ba3ca35e963cab638df7b51d4351f9a4b9aabe15a8a007e1edc6d6b"
+  }
+}

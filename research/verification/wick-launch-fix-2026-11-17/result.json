@@ -1,0 +1,9 @@
+{
+  "cause": "Bundled wick-lock.json contained a Markdown icon inventory instead of JSON",
+  "restoredFrom": "HEAD:src-tauri/resources/wick-lock.json",
+  "wickSha256": "204b86c9dbfec2eba2d361fc11066bb9be169830855ceb405424a520ddb5200e",
+  "signedAppSha256": "e913078da7407e9dadd77d8f15549277cae3ea4cae6a557e1001c6b907362c50",
+  "launcherTestsPassed": 16,
+  "fabric263MenuChecksPassed": 24,
+  "scope": "Independent local profile, shared verified runtime cache, no worlds or camera tests; dynamic_fps disabled only in isolated fixture for menu sampling."
+}

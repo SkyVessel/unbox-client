@@ -56,6 +56,7 @@ pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
                 "META-INF/mods.toml",
                 "META-INF/neoforge.mods.toml",
                 "quilt.mod.json",
+                "mcmod.info",
             ]
             .contains(&n.as_str())
         })
@@ -71,6 +72,34 @@ pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
     let mut result = json!({});
     let mut icon = "pack.png".to_string();
     if kind == "Mods" {
+        for manifest in ["META-INF/mods.toml", "META-INF/neoforge.mods.toml"] {
+            if let Ok(mut f) = zip.by_name(manifest) {
+                if f.size() < 262144 {
+                    let mut text = String::new();
+                    if f.read_to_string(&mut text).is_ok() {
+                        if let Ok(m) = toml::from_str::<toml::Value>(&text) {
+                            if let Some(first) = m.get("mods").and_then(toml::Value::as_array).and_then(|mods| mods.first()) {
+                                result["modId"] = json!(first.get("modId").and_then(toml::Value::as_str));
+                                result["title"] = json!(first.get("displayName").and_then(toml::Value::as_str));
+                                if let Some(path) = first.get("logoFile").or_else(|| m.get("logoFile")).and_then(toml::Value::as_str).filter(|s| !s.is_empty()) {
+                                    icon = path.trim_start_matches('/').into();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Ok(f) = zip.by_name("mcmod.info") {
+            if f.size() < 262144 {
+                if let Ok(m) = serde_json::from_reader::<_, Value>(f) {
+                    let m = m.as_array().or_else(|| m["modList"].as_array()).and_then(|a| a.first()).unwrap_or(&m);
+                    result["modId"] = m["modid"].clone();
+                    result["title"] = m["name"].clone();
+                    if let Some(i) = m["logoFile"].as_str().filter(|s| !s.is_empty()) {icon = i.into();}
+                }
+            }
+        }
         if let Ok(mut f) = zip.by_name("fabric.mod.json") {
             if f.size() < 262144 {
                 let mut s = String::new();
@@ -80,6 +109,10 @@ pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
                     result["title"] = m["name"].clone();
                     if let Some(i) = m["icon"].as_str() {
                         icon = i.into()
+                    } else if let Some(icons) = m["icon"].as_object() {
+                        if let Some(i) = icons.iter().filter_map(|(size, path)| Some((size.parse::<u32>().ok()?, path.as_str()?))).max_by_key(|(size, _)| *size).map(|(_, path)| path) {
+                            icon = i.into()
+                        }
                     }
                 }
             }
@@ -110,7 +143,7 @@ pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
     if !dir.exists() {
         return Ok(json!([]));
     }
-    let hidden = managed_mod_names(&game);
+    let managed = managed_mod_names(&game);
     let shared: Value = fs::read(game.join("unbox-shared-manifest.json"))
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
@@ -122,11 +155,12 @@ pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
         let name = e.file_name().to_string_lossy().into_owned();
         if name.starts_with('.')
             || !e.path().is_file()
-            || (kind == "Mods" && hidden.contains(&name))
+            || (kind == "Mods" && name == "unbox-client.jar")
         {
             continue;
         }
         let mut v = metadata(&e.path(), kind).unwrap_or(json!({}));
+        v["managed"] = json!(kind == "Mods" && managed.contains(&name));
         v["name"] = json!(name);
         v["size"] = json!(e.metadata().map(|m| m.len()).unwrap_or(0));
         let expected_kind = match kind {
@@ -142,13 +176,10 @@ pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
                     .as_str()
                     .is_some_and(|h| digest.as_deref() == Some(h))
         });
+        v["source"] = json!("Your library");
+        crate::catalog::decorate(&catalog,&e.path(),&name,&mut v);
         v["origin"] = json!(if host { "host" } else { "yours" });
-        v["source"] = json!(if host {
-            "Required by host"
-        } else {
-            "Your library"
-        });
-        if !host { crate::catalog::decorate(&catalog,&e.path(),&name,&mut v); }
+        if host { v["source"] = json!("Required by host"); }
         files.push(v)
     }
     files.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
@@ -327,6 +358,67 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.rt.root);
         }
+    }
+    #[test]
+    fn managed_public_mods_are_visible_but_private_client_is_hidden() {
+        let f=Fixture::new();let dir=profile_dir(&f.rt,&f.id).unwrap();fs::create_dir_all(dir.join("mods")).unwrap();
+        for (name,id) in [("sodium.jar","sodium"),("unbox-client.jar","unbox")] {
+            let metadata=format!(r#"{{"id":"{id}","name":"{id}","version":"1"}}"#);
+            let source=f.archive(name,&[("fabric.mod.json",metadata.as_bytes())]);fs::copy(source,dir.join("mods").join(name)).unwrap();
+        }
+        fs::write(dir.join("unbox-performance-lock.json"),r#"[{"filename":"sodium.jar"}]"#).unwrap();
+        let entries=list(&f.rt,&f.id,"Mods").unwrap();assert_eq!(entries.as_array().unwrap().len(),1);
+        assert_eq!(entries[0]["name"],"sodium.jar");assert_eq!(entries[0]["managed"],true);
+        assert!(crate::removal::remove_file(&f.rt,&f.id,"Mods","sodium.jar").is_err());
+    }
+    #[test]
+    fn reads_mod_names_and_icons_from_modern_and_legacy_manifests() {
+        let f = Fixture::new();
+        use base64::Engine;
+        let icon = base64::engine::general_purpose::STANDARD.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGNcAAAAASUVORK5CYII=").unwrap();
+        for (manifest, data, expected) in [
+            ("META-INF/mods.toml", "logoFile='icon.png'\n[[mods]]\nmodId='forge_demo'\ndisplayName='Forge Demo'", "Forge Demo"),
+            ("META-INF/neoforge.mods.toml", "[[mods]]\nmodId='neo_demo'\ndisplayName='NeoForge Demo'\nlogoFile='icon.png'", "NeoForge Demo"),
+            ("fabric.mod.json", r#"{"id":"fabric_demo","name":"Fabric Demo","icon":{"32":"missing.png","128":"icon.png"}}"#, "Fabric Demo"),
+            ("mcmod.info", r#"{"modList":[{"modid":"legacy_demo","name":"Legacy Demo","logoFile":"icon.png"}]}"#, "Legacy Demo"),
+        ] {
+            let path = f.archive("hash-only.jar", &[(manifest, data.as_bytes()), ("icon.png", &icon)]);
+            let meta = metadata(Path::new(&path), "Mods").unwrap();
+            assert_eq!(meta["title"], expected);
+            assert!(meta["icon"].as_str().unwrap().starts_with("data:image/png;base64,"));
+        }
+    }
+    #[test]
+    fn oversized_or_invalid_mod_metadata_has_no_display_fields() {
+        let f = Fixture::new();
+        for data in [vec![b'a'; 262144], b"[[mods invalid".to_vec()] {
+            let path = f.archive("unknown.jar", &[("META-INF/neoforge.mods.toml", &data)]);
+            let meta = metadata(Path::new(&path), "Mods").unwrap();
+            assert!(meta["title"].is_null());
+            assert!(meta["icon"].is_null());
+        }
+    }
+    #[test]
+    fn shared_mods_keep_verified_catalog_details_without_losing_host_permissions() {
+        let f = Fixture::new();
+        let path = f.archive("hash.jar", &[("META-INF/neoforge.mods.toml", b"[[mods]]\nmodId='neo_demo'\ndisplayName='Local Demo'")]);
+        import(&f.rt, &f.id, "Mods", vec![path]).unwrap();
+        let game = profile_dir(&f.rt, &f.id).unwrap();
+        let path = game.join("mods/hash.jar");
+        let hash = sha256(&path).unwrap();
+        fs::write(game.join("unbox-shared-manifest.json"), serde_json::to_vec(&json!({"files":[{"kind":"mods","hash":hash}]})).unwrap()).unwrap();
+        use sha2::{Digest, Sha512};
+        let digest = format!("{:x}", Sha512::digest(fs::read(&path).unwrap()));
+        fs::write(game.join("mods/.unbox-modrinth.json"), serde_json::to_vec(&json!({"hash.jar":{"sha512":digest,"title":"Catalog Demo","projectId":"demo","icon":"https://cdn.modrinth.com/data/demo/icon.png"}})).unwrap()).unwrap();
+        let row = &list(&f.rt, &f.id, "Mods").unwrap()[0];
+        assert_eq!(row["title"], "Catalog Demo");
+        assert_eq!(row["projectId"], "demo");
+        assert_eq!(row["origin"], "host");
+        assert_eq!(row["source"], "Required by host");
+        fs::write(game.join("mods/.unbox-modrinth.json"), br#"{"hash.jar":{"sha512":"wrong","title":"Wrong","projectId":"wrong"}}"#).unwrap();
+        let row = &list(&f.rt, &f.id, "Mods").unwrap()[0];
+        assert_eq!(row["title"], "Local Demo");
+        assert!(row["projectId"].is_null());
     }
     #[test]
     fn imported_files_stay_in_selected_profile_and_duplicates_never_replace() {

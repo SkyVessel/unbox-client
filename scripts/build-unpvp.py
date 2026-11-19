@@ -76,9 +76,9 @@ def main():
     if classes.exists():shutil.rmtree(classes)
     classes.mkdir()
     cp=os.pathsep.join(map(str,[named,*libs]))
-    run('javac','--release','8','-encoding','UTF-8','-proc:none','-cp',cp,'-d',classes,*sorted((ROOT/'client-mod/src/unpvp/java').rglob('*.java')),*sorted((ROOT/'ports/unpvp-network/src').rglob('*.java')))
+    run('javac','--release','8','-encoding','UTF-8','-proc:none','-cp',cp,'-d',classes,*sorted((ROOT/'client-mod/src/unpvp/java').rglob('*.java')),*sorted((ROOT/'ports/unpvp-network/src').rglob('*.java')),ROOT/'client-mod/src/main/java/dev/unbox/client/ModLogoRaster.java',ROOT/'client-mod/src/main/java/dev/unbox/client/ModuleIconShape.java')
     assets=classes/'assets/unbox';assets.mkdir(parents=True)
-    for part in ['textures/ui','textures/font','ui']:
+    for part in ['textures/ui','textures/font','textures/mod-logos','ui']:
         shutil.copytree(ROOT/'client-mod/src/main/resources/assets/unbox'/part,assets/part,dirs_exist_ok=True)
     shutil.copytree(ROOT/'client-mod/src/unpvp/resources',classes,dirs_exist_ok=True)
     shutil.copytree(ROOT/'ports/pvp-independent/src/main/resources/META-INF/unbox-pvp',classes/'META-INF/unbox-pvp',dirs_exist_ok=True)

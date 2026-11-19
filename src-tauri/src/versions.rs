@@ -4,7 +4,7 @@ pub fn channel(profile:&serde_json::Value)->&str{profile["channel"].as_str().unw
 pub fn profile_supported(version:&str,loader:&str,channel:&str)->bool{
     match channel {
         "stable"=>supported(version)&&["fabric","neoforge","vanilla"].contains(&loader),
-        "beta"=>matches!((version,loader),("26.3","fabric"|"neoforge")|("1.21.11","fabric")|("1.8.9","forge")),
+        "beta"=>matches!((version,loader),("26.1"|"26.1.2"|"26.3","fabric"|"neoforge")|("1.21.11"|"1.20.1","fabric")|("1.8.9","forge")),
         _=>false,
     }
 }
@@ -12,9 +12,14 @@ pub fn profile_resource(profile:&serde_json::Value)->Result<&'static str,String>
     let version=profile["version"].as_str().unwrap_or("");let loader=profile["loader"].as_str().unwrap_or("");
     if !profile_supported(version,loader,channel(profile)){return Err("Unsupported profile environment".into())}
     if channel(profile)=="beta"{return match(version,loader){
+        ("26.1","fabric")=>Ok("resources/unbox-client-26.1-beta.jar"),
+        ("26.1.2","fabric")=>Ok("resources/unbox-client-26.1.2-beta.jar"),
+        ("26.1","neoforge")=>Ok("resources/unbox-client-neoforge-26.1-beta.jar"),
+        ("26.1.2","neoforge")=>Ok("resources/unbox-client-neoforge-26.1.2-beta.jar"),
         ("26.3","fabric")=>Ok("resources/unbox-client-26.3-beta.jar"),
         ("26.3","neoforge")=>Ok("resources/unbox-client-neoforge-26.3-beta.jar"),
         ("1.21.11","fabric")=>Ok("resources/unbox-client-1.21.11-beta.jar"),
+        ("1.20.1","fabric")=>Ok("resources/unbox-client-1.20.1-beta.jar"),
         ("1.8.9","forge")=>Ok("resources/unpvp-forge-1.8.9.jar"),
         _=>Err("Unsupported beta profile".into()),
     }}
@@ -102,6 +107,6 @@ pub fn shared_namespace(loader: &str, version: &str) -> String {
    assert_ne!(channel_namespace(loader,"26.3","beta"),channel_namespace(loader,"26.3","stable"));
   }
   assert!(!profile_supported("1.21.11","fabric","stable"));assert!(profile_supported("1.21.11","fabric","beta"));
-  assert!(!profile_supported("1.21.11","neoforge","beta"));assert!(profile_supported("1.8.9","forge","beta"));assert!(!profile_supported("1.8.9","fabric","beta"));assert!(!profile_supported("1.20.1","fabric","beta"));
+  assert!(!profile_supported("1.21.11","neoforge","beta"));assert!(profile_supported("1.8.9","forge","beta"));assert!(!profile_supported("1.8.9","fabric","beta"));assert!(profile_supported("1.20.1","fabric","beta"));assert!(!profile_supported("1.20.1","forge","beta"));
  }
 }

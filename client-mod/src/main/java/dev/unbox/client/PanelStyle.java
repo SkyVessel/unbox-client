@@ -41,7 +41,7 @@ final class PanelStyle {
     static int mix(int a,int b,float t){int c=0;for(int s=0;s<32;s+=8)c|=(Math.round(((a>>>s)&255)*(1-t)+((b>>>s)&255)*t)&255)<<s;return c;}
     static final class Motion{private float value;private long time;float to(float target){long now=System.nanoTime();float dt=time==0?1:Math.min(.1f,(now-time)/1e9f);time=now;value+=(target-value)*(1-(float)Math.exp(-dt*18));return value;}}
     static void icon(GuiGraphicsExtractor g,String id,int x,int y,int color){icon(g,id,x,y,32,color);}
-    static void icon(GuiGraphicsExtractor g,String id,int x,int y,int size,int color){
+    static void icon(GuiGraphicsExtractor g,String id,int x,int y,int size,int color){if(id.startsWith("module-")&&ModuleIconRenderer.draw(g,id,x,y,size,tint(color)))return;
         int resolution=id.startsWith("unbox-")?512:id.equals("logo")?768:id.equals("badge")?96:384;
         // Match the approved variants' box width and bottom to the base logo; ornaments extend above it.
         if(id.equals("unbox-creator-crown")||id.equals("unbox-fluttering-cash")){

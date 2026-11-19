@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "checks": [
+    "Square card at GUI Scale 0",
+    "Full-width switch ratio",
+    "Square card at GUI Scale 1",
+    "Full-width switch ratio",
+    "Stable corner radius",
+    "Square card at GUI Scale 2",
+    "Full-width switch ratio",
+    "Vertical installed-mod rows",
+    "Own installed-mod description panel"
+  ]
+}

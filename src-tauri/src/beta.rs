@@ -14,8 +14,8 @@ fn destination(mods:&Path,e:&Value)->Result<std::path::PathBuf,String>{
     let path=if active.exists(){active}else if disabled.exists()||e["defaultEnabled"]==false{disabled}else{active};
     if path.exists()&&!valid(&path,e){return Err(format!("{name} differs from the pinned beta version. Your file was preserved."))}Ok(path)
 }
-pub async fn prepare(rt:&Runtime,client:&reqwest::Client,game:&Path)->Result<(),String>{
-    let entries:Vec<Value>=serde_json::from_str(include_str!("../resources/beta-mods-1.21.11.json")).map_err(|e|e.to_string())?;
+pub async fn prepare(rt:&Runtime,client:&reqwest::Client,game:&Path,version:&str)->Result<(),String>{
+    let entries:Vec<Value>=serde_json::from_str(if version=="1.20.1"{include_str!("../resources/beta-mods-1.20.1.json")}else{include_str!("../resources/beta-mods-1.21.11.json")}).map_err(|e|e.to_string())?;
     let mods=game.join("mods");fs::create_dir_all(&mods).map_err(|e|e.to_string())?;
     for e in &entries{destination(&mods,e)?;}
     // A synchronized hash-named copy may supply an identical library. Reject conflicting IDs.
@@ -49,6 +49,7 @@ pub async fn prepare(rt:&Runtime,client:&reqwest::Client,game:&Path)->Result<(),
     }
     for (e,dest) in &prepared{if !valid(dest,e){let cache=rt.root.join("runtime/beta-mods").join(format!("{}.jar",e["sha512"].as_str().unwrap()));atomic(dest,&fs::read(cache).map_err(|e|e.to_string())?)?;}}
     atomic(&game.join("unbox-beta-mods.json"),&serde_json::to_vec(&entries).unwrap())?;
+    if version=="1.20.1"{return Ok(())}
     for (name,data) in [("hitreg.properties","renderHitbox=false\nrenderCross=false\nRenderServerHitbox=false\nRenderApproachHitbox=false\nRenderYourReach=false\nRenderTheirReach=false\nRenderYourJump=false\nRenderTheirJump=false\nPerfectHitColor=false\nJumpResetColor=false\n"),("bettertotemcounter.json","{\"popAnimationScale\":0.5}\n")]{let path=game.join("config").join(name);if !path.exists(){atomic(&path,data.as_bytes())?;}}
     Ok(())
 }

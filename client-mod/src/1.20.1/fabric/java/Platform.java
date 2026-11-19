@@ -18,4 +18,12 @@ public final class Platform {
  public static KeyMapping key(KeyMapping k){return KeyBindingHelper.registerKeyBinding(k);}
  public static void onTick(Consumer<Minecraft> c){ClientTickEvents.END_CLIENT_TICK.register(c::accept);}
  public static void hud(Identifier id,java.util.function.BiConsumer<GuiGraphicsExtractor,Float> draw){HudRenderCallback.EVENT.register(draw::accept);}
+ public static java.util.List<ModLibrary.Entry> library(){
+  var result=new java.util.ArrayList<ModLibrary.Entry>();
+  for(var container:FabricLoader.getInstance().getAllMods()){
+   var m=container.getMetadata();if(m.getType().equals("builtin")||container.getContainingMod().isPresent())continue;
+   result.add(new ModLibrary.Entry(m.getId(),m.getName(),m.getVersion().getFriendlyString(),m.getDescription(),
+    ()->ModLibrary.readIcon(m.getIconPath(128).filter(p->!p.startsWith("/")&&!p.contains("..")).flatMap(container::findPath).orElse(null))));
+  }return result;
+ }
 }

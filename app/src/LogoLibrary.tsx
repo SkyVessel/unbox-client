@@ -1,19 +1,20 @@
 import {useEffect,useRef,useState} from 'react';
 import {Gift,LoaderCircle} from 'lucide-react';
-import {call,native} from './bridge';
+import {native} from './bridge';
 import {BrandMark} from './BrandMark';
+import {useSocial,type Assets} from './Social';
 import type {Account} from './model';
-type Item={id:string;kind:string;name:string;resource:string|null};
-type Assets={items:Item[];features:string[];equipment:{slot:string;item:string}[];duplicate?:boolean};
 const empty:Assets={items:[],features:[],equipment:[]};
 const bundled=new Set(['unbox-creator-crown','unbox-fluttering-cash']);
 export function LogoLibrary({account}:{account:Account}){
- const [assets,setAssets]=useState(empty),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[code,setCode]=useState('');
+ const {assets:cached,assetsBusy,assetAction}=useSocial();
+ const [loading,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[code,setCode]=useState('');
+ const busy=loading||assetsBusy;
  const dialog=useRef<HTMLDialogElement>(null),generation=useRef(0);
  const eligible=account.type==='microsoft'&&!account.needsSignIn&&!!account.accountId;
- const perform=async(op:string,value='')=>{const v=await call<Assets>('asset_action',{accountId:account.accountId,op,value});if(!v||!Array.isArray(v.items)||!Array.isArray(v.features)||!Array.isArray(v.equipment))throw Error('Could not load your assets. Please retry.');return v};
- useEffect(()=>{const g=++generation.current;setAssets(empty);setBusy(false);setError('');setNotice('');setCode('');dialog.current?.close();if(native&&eligible){setBusy(true);perform('list').then(v=>{if(g===generation.current)setAssets(v)}).catch(e=>{if(g===generation.current)setError(String(e))}).finally(()=>{if(g===generation.current)setBusy(false)})}return()=>{generation.current++}},[account.accountId,eligible]);
- const run=async(op:string,value='')=>{if(busy||!eligible)return;const g=generation.current;setBusy(true);setError('');setNotice('');try{const result=await perform(op,value);if(g!==generation.current)return;setAssets(result);if(op==='redeem'){setCode('');dialog.current?.close();setNotice(result.duplicate?'Already redeemed by this account.':'Redeemed. Your assets and permissions are ready.')}}catch(e){if(g===generation.current)setError(String(e))}finally{if(g===generation.current)setBusy(false)}};
+ const assets=eligible?(cached||empty):empty;
+ useEffect(()=>{const g=++generation.current;setError('');setNotice('');setCode('');dialog.current?.close();setBusy(native&&eligible&&!cached);if(native&&eligible&&!cached){assetAction('list').catch(e=>{if(g===generation.current)setError(String(e))}).finally(()=>{if(g===generation.current)setBusy(false)})}return()=>{generation.current++}},[account.accountId,eligible,assetAction]);
+ const run=async(op:string,value='')=>{if(busy||!eligible)return;const g=generation.current;setBusy(true);setError('');setNotice('');try{const result=await assetAction(op,value);if(g!==generation.current)return;if(op==='redeem'){setCode('');dialog.current?.close();setNotice(result.duplicate?'Already redeemed by this account.':'Redeemed. Your assets and permissions are ready.')}}catch(e){if(g===generation.current)setError(String(e))}finally{if(g===generation.current)setBusy(false)}};
  const logos=assets.items.filter(i=>i.kind==='logo'),equipped=assets.equipment.find(e=>e.slot==='logo')?.item;
  return <aside className="logo-library" aria-label="Logo library"><header><h2>Logos <span>{logos.length+1}</span></h2><button className="secondary" disabled={!native||!eligible} title={eligible?'Redeem assets and permissions':'Requires a verified Minecraft account'} onClick={()=>{setError('');setCode('');dialog.current?.showModal()}}><Gift size={16}/>Redeem</button></header>
  {!eligible&&<p className="logo-hint">Sign in with a verified Minecraft account to redeem codes.</p>}

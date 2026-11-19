@@ -50,7 +50,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('version', choices=('1.21.11', '1.20.1'))
     parser.add_argument('--java', required=True, type=Path)
-    parser.add_argument('--smoke', choices=('home', 'ui', 'feature', 'portUi'), default='home')
+    parser.add_argument('--smoke', choices=('home', 'ui', 'feature', 'portUi', 'modLibrary', 'nativeMods'), default='home')
     parser.add_argument('--pvp', action='store_true', help='Prepare pinned PvP modules (1.21.11 Fabric only)')
     parser.add_argument('--interactive', action='store_true', help='Open a separate manual test profile without automated checks or automatic exit')
     parser.add_argument('--world')
@@ -58,12 +58,14 @@ def main():
     parser.add_argument('--toggle-only', action='store_true')
     parser.add_argument('--reset-settings', action='store_true', help='Reset options and Unbox settings in this isolated test profile')
     parser.add_argument('--timeout', type=int, default=180)
+    parser.add_argument('--width', type=int, default=1280)
+    parser.add_argument('--height', type=int, default=800)
     args = parser.parse_args()
     version = args.version
     if args.pvp and version != '1.21.11':raise ValueError('PvP modules require 1.21.11 Fabric')
     root = ROOT / '.cache' / version
     runtime = ROOT / '.cache' / ('runtime-' + version)
-    game = root / ('manual-fabric' if args.interactive else 'production-fabric-' + args.smoke if args.smoke in ('home', 'ui') else 'production-fabric')
+    game = root / ('manual-fabric' if args.interactive else 'production-fabric-' + args.smoke if args.smoke in ('home', 'ui', 'modLibrary', 'nativeMods') else 'production-fabric')
     mods = game / 'mods'
     mods.mkdir(parents=True, exist_ok=True)
     lock = json.loads((ROOT / f'client-mod/runtime-lock-{version}-fabric.json').read_text())
@@ -111,7 +113,7 @@ def main():
     command = [str(args.java), '-Xmx3G', '-Djava.awt.headless=true']
     if not args.interactive:
         command.append('-Dunbox.startupDiagnostics=true')
-        command.append('-Dunbox.portUiTest=true' if args.smoke=='portUi' else '-Dunbox.' + args.smoke + 'Smoke=true')
+        command.append('-Dunbox.nativeModsTest=true' if args.smoke=='nativeMods' else '-Dunbox.modLibraryTest=true' if args.smoke=='modLibrary' else '-Dunbox.portUiTest=true' if args.smoke=='portUi' else '-Dunbox.' + args.smoke + 'Smoke=true')
     if args.create_world:
         command.append('-Dunbox.createPortWorld=true')
         command.append('-Dunbox.portWorld=port-world-' + uuid.uuid4().hex[:12])
@@ -123,7 +125,7 @@ def main():
                 '--username', 'UnboxPortTest', '--uuid', str(uuid.UUID(bytes=hashlib.md5(b'OfflinePlayer:UnboxPortTest').digest(), version=3)),
                 '--accessToken', '0', '--userType', 'legacy', '--gameDir', str(game),
                 '--assetsDir', str(runtime / 'assets'), '--assetIndex', meta['assetIndex']['id'],
-                '--width', '1280', '--height', '800']
+                '--width', str(args.width), '--height', str(args.height)]
     if args.world:
         command += ['--quickPlaySingleplayer', args.world]
     (game / 'test-launch-args.json').write_text(json.dumps(command, indent=2) + '\n')
@@ -134,7 +136,7 @@ def main():
         (game / 'manual-test.pid').write_text(str(process.pid) + '\n')
         print('Started manual test PID:', process.pid, 'Profile:', game, 'Log:', log_path)
         return
-    report = game / 'port-ui-checks.json' if args.smoke=='portUi' else game / 'logs' / (args.smoke + '-smoke.json')
+    report = game / 'native-mods-checks.json' if args.smoke=='nativeMods' else game / 'mod-library-checks.json' if args.smoke=='modLibrary' else game / 'port-ui-checks.json' if args.smoke=='portUi' else game / 'logs' / (args.smoke + '-smoke.json')
     if report.exists():
         report.unlink()
     with (root / ('production-' + args.smoke + '.log')).open('w') as log:

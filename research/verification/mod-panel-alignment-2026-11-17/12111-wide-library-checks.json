@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "checks": [
+    "Square card at GUI Scale 0",
+    "Full-width switch ratio",
+    "Panel horizontally centered",
+    "Panel vertically centered",
+    "Header and card right edges aligned",
+    "Scrollbar stays beside card grid",
+    "Scale-aware vector masks used",
+    "Square card at GUI Scale 1",
+    "Full-width switch ratio",
+    "Panel horizontally centered",
+    "Panel vertically centered",
+    "Header and card right edges aligned",
+    "Scrollbar stays beside card grid",
+    "Scale-aware vector masks used",
+    "Stable corner radius",
+    "Square card at GUI Scale 2",
+    "Full-width switch ratio",
+    "Panel horizontally centered",
+    "Panel vertically centered",
+    "Header and card right edges aligned",
+    "Scrollbar stays beside card grid",
+    "Scale-aware vector masks used",
+    "Vertical installed-mod rows",
+    "Own installed-mod description panel"
+  ]
+}

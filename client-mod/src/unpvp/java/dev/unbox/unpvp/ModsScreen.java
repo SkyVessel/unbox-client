@@ -7,7 +7,8 @@ import java.util.function.*;
 
 /** Modern Unbox controls shared by live HUD settings and the remaining previews. */
 final class ModsScreen extends UiScreen {
-    int left,top,pw,ph,bodyTop,bodyBottom,scroll,maxScroll;String query="",category="All",detail="",tab="General",settingQuery="",notice="";
+    int left,top,pw,ph,bodyTop,bodyBottom,scroll,maxScroll,cardSize=140,cardRadius=7,toggleHeight=30;String query="",category="PvP",detail="",tab="General",settingQuery="",notice="";
+    private double scrollPosition;private int scrollTarget;private long scrollAt;
     private final List<Row> rows=new ArrayList<>();private Field search,settingSearch;private final Properties undoReset=new Properties();
     private Choice dropdown;private int choiceIndex;private UiState.Option colorOption,numberOption;private String colorBefore,numberError="",recording="";private Field hex,number;
     private float hue,saturation,brightness;private boolean syncing;
@@ -19,8 +20,11 @@ final class ModsScreen extends UiScreen {
         net.minecraft.client.gui.ScaledResolution r=new net.minecraft.client.gui.ScaledResolution(mc);int selectedScale=r.getScaleFactor()/RetinaDisplay.scale(),auto=1;int wp=mc.displayWidth/RetinaDisplay.scale(),hp=mc.displayHeight/RetinaDisplay.scale();while(wp/(auto+1)>=320&&hp/(auto+1)>=240)auto++;
         SolidLayout v=new SolidLayout("mods",mc.displayWidth,mc.displayHeight,Math.sqrt(Math.min(1,selectedScale/(double)auto)));
         double metrics=Math.max(1.25,Math.min(1.4/v.pixels,(v.width-428)/760));scale=editing?1:(float)(v.pixels*width/mc.displayWidth*metrics);logicalWidth=Math.round(width/scale);logicalHeight=Math.round(height/scale);
-        left=(int)Math.round(244/metrics);top=(int)Math.round(166/metrics);pw=(int)Math.round((v.width-428)/metrics);ph=(int)Math.round((v.height-256)/metrics);rows.clear();dropdown=null;
+        left=0;top=0;pw=(int)Math.round((v.width-428)/metrics);ph=(int)Math.round((v.height-256)/metrics);rows.clear();dropdown=null;scrollPosition=scrollTarget=scroll;scrollAt=System.nanoTime();
         if(editing)return;
+        double unit=scale*r.getScaleFactor(),base=Math.min(mc.displayWidth/1440.,mc.displayHeight/810.);
+        cardSize=(int)Math.round(Math.max(88,196*Math.sqrt(Math.min(1,selectedScale/(double)auto)))*base/unit);cardRadius=Math.max(1,(int)Math.round(9*base/unit));toggleHeight=Math.max(12,Math.round(cardSize*30f/140));
+        int columns=Math.max(1,(pw-24)/(cardSize+12));pw=columns*(cardSize+12)-12+36;left=(logicalWidth-pw)/2;top=(logicalHeight-ph)/2;
         if(colorOption!=null){colorControls();return;}if(numberOption!=null){numberControls();return;}
         button(left+pw-43,top+15,28,27,"Close",this::close).icon="close";
         if(detail.isEmpty())grid();else details();
@@ -28,28 +32,32 @@ final class ModsScreen extends UiScreen {
     private Button bodyButton(float x,float y,float w,float h,String text,Runnable run){Button b=button(x,y,w,h,text,run);b.clip=true;return b;}
     private void grid(){
         button(left+pw-155,top+15,103,27,"Edit HUD",this::editHud).active=mc.theWorld!=null;
-        search=field(left+pw-207,top+69,179,20,query,"Search mods...",s->{query=s;scroll=0;refreshBody();});
-        int x=left+18;for(final String name:new String[]{"All","HUD","Visuals","Controls","Favorites"}){int w=name.equals("Favorites")?68:name.equals("Controls")?65:50;Button b=button(x,top+62,w,29,name,()->{category=name;scroll=0;initGui();});b.selected=name.equals(category);x+=w+4;}
+        search=field(left+pw-207,top+69,179,20,query,"Search mods...",s->{query=s;scroll=scrollTarget=0;scrollPosition=0;refreshBody();});
+        int x=left+18;for(final String name:new String[]{"PvP","Installed"}){int w=(name.equals("Installed")||name.equals("Favorites"))?68:name.equals("Controls")?65:50;Button b=button(x,top+62,w,29,name,()->{category=name;scroll=scrollTarget=0;scrollPosition=0;initGui();});b.selected=name.equals(category);x+=w+4;}
         bodyTop=top+108;bodyBottom=top+ph-31;gridBody();
     }
     private void gridBody(){
-        List<UiState.Module> matches=new ArrayList<>();for(UiState.Module m:UiState.MODULES)if((m.title+" "+m.hint).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))&&(category.equals("All")||category.equals(m.group)||category.equals("Favorites")&&UiState.flag("favorite."+m.id,false)))matches.add(m);
+        if(category.equals("Installed")){
+            java.util.List<net.minecraftforge.fml.common.ModContainer> matches=new ArrayList<>();for(net.minecraftforge.fml.common.ModContainer mod:InstalledMods.list())if((mod.getName()+" "+mod.getMetadata().description).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))matches.add(mod);
+            maxScroll=Math.max(0,matches.size()*68-(bodyBottom-bodyTop));scroll=UiState.clamp(scroll,0,maxScroll);for(int i=0;i<matches.size();i++)controls.add(new InstalledRow(left+18,bodyTop+i*68-scroll,pw-36,matches.get(i)));return;
+        }
+        List<UiState.Module> matches=new ArrayList<>();for(UiState.Module m:UiState.MODULES)if((m.title+" "+m.hint).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))&&(category.equals("PvP")||category.equals(m.group)||category.equals("Favorites")&&UiState.flag("favorite."+m.id,false)))matches.add(m);
         Collections.sort(matches,Comparator.comparing(m->!UiState.flag("favorite."+m.id,false)));
-        int cols=pw>=660?5:4,cw=(pw-36-(cols-1)*12)/cols,ch=cw;
+        int cw=Math.min(cardSize,pw-36),ch=cw,cols=Math.max(1,(pw-24)/(cw+12));
         maxScroll=Math.max(0,((matches.size()+cols-1)/cols)*(ch+12)-12-(bodyBottom-bodyTop));scroll=UiState.clamp(scroll,0,maxScroll);
         for(int i=0;i<matches.size();i++){
             final UiState.Module m=matches.get(i);int x=left+18+i%cols*(cw+12),y=bodyTop+i/cols*(ch+12)-scroll;
-            controls.add(new Card(x,y,cw,ch-30,m));Button star=bodyButton(x+cw-26,y+7,20,20,"Favorite "+m.title,()->{UiState.set("favorite."+m.id,!UiState.flag("favorite."+m.id,false));UiState.save();refreshBody();});star.icon="favorite";star.selected=UiState.flag("favorite."+m.id,false);
-            Button toggle=bodyButton(x,y+ch-30,cw,30,"Toggle "+m.title,()->{if(m.id.equals("performance"))openDetail(m.id);else{UiState.set(m.id,!UiState.on(m.id));UiState.save();}});toggle.module=m.id;toggle.strip=true;
+            controls.add(new Card(x,y,cw,ch-toggleHeight,m));Button star=bodyButton(x+cw-26,y+7,20,20,"Favorite "+m.title,()->{UiState.set("favorite."+m.id,!UiState.flag("favorite."+m.id,false));UiState.save();refreshBody();});star.icon="favorite";star.selected=UiState.flag("favorite."+m.id,false);
+            Button toggle=bodyButton(x,y+ch-toggleHeight,cw,toggleHeight,"Toggle "+m.title,()->{if(m.id.equals("performance"))openDetail(m.id);else{UiState.set(m.id,!UiState.on(m.id));UiState.save();}});toggle.module=m.id;toggle.strip=true;toggle.stripRadius=cardRadius;toggle.artworkStrip=false;
         }
     }
-    void openDetail(String id){detail=id;tab="General";scroll=0;settingQuery="";notice="";undoReset.clear();initGui();}
+    void openDetail(String id){detail=id;tab="General";scroll=scrollTarget=0;scrollPosition=0;settingQuery="";notice="";undoReset.clear();initGui();}
     private void details(){
         UiState.Module m=UiState.module(detail);button(left+17,top+15,54,27,"Back",this::close);
         if(!detail.equals("performance")){
             button(left+pw-155,top+15,103,27,"Toggle "+m.title,()->{UiState.set(detail,!UiState.on(detail));UiState.save();}).module=detail;
-            int x=left+18;for(final String name:m.tabs.keySet()){Button b=button(x,top+60,84,26,name,()->{tab=name;scroll=0;initGui();});b.selected=tab.equals(name);x+=90;}
-            settingSearch=field(left+pw-192,top+68,172,18,settingQuery,"Search settings...",s->{settingQuery=s;scroll=0;refreshBody();});
+            int x=left+18;for(final String name:m.tabs.keySet()){Button b=button(x,top+60,84,26,name,()->{tab=name;scroll=scrollTarget=0;scrollPosition=0;initGui();});b.selected=tab.equals(name);x+=90;}
+            settingSearch=field(left+pw-192,top+68,172,18,settingQuery,"Search settings...",s->{settingQuery=s;scroll=scrollTarget=0;scrollPosition=0;refreshBody();});
             button(left+pw-117,top+ph-27,99,22,undoReset.isEmpty()?"Reset settings":"Undo reset",this::reset);
         }
         bodyTop=top+101;bodyBottom=top+ph-32;settingsBody();
@@ -115,17 +123,18 @@ final class ModsScreen extends UiScreen {
     @Override void beginClip(){Painter.clip(left+16,bodyTop,pw-28,bodyBottom-bodyTop);}
     @Override boolean insideClip(float x,float y){return x>=left+16&&x<left+pw-12&&y>=bodyTop&&y<bodyBottom;}
     @Override boolean hudVisible(){return false;}
-    @Override boolean blurred(){return false;}
+    @Override boolean blurred(){return !detail.isEmpty()&&!editing;}
     @Override boolean entrance(){return false;}
     @Override void background(float partial){if(!editing)super.background(partial);}
     @Override void paint(float mx,float my,float partial){
+        long now=System.nanoTime();double dt=Math.min(.05,(now-scrollAt)/1e9);scrollAt=now;if(!editing&&colorOption==null&&numberOption==null){scrollTarget=UiState.clamp(scrollTarget,0,maxScroll);scrollPosition+=(scrollTarget-scrollPosition)*(1-Math.exp(-18*dt));if(Math.abs(scrollTarget-scrollPosition)<.1)scrollPosition=scrollTarget;int next=(int)Math.round(scrollPosition);if(next!=scroll){scroll=next;refreshBody();}}
         if(editing){editorPaint();return;}
-        Painter.round(left,top,pw,ph,28,SolidTheme.panel());
+        Painter.round(left,top,pw,ph,12,detail.isEmpty()?0x88505860:SolidTheme.panel());
         if(numberOption!=null){int x=left+pw/2-150,y=top+ph/2-50;Painter.text(numberOption.label,x,y-32,Painter.TEXT);Painter.text(numberError.isEmpty()?numberOption.min+" - "+numberOption.max:numberError,x,y+42,numberError.isEmpty()?Painter.MUTED:0xffffad85);return;}
         if(colorOption!=null){int x=left+pw/2-215,y=top+78;Painter.text(colorOption.label.toUpperCase(Locale.ROOT),x,y,Painter.TEXT);Painter.text("Saturation / Brightness",x,y+29,Painter.MUTED);Painter.text("HEX",x+320,y+29,Painter.MUTED);Painter.text("Hue",x,y+237,Painter.MUTED);Painter.round(x+320,y+238,104,40,5,UiState.color(colorOption.key,colorOption.fallback));Painter.text("Drag to choose a color. Changes preview immediately.",x,y+287,Painter.MUTED);return;}
         if(detail.isEmpty()){
-            Painter.icon("logo",left+14,top+9,38,0xffffffff);Painter.text("UNBOX",left+55,top+14,Painter.TEXT);Painter.text("CLIENT MODS",left+55,top+29,Painter.MUTED);Painter.round(left+pw-218,top+62,200,29,6,0x993b3b40);
-            if(controls.stream().noneMatch(c->c instanceof Card))Painter.center("No matching mods",logicalWidth/2,top+180,Painter.MUTED);
+            Painter.icon("logo",left+14,top+9,38,0xffffffff);Painter.text("UNBOX",left+55,top+14,Painter.TEXT);Painter.text("CLIENT MODS",left+55,top+29,Painter.MUTED);
+            if(controls.stream().noneMatch(c->c instanceof Card||c instanceof InstalledRow))Painter.center("No matching mods",logicalWidth/2,top+180,Painter.MUTED);
         }else{
             UiState.Module m=UiState.module(detail);Painter.icon(detail,left+83,top+16,24,Painter.ACCENT);Painter.text(m.title.toUpperCase(Locale.ROOT),left+118,top+16,Painter.TEXT);Painter.text(m.hint,left+118,top+32,Painter.MUTED);
 
@@ -146,9 +155,16 @@ final class ModsScreen extends UiScreen {
         
         else {Painter.icon(detail,x+w/2-16,y+70,32,Painter.ACCENT);String[] notes=detail.equals("zoom")?new String[]{"Zoom changes your field of view.","Your movement stays unchanged."}:detail.equals("nickname")?new String[]{"Your nameplate and player list.","Your account identity stays fixed.","Other players see your real name."}:new String[]{UiState.module(detail).title,"Personal settings apply immediately.","Your changes are saved automatically."};for(int i=0;i<notes.length;i++)Painter.text(notes[i],x+13,y+135+i*17,Painter.MUTED);}
     }
+    private class InstalledRow extends Control {
+        final net.minecraftforge.fml.common.ModContainer mod;
+        InstalledRow(float x,float y,float w,net.minecraftforge.fml.common.ModContainer mod){super(x,y,w,60,mod.getName());this.mod=mod;clip=true;}
+        void draw(float mx,float my){Painter.round(x,y,w,h,7,Painter.mix(0x9926262a,0xc33a3a40,hover.to(hit(mx,my)?1:0)));if(!Painter.modIcon(mod,x+12,y+10,40))Painter.icon("mods",x+12,y+10,40,Painter.MUTED);Painter.text(fit(mod.getName(),w-90),x+66,y+13,Painter.TEXT);Painter.text(fit(mod.getMetadata().description==null?"":mod.getMetadata().description.replace('\n',' '),w-90),x+66,y+32,Painter.MUTED);}
+        void click(float mx,float my,int b){if(b==0)navigate(new InstalledModScreen(ModsScreen.this,mod));}
+    }
+    private static String fit(String text,float width){while(text.length()>2&&Painter.width(text)>width)text=text.substring(0,text.length()-2)+"…";return text;}
     private class Card extends Control {
         final UiState.Module mod;Card(float x,float y,float w,float h,UiState.Module mod){super(x,y,w,h,mod.title);this.mod=mod;clip=true;}
-        void draw(float mx,float my){Painter.round(x,y,w,h+30,7,Painter.mix(0x9926262a,0xc33a3a40,hover.to(hit(mx,my)||focus?1:0)));Painter.icon(mod.id,x+w/2-23,y+Math.max(20,(h-65)/2),46,0xffeef0f2);Painter.center(mod.title,x+w/2,y+h-25,Painter.TEXT);ring();}
+        void draw(float mx,float my){Painter.round(x,y,w,h+toggleHeight,cardRadius,Painter.mix(0x9926262a,0xc33a3a40,hover.to(hit(mx,my)||focus?1:0)));float logo=Math.max(20,Math.min(w-30,w*.46f));boolean artwork=false;if(artwork)Painter.gradient(x,y+h-43,w,43,0x00000000,0xbb000000);else Painter.icon(Painter.moduleIcon(mod.id),x+(w-logo)/2,y+Math.max(6,(h-logo-25)/2),logo,0xffffffff);Painter.center(fit(mod.title,w-16),x+w/2,y+h-25,artwork?0xffffffff:Painter.TEXT);ring();}
         boolean hit(float mx,float my){return !(mx>x+w-29&&my<y+30)&&super.hit(mx,my);}
         void click(float mx,float my,int b){if(b==0)openDetail(mod.id);}
     }
@@ -211,8 +227,8 @@ final class ModsScreen extends UiScreen {
     @Override protected void mouseClickMove(int x,int y,int b,long held){if(dragHud){float[] bounds=Preview.bounds(selected,logicalWidth,logicalHeight);if(resizeHud){int current=UiState.number(selected+".scale",100,50,200);UiState.set(selected+".scale",UiState.clamp(Math.round(current*Math.max((x-bounds[0])/Math.max(1,bounds[2]),(y-bounds[1])/Math.max(1,bounds[3]))),50,200));}else moveHud(x-dragX,y-dragY);return;}super.mouseClickMove(x,y,b,held);}
     private void moveHud(float x,float y){float[] b=Preview.bounds(selected,logicalWidth,logicalHeight);if(snap){x=Math.round(x/4)*4;y=Math.round(y/4)*4;if(Math.abs(x+b[2]/2-logicalWidth/2)<7)x=(logicalWidth-b[2])/2;if(Math.abs(y+b[3]/2-logicalHeight/2)<7)y=(logicalHeight-b[3])/2;}UiState.set(selected+".x",Math.round(UiState.clamp(x,0,logicalWidth-b[2])/Preview.unit()));UiState.set(selected+".y",Math.round(UiState.clamp(y,0,logicalHeight-b[3])/Preview.unit()));}
     @Override protected void mouseReleased(int x,int y,int b){dragHud=false;resizeHud=false;super.mouseReleased(x,y,b);}
-    @Override void scroll(float x,float y,int direction){if(dropdown!=null){choiceIndex=UiState.clamp(choiceIndex-direction,0,dropdown.o.choices.length-1);return;}if(!editing&&colorOption==null&&numberOption==null&&insideClip(x,y)){scroll=UiState.clamp(scroll-direction*36,0,maxScroll);refreshBody();}}
-    @Override void reveal(Control c){if(c.clip&&(c.y<bodyTop||c.y+c.h>bodyBottom)){scroll=UiState.clamp(scroll+Math.round(c.y<bodyTop?c.y-bodyTop:c.y+c.h-bodyBottom),0,maxScroll);refreshBody();for(Control next:controls)if(next.label.equals(c.label)&&next.getClass()==c.getClass()){focus(next);break;}}}
+    @Override void scroll(float x,float y,int direction){if(dropdown!=null){choiceIndex=UiState.clamp(choiceIndex-direction,0,dropdown.o.choices.length-1);return;}if(!editing&&colorOption==null&&numberOption==null&&insideClip(x,y)){scrollTarget=UiState.clamp(scrollTarget-direction*36,0,maxScroll);}}
+    @Override void reveal(Control c){if(c.clip&&(c.y<bodyTop||c.y+c.h>bodyBottom)){scroll=UiState.clamp(scroll+Math.round(c.y<bodyTop?c.y-bodyTop:c.y+c.h-bodyBottom),0,maxScroll);scrollPosition=scrollTarget=scroll;refreshBody();for(Control next:controls)if(next.label.equals(c.label)&&next.getClass()==c.getClass()){focus(next);break;}}}
     @Override boolean interceptKey(char c,int k){
         if(numberOption!=null&&k==Keyboard.KEY_RETURN){applyNumber();return true;}
         if(dropdown!=null){if(k==Keyboard.KEY_ESCAPE){dropdown=null;return true;}if(k==Keyboard.KEY_DOWN||k==Keyboard.KEY_UP){choiceIndex=Math.floorMod(choiceIndex+(k==Keyboard.KEY_DOWN?1:-1),dropdown.o.choices.length);return true;}if(k==Keyboard.KEY_RETURN){Choice choice=dropdown;dropdown=null;choice.choose(choiceIndex);return true;}}
@@ -223,6 +239,6 @@ final class ModsScreen extends UiScreen {
         if(k==Keyboard.KEY_RSHIFT&&colorOption==null&&numberOption==null&&!editing){UiState.save();navigate(mc.theWorld==null?parent:null);return true;}
         if(editing&&(k==Keyboard.KEY_LEFT||k==Keyboard.KEY_RIGHT||k==Keyboard.KEY_UP||k==Keyboard.KEY_DOWN)){float[] b=Preview.bounds(selected,logicalWidth,logicalHeight);boolean previous=snap;snap=false;moveHud(b[0]+(k==Keyboard.KEY_LEFT?-1:k==Keyboard.KEY_RIGHT?1:0),b[1]+(k==Keyboard.KEY_UP?-1:k==Keyboard.KEY_DOWN?1:0));snap=previous;return true;}return false;
     }
-    @Override void close(){recording="";if(numberOption!=null){numberOption=null;initGui();return;}if(colorOption!=null){UiState.set(colorOption.key,colorBefore);colorOption=null;initGui();return;}if(editing){UiState.save();editing=false;navigate(parent);return;}super.close();}
+    @Override void close(){recording="";if(numberOption!=null){numberOption=null;initGui();return;}if(colorOption!=null){UiState.set(colorOption.key,colorBefore);colorOption=null;initGui();return;}if(editing){UiState.save();editing=false;navigate(parent);return;}if(!detail.isEmpty()){detail="";scroll=scrollTarget=0;scrollPosition=0;initGui();return;}super.close();}
     private static final class Row {final int y;final String label;boolean active=true;Row(int y,String label){this.y=y;this.label=label;}}
 }

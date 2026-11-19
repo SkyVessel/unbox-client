@@ -10,13 +10,18 @@
     "unbox-client-neoforge-26.3.jar": "c314ca9ddd7a9c1dcc5c949700f120ecff9be1d00b7b6ef794efb6d4c8bd1f19"
   },
   "beta": {
-    "unbox-client-26.3-beta.jar": "9425d8ee30df6e6aa57b2242679931920bdf4249fbf3b13744343ea1e6bc7329",
-    "unbox-client-neoforge-26.3-beta.jar": "b16052d971db345ab14f396317d48a559eff681c28d3a493d1694145e84c262b",
-    "unbox-client-1.21.11-beta.jar": "c3681d2716734010c2df3ac6775744ec2485bd885681cf55ca5a0446a21fe48f",
-    "unpvp-forge-1.8.9.jar": "7c0ab033edc2d03459ccb8f16cfaeaa51e7876c2f1e1f50551e00ccc20264c75",
-    "unpvp-network.jar": "058ac1eea6ff4c12064487f35563b260f7a2fa2ba891368ad05221ccb6fdb4d9",
+    "unbox-client-26.3-beta.jar": "c28b06e2ec1e048c244af8fd9241c7d4eece5458808bd06ba903d8bc7192420d",
+    "unbox-client-neoforge-26.3-beta.jar": "eb545ffcf68e1cd028cdf37191390c3a3e1c51475d6b9ff5c5161566bd460b70",
+    "unbox-client-1.21.11-beta.jar": "9a001efa8f95fa953d40c7dafa62d3e41ef1d0d661d725f20d5136ba48c38f33",
+    "unpvp-forge-1.8.9.jar": "8fa58e4695a87cf95689cbe08e7177fd2f710e2178eee40d68a2a8b8a9f95dc0",
+    "unpvp-network.jar": "8a7dfe59357e82027e21c022f5e3d77bffe63f2c2f6c394a69fa8d6c8e624942",
     "unpvp-pvp.jar": "82e4143102acc875ece3e9b3a5a77cf94e6dbe141a174d704d04c1590c2bba36",
     "unpvp-patcher-performance.jar": "baf4ca75811f31c2da542a481db78db0c9b539a2bbc69929f2bf597b298b6328",
-    "unbox-clean-test-1.8.9.jar": "b17253d1cc0e9c81553a20464c2f75e3fd30b8b8283dcf53da4aecf5c00d25a8"
+    "unbox-clean-test-1.8.9.jar": "b17253d1cc0e9c81553a20464c2f75e3fd30b8b8283dcf53da4aecf5c00d25a8",
+    "unbox-client-26.1-beta.jar": "83095274857871d07c1c7700a58fd04173c1c3ba7387487eab780d6f9f3bce89",
+    "unbox-client-26.1.2-beta.jar": "73882b7210d3de9e84a28b3bbed5bbdf7c63da369e62378c8330179359f8c0b2",
+    "unbox-client-1.20.1-beta.jar": "11f63e9f54733e36d1c1b7d61dcf64d25567d2d03c237bef436a372061d3da34",
+    "unbox-client-neoforge-26.1-beta.jar": "f4dcb1ed312a321effe4eae38b9dcd1a8effaa2edafaeaea95c85236503e1806",
+    "unbox-client-neoforge-26.1.2-beta.jar": "222aedca3a71ba2ecade4194e5ad127497e56b408bda057e7af27eaf93f1e14c"
   }
 }

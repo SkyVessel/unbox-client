@@ -12,27 +12,43 @@ class HomeScreen extends SolidScreen {
     final boolean inWorld;int centerX,logoY,skinX,skinY;private float rotation,lastX;private boolean rotating;
     HomeScreen(boolean inWorld){this(inWorld,null);}
     HomeScreen(boolean inWorld,GuiScreen parent){super(inWorld?"quick":"title",parent);this.inWorld=inWorld;}
-    @Override void build(){
-        round(104,750,104,32,16,SolidTheme.card(0));center("Feedback",104,755,104,17,SolidTheme.text());hit(104,750,104,32,"Feedback",()->navigate(new FeedbackScreen(this)));
-        if(page.equals("title")){
-            hit(576,314,380,85,"Singleplayer",()->navigate(new GuiSelectWorld(this))).geometry("title-576-314");
-            hit(576,403,380,85,"Multiplayer",()->navigate(new MultiplayerScreen(this))).geometry("title-576-403");
-            hit(576,504,124,78,"Game settings",()->navigate(new GuiOptions(this,mc.gameSettings))).geometry("title-576-504");
-            hit(704,504,124,78,"Appearance",()->navigate(new SkinsScreen(this))).shape(0,0);
-            hit(832,504,124,78,"Client Mods",()->navigate(new VectorModsScreen(this))).geometry("title-832-504");
-            hit(26,32,62,62,"Account and friends",()->visit("quick"));hit(24,715,64,46,"Quit game",()->navigate(new GuiYesNo((yes,id)->{if(yes)mc.shutdown();else navigate(this);},"Quit Unbox?","Close Minecraft",0)));
-            solidButton(21,278,64,64,"+",SolidTheme.card(0),()->navigate(new MultiplayerScreen(this)));controls.add(new ThemeControl(SolidGeometry.TITLE));
-        }else{
-            hit(598,372,144,70,"Edit HUD",()->{ModsScreen s=new ModsScreen(this);navigate(s);s.editHud();}).geometry("quick-598-372").active=mc.theWorld!=null;
-            icon("move",657,394,26,SolidTheme.text());hit(746,372,146,70,"Game settings",()->navigate(new GuiOptions(this,mc.gameSettings))).geometry("quick-746-372");
-            hit(598,446,294,82,"Client Mods",()->navigate(new VectorModsScreen(this))).geometry("quick-598-446");
-            hit(144,596,212,62,"Change skin",()->navigate(new SkinsScreen(this)));hit(1368,28,48,50,"Return to game",this::close);
-            hit(984,250,50,138,"Worlds",()->{social.worlds=!social.worlds;visit("quick");}).geometry("quick-984-250");hit(984,396,50,138,"Add friend",()->navigate(new FriendsScreen(this))).geometry("quick-984-396");
-            social.build(page.equals("friend"));controls.add(new OpacityControl(SolidGeometry.QUICK));
-        }
+    @Override boolean classic(){return true;}
+    @Override void classicLayout(){
+        net.minecraft.client.gui.ScaledResolution r=new net.minecraft.client.gui.ScaledResolution(mc);int auto=1;while(mc.displayWidth/(auto+1)>=320&&mc.displayHeight/(auto+1)>=240)auto++;
+        float density=(float)Math.sqrt(Math.min(1,r.getScaleFactor()/(double)auto));
+        scale=page.equals("title")?Math.min(width/1440f,height/810f)*density:.85f*Math.min(width/960f,height/540f)*density;
+        logicalWidth=Math.round(width/scale);logicalHeight=Math.round(height/scale);centerX=logicalWidth/2;logoY=logicalHeight/2-145;
+        if(page.equals("title")){centerX=766+(logicalWidth-1440)/2;logoY=170+(logicalHeight-810)/2;}
+        else{centerX=Math.min(centerX,logicalWidth-410);skinX=Math.max(35,centerX-340);skinY=logicalHeight/2-134;}
     }
+    private Button action(int x,int y,int w,int h,String label,String icon,Runnable run,boolean frame){Button b=button(x,y,w,h,label,run);b.icon=icon;b.homeStyle=true;b.framed=frame;return b;}
+    @Override void build(){
+        boolean title=page.equals("title");
+        if(title){
+            action(26,32,82,42,"Friends","",()->navigate(new FriendsScreen(this)),true);
+            action(centerX-190,logoY+144,380,85,"SINGLEPLAYER","",()->navigate(new GuiSelectWorld(this)),true);
+            action(centerX-190,logoY+233,380,85,"MULTIPLAYER","",()->navigate(new MultiplayerScreen(this)),true);
+            action(logicalWidth-74,28,48,46,"Quit game","close",()->mc.shutdown(),true);
+            action(centerX-190,logoY+334,124,78,"Game settings","settings",()->navigate(new GuiOptions(this,mc.gameSettings)),true);
+            action(centerX-62,logoY+334,124,78,"Skins","armor",()->navigate(new SkinsScreen(this)),true);
+            action(centerX+66,logoY+334,124,78,"Client Mods","mods",()->navigate(new ModsScreen(this)),true);
+        }else{
+            action(centerX-80,logoY+132,160,38,"MODS","",()->navigate(new ModsScreen(this)),false);
+            action(centerX-128,logoY+132,40,38,"Edit HUD","move",()->{ModsScreen s=new ModsScreen(this);navigate(s);s.editHud();},false).active=mc.theWorld!=null;
+            action(centerX+88,logoY+132,40,38,"Game settings","settings",()->navigate(new GuiOptions(this,mc.gameSettings)),false);
+            action(skinX+28,skinY+246,124,30,"Change skin","",()->navigate(new SkinsScreen(this)),false);
+            action(logicalWidth-45,15,30,28,"Return to game","close",this::close,false);social.build(false);
+        }
+        action(18,logicalHeight-45,90,24,"Feedback","",()->navigate(new FeedbackScreen(this)),false);
+    }
+    @Override boolean blurred(){return !page.equals("title");}
+    @Override boolean hudVisible(){return !page.equals("title")&&mc.theWorld!=null;}
     @Override public void updateScreen(){super.updateScreen();if(!page.equals("title"))social.tick();}
-    @Override void live(float mx,float my,float partial){if(!page.equals("title"))social.draw();if(page.equals("title")){net.minecraft.client.network.NetworkPlayerInfo info=mc.getNetHandler()==null?null:mc.getNetHandler().getPlayerInfo(mc.getSession().getProfile().getId());mc.getTextureManager().bindTexture(LocalSkin.texture()!=null?LocalSkin.texture():info==null?new ResourceLocation("textures/entity/steve.png"):info.getLocationSkin());GlStateManager.color(1,1,1,1);Gui.drawScaledCustomSizeModalRect(32,32,8,8,8,8,50,50,64,64);return;}double h=viewport.previewHeight(),cx=viewport.previewCenterX(),cy=viewport.previewCenterY();skinX=(int)(cx-h*.4);skinY=(int)(cy-h/2);player(skinX,skinY,(int)(h*.8),(int)h,rotation,mx,my,rotating);}
+    @Override void classicPaint(float mx,float my,float partial){
+        boolean title=page.equals("title");Painter.icon("logo",centerX-(title?48:40),logoY,title?96:80,Painter.TEXT);
+        if(title)Painter.text("Unbox Client  /  Minecraft 1.8.9",16,logicalHeight-20,Painter.MUTED);
+        else{Painter.center("U N B O X   C L I E N T",centerX,logoY+93,Painter.TEXT);player(skinX,skinY,180,236,rotation,mx,my,rotating);social.draw();}
+    }
     static void player(int x,int y,int w,int h,float angle,float mx,float my,boolean dragging){
         player(x,y,w,h,angle,mx,my,dragging,null,null);
     }
@@ -52,8 +68,8 @@ class HomeScreen extends SolidScreen {
         }finally{GL11.glPopMatrix();GL11.glPopAttrib();GL11.glBindTexture(GL11.GL_TEXTURE_2D,0);GlStateManager.bindTexture(0);GlStateManager.disableLighting();GlStateManager.disableDepth();GlStateManager.disableAlpha();GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);GlStateManager.color(1,1,1,1);}
     }
 
-    @Override boolean interceptClick(float x,float y,int b){if(!page.equals("title")&&b==0&&Math.abs(x-viewport.previewCenterX())<viewport.previewHeight()*.4&&Math.abs(y-viewport.previewCenterY())<viewport.previewHeight()/2){rotating=true;lastX=x;return true;}return false;}
+    @Override boolean interceptClick(float x,float y,int b){if(!page.equals("title")&&b==0&&x>=skinX&&x<skinX+180&&y>=skinY&&y<skinY+236){rotating=true;lastX=x;return true;}return false;}
     @Override protected void mouseClickMove(int x,int y,int b,long held){if(rotating){float next=x/scale;rotation+=next-lastX;lastX=next;}else super.mouseClickMove(x,y,b,held);}
     @Override protected void mouseReleased(int x,int y,int b){rotating=false;super.mouseReleased(x,y,b);}
-    @Override void close(){if(inWorld)super.close();else if(!page.equals("title"))visit("title");}
+    @Override void close(){if(inWorld)super.close();else if(!page.equals("title")){page="title";initGui();}}
 }

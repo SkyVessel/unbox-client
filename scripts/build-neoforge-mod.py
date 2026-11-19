@@ -34,7 +34,7 @@ else:
  game_libs=[str(ROOT/'.cache/libs/*')]
 cp=[str(ROOT/'.cache/voxlink/classes'),str(patched),*game_libs,str(dep),*neo_libs,str(cache/'e4mc-neoforge-deps/*')]
 sources=list((ROOT/'client-mod/src/main/java').rglob('*.java'))+list((ROOT/'client-mod/src/neoforge/java').rglob('*.java'))
-if version=='26.3':
+if version in ('26.1','26.1.2','26.3'):
  source_root=pathlib.Path(subprocess.check_output([sys.executable,str(ROOT/'scripts/prepare-version-sources.py'),version,'neoforge'],text=True).strip())
  sources=list(source_root.rglob('*.java'))
 subprocess.run(['javac','--release','25','-proc:none','-cp',os.pathsep.join(cp),'-d',str(build),*map(str,sources)],check=True)
@@ -49,6 +49,6 @@ if version=='26.3':shutil.copytree(ROOT/'client-mod/src/26.3/resources',build,di
 toml=build/'META-INF/neoforge.mods.toml';toml.write_text(toml.read_text().replace('versionRange="[26.1]"',f'versionRange="[{version}]"'))
 if version=='26.3':toml.write_text(toml.read_text().replace('versionRange="[26.1.0.19-beta,26.2)"','versionRange="[26.3.0.86,26.4)"'))
 p=build/'unbox.mixins.json';d=json.loads(p.read_text());d['client'].remove('FreelookMixin');d['client']+=['NeoFreelookCameraMixin','NeoLoginQueryMixin','NeoLoginAnswerMixin','NeoLoginClientMixin','NeoLoginServerMixin'];p.write_text(json.dumps(d))
-if version=='26.3':suffix='-26.3-beta'
+suffix='-'+version+'-beta'
 subprocess.run(['jar','--create','--file',str(ROOT/('src-tauri/resources/unbox-client-neoforge'+suffix+'.jar')),'-C',str(build),'.'],check=True)
 print('Built native NeoForge Unbox module')

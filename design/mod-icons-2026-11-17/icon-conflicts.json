@@ -1,0 +1,59 @@
+{
+  "classicAliases": {
+    "inventory": [
+      "appleskin",
+      "eatingpack",
+      "elytraswapperplus",
+      "inventory",
+      "shulkerboxtooltip"
+    ],
+    "armor": [
+      "armor",
+      "bettertotemcounter",
+      "shieldfixes",
+      "shieldreturn"
+    ],
+    "fullbright": [
+      "bactromod",
+      "daytime",
+      "statuseffecttimer"
+    ],
+    "crosshair": [
+      "betterhitreg",
+      "combat-hitboxes",
+      "crosshair",
+      "crosshairaddons",
+      "hitcolor"
+    ],
+    "coordinates": [
+      "coordinates",
+      "elytrapitch"
+    ],
+    "freelook": [
+      "freelook",
+      "lookbehind",
+      "naturalmotionblur"
+    ],
+    "move": [
+      "handtweaks",
+      "viewmodel"
+    ]
+  },
+  "legacyIdenticalSvg": [
+    "hitcolor",
+    "hurtcam"
+  ],
+  "modernIdenticalPng": [
+    "cps",
+    "mousetweaks"
+  ],
+  "legacySemanticCollision": [
+    "time",
+    "fullbright"
+  ],
+  "legacyAuthorLogoCollision": [
+    "scoreboard",
+    "tab",
+    "hotbar"
+  ]
+}

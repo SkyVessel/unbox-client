@@ -3,15 +3,15 @@ import {Check,ExternalLink,LoaderCircle,LogOut,Box,Pencil} from 'lucide-react';
 import {call,native} from './bridge';
 import type {Account} from './model';
 import {SkinFace} from './SkinPreview';
-export type AccountSnapshot={accounts:Account[];account:Account|null};
+export type AccountSnapshot={accounts:Account[];account:Account|null;storageError?:string|null};
 type Info={configured:boolean;provider?:string};
 type Device={id:string;code:string;interval:number;expiresIn:number;url:string;provider?:string};
 export function AccountControls({account,onAccount}:{account:Account|null;onAccount:(a:Account|null,close?:boolean)=>Promise<void>}){
  const [info,setInfo]=useState<Info|null>(null),[accounts,setAccounts]=useState<Account[]>([]),[device,setDevice]=useState<Device|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[name,setName]=useState(account?.type==='local'?account.name:''),[copied,setCopied]=useState(false),[remaining,setRemaining]=useState(0),[message,setMessage]=useState('Waiting for authorization');
- const [renaming,setRenaming]=useState<string|null>(null),[playerName,setPlayerName]=useState('');
+ const [renaming,setRenaming]=useState<string|null>(null),[playerName,setPlayerName]=useState(''),[storageError,setStorageError]=useState('');
  const alive=useRef(true),onAccountRef=useRef(onAccount),deadline=useRef(0);onAccountRef.current=onAccount;
- const apply=async(s:AccountSnapshot,close=false)=>{setAccounts(s.accounts);await onAccountRef.current(s.account,close)};
- useEffect(()=>{alive.current=true;if(native){Promise.all([call<Info>('auth_info'),call<AccountSnapshot>('auth_accounts')]).then(async([i,s])=>{if(!alive.current)return;setInfo(i);setAccounts(s.accounts);await onAccountRef.current(s.account,false)}).catch(e=>{if(alive.current)setError(String(e))});}else setInfo({configured:false});return()=>{alive.current=false;if(native)void call('auth_cancel').catch(()=>{})}},[]);
+ const apply=async(s:AccountSnapshot,close=false)=>{setAccounts(s.accounts);setStorageError(s.storageError||'');await onAccountRef.current(s.account,close)};
+ useEffect(()=>{alive.current=true;if(native){Promise.all([call<Info>('auth_info'),call<AccountSnapshot>('auth_accounts')]).then(async([i,s])=>{if(!alive.current)return;setInfo(i);await apply(s)}).catch(e=>{if(alive.current)setError(String(e))});}else setInfo({configured:false});return()=>{alive.current=false;if(native)void call('auth_cancel').catch(()=>{})}},[]);
  useEffect(()=>{
   if(!device)return;let stopped=false,timer:ReturnType<typeof setTimeout>;
   const poll=async()=>{try{const r=await call<AccountSnapshot&{status:string;interval?:number;message?:string}>('auth_poll',{id:device.id});if(stopped||!alive.current)return;if(r.status==='complete'){setDevice(null);await apply(r,true);return;}setMessage(r.message||'Waiting for authorization');timer=setTimeout(poll,(r.interval||device.interval)*1000);}catch(e){if(!stopped&&alive.current){setError(String(e));setDevice(null);}}};
@@ -32,6 +32,7 @@ export function AccountControls({account,onAccount}:{account:Account|null;onAcco
   {!device&&native&&info?.configured&&<div className="account-provider"><small>{info.provider} · Secure account storage</small></div>}
   {!native&&<p className="context-note">Microsoft sign-in is available in the desktop app.</p>}
   {error&&<p className="error" role="alert">{error}</p>}
+  {storageError&&<div className="context-note" role="status"><p>{storageError}</p><button className="text-button" disabled={busy} onClick={()=>run(async()=>apply(await call<AccountSnapshot>('auth_accounts')))}>Retry secure storage</button></div>}
   {!device&&<details className="local-account"><summary>Local play</summary><p>Singleplayer and private Unbox worlds. Local profiles and skins stay on this device.</p><label>Player name<input placeholder="Player" value={name} maxLength={16} onChange={e=>setName(e.target.value)}/></label><button className="secondary" disabled={busy||!/^[A-Za-z0-9_]{1,16}$/.test(name)} onClick={()=>run(async()=>{if(native)await apply(await call<AccountSnapshot>('auth_local',{name}),true);else await onAccount({name,type:'local'})})}>Use local account</button></details>}
  </>
  </div>

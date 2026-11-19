@@ -32,7 +32,7 @@ public class UnboxClient {
     public static boolean configured(String key){return Boolean.parseBoolean(CONFIG.getProperty(key,switch(key){case "fps","coordinates","armor","zoom"->"true";default->"false";}));}
     public static boolean enabled(String key){return !key.equals("particles")&&configured(key)&&ClientFeaturePolicy.allowed(key);}
     public static int number(String key,int fallback,int min,int max){try{return Math.clamp(Integer.parseInt(CONFIG.getProperty(key,""+fallback)),min,max);}catch(NumberFormatException e){return fallback;}}
-    public static void set(String key,Object value){CONFIG.setProperty(key,String.valueOf(value));}
+    public static void set(String key,Object value){if(ImportedSettings.owns(key)){ImportedSettings.write(key,String.valueOf(value));return;}CONFIG.setProperty(key,String.valueOf(value));}
     public static void save(){try{Files.createDirectories(FILE.getParent());Path temp=FILE.resolveSibling("unbox.properties.tmp");try(var out=Files.newOutputStream(temp)){CONFIG.store(out,"Unbox Client");}Files.move(temp,FILE,StandardCopyOption.REPLACE_EXISTING);modified=Files.getLastModifiedTime(FILE).toMillis();}catch(IOException e){System.err.println("Unbox settings could not be saved: "+e.getMessage());}}
     public static void reload(){try{if(!Files.exists(FILE))return;long time=Files.getLastModifiedTime(FILE).toMillis();if(time==modified)return;Properties next=new Properties();try(var in=Files.newInputStream(FILE)){next.load(in);}CONFIG.clear();CONFIG.putAll(next);modified=time;}catch(IOException e){System.err.println("Unbox settings could not be loaded: "+e.getMessage());}}
     private static final long[] clickTime=new long[2];private static final boolean[] buttonDown=new boolean[2];
@@ -45,7 +45,7 @@ public class UnboxClient {
         zoomKey=Platform.key(new KeyMapping("key.unbox.zoom",GLFW.GLFW_KEY_C,KeyMapping.Category.MISC));
         mapKey=Platform.key(new KeyMapping("key.unbox.map",GLFW.GLFW_KEY_M,KeyMapping.Category.MISC));
         Platform.onTick(client->{
-            TestStartupDiagnostics.tick(client);
+            ModLibraryProbe.tick(client);TestStartupDiagnostics.tick(client);
             if(++ticks%40==0){reload();ModuleBindings.apply();}
             FeatureSmokeTest.tick(client);SurvivalSmokeTest.tick(client);GravePersistenceSmokeTest.tick(client);VisualV4SmokeTest.tick(client);UiSmokeTest.tick(client);HomeSmokeTest.tick(client);long socialStart=PerformanceMonitor.begin();SocialBridge.tick(client);SocialNotifications.tick();NameBadges.tick();PerformanceMonitor.end(PerformanceMonitor.Group.SOCIAL,socialStart);SocialSmokeTest.tick(client);PrivateWorldSmokeTest.tick(client);VanillaInteropSmokeTest.tick(client);SurvivalLanSmokeTest.tick(client);
             while(menuKey.consumeClick())if(client.screen==null)client.setScreen(new UnboxHomeScreen(true));
