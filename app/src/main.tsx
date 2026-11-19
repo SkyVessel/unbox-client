@@ -22,6 +22,7 @@ import {ProfileWizard,SharedWith} from './ProfileControls';
 import {AccountControls} from './AccountControls';
 import {SkinFace} from './SkinPreview';
 import {SkinManager} from './SkinManager';
+import {LaunchModes,type Mode,type ModeSelection} from './LaunchModes';
 import './glass.css';
 type Job={busy:boolean;stage:string;progress?:number;error?:string;profileId?:string};
 
@@ -39,6 +40,25 @@ function App(){
  stateRef.current=state;
  const accountKey=(account:State['account'])=>account?account.accountId||`${account.type}:${account.uuid||account.name}`:'';
  const notify=(s:string)=>{setToast(s);if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),6000)};
+ const [modes,setModes]=useState<(ModeSelection & {key:string})|null>(null);
+ const [savingMode,setSavingMode]=useState(false);
+ const profileKey=[profile?.id,profile?.version,profile?.loader,profile?.channel,profile?.sharedHost].join('/');
+ const selection=modes?.key===profileKey?modes:null;
+ useEffect(()=>{
+   let live=true;
+   if(profile && native)call<ModeSelection>('launch_modes',{id:profile.id}).then(result=>{
+     if(live && result?.modes?.length)setModes({...result,key:profileKey});
+   }).catch(e=>{if(live)notify(String(e))});
+   return ()=>{live=false};
+ },[profileKey]);
+ const changeMode=async(mode:Mode)=>{
+   if(!profile || !selection || selection.selected===mode || savingMode || job.busy)return;
+   setSavingMode(true);
+   try{
+     const result=await call<ModeSelection>('launch_modes',{id:profile.id,mode});
+     if(stateRef.current.selected===profile.id)setModes({...result,key:profileKey});
+   }catch(e){notify(String(e))}finally{setSavingMode(false)}
+ };
  const boot=()=>{setStartupError('');return call<{state:State;dataDirectory:string}>('bootstrap').then(r=>{setState({...empty,...r.state});setDataDir(r.dataDirectory);setLoaded(true)}).catch(e=>setStartupError(String(e)))};
  useEffect(()=>{const refresh=()=>void boot(),open=(e:Event)=>{setChatPeer((e as CustomEvent<string>).detail);setPage('Friends')};window.addEventListener('unbox:profiles-changed',refresh);window.addEventListener('unbox:open-chat',open);return()=>{window.removeEventListener('unbox:profiles-changed',refresh);window.removeEventListener('unbox:open-chat',open)}},[]);
  useEffect(()=>{void boot();const v=()=>setVisible(!document.hidden);document.addEventListener('visibilitychange',v);return()=>document.removeEventListener('visibilitychange',v)},[]);
@@ -47,7 +67,7 @@ function App(){
  useEffect(()=>{if(!native||!profile)return;const refresh=()=>call<Config>('read_modules',{id:profile.id}).then(c=>setState(s=>({...s,modules:{...s.modules,[profile.id]:{...s.modules?.[profile.id],...c}}}))).catch(e=>notify(String(e)));refresh();window.addEventListener('focus',refresh);return()=>window.removeEventListener('focus',refresh)},[profile?.id]);
  useEffect(()=>{if(native&&job.profileId)void boot()},[job.profileId,job.stage]);
  const update=async(next:State)=>{try{const saved=await persist(next);setState(saved||next)}catch(e){notify(`Could not save: ${String(e)}`)}};
- const launch=async(prepareOnly=false)=>{if(!profile){setWizard(true);return}if((!state.account||state.account.needsSignIn)&&!prepareOnly){setAccountOpen(true);return}try{await call('start_game',{id:profile.id,username:state.account?.name||'Player',memory:state.settings.memory,prepareOnly});setJob({busy:true,stage:'Checking files',profileId:profile.id,progress:0})}catch(e){notify(String(e))}};
+ const launch=async(prepareOnly=false)=>{if(!profile){setWizard(true);return}if((!state.account||state.account.needsSignIn)&&!prepareOnly){setAccountOpen(true);return}try{await call('start_game',{id:profile.id,username:state.account?.name||'Player',memory:state.settings.memory,prepareOnly,...(selection?{expectedMode:selection.selected}:{})});setJob({busy:true,stage:'Checking files',profileId:profile.id,progress:0})}catch(e){notify(String(e))}};
  const folder=()=>call('open_folder',{id:profile?.id||null}).catch(e=>notify(String(e)));
  if(!loaded)return <div className="loading">{startupError?<div className="startup-error"><h2>Could not open Unbox</h2><p role="alert">{startupError}</p><button className="primary" onClick={()=>void boot()}>Retry</button></div>:<><LoaderCircle className="spin"/> Opening Unbox Client</>}</div>;
  return <SocialProvider accountKey={accountKey(state.account)}><CommunityProvider key={accountKey(state.account)} profiles={state.profiles} busy={job.busy||marketBusy}><div data-fullscreen={appearance.fullscreen} data-background={appearance.source} data-ink={appearance.opaque ? 'black' : appearance.textColor} style={{'--glass-opacity':(100-appearance.transparency)/100,'--background-blur':appearance.blur+'px'} as React.CSSProperties} className={`shell ${state.settings.reducedMotion?'reduced-motion':''} ${state.settings.reducedTransparency?'opaque':''} ${!visible||job.stage==='Playing'?'paused':''}`}>
@@ -64,10 +84,10 @@ function App(){
   {page==='Home'&&<>
    <section className="hero" aria-label="Launch game"><div className="glass-anchor"><GlassProfiles profiles={state.profiles} selected={profile} open={picker} toggle={setPicker} onSelect={id=>void update({...stateRef.current,selected:id})} onCreate={()=>setWizard(true)} folder={folder} remove={()=>profile&&setDeleting(profile)} busy={job.busy&&job.profileId===profile?.id}/>
      <div className="home-modes" aria-label="Home view"><button aria-label="Home overview" aria-pressed={!library} onClick={()=>{setLibrary(false);setPicker(false)}}>Home</button><button aria-pressed={library} onClick={()=>{if(!library&&tab==='News')setTab('Mods');setVisitedLibrary(true);setLibrary(true);setPicker(false)}}>Mods</button></div></div>
-    <div className="launch-center"><div className={`launch-group ${job.stage==='Playing'?'playing':''}`}><button className="launch" aria-label={job.stage==='Playing'?'playing':job.busy?'launching':'launch'} disabled={job.busy} onClick={()=>launch()}>{job.stage==='Playing'?<Pause size={25} fill="currentColor" aria-hidden="true"/>:<Play size={25} fill="currentColor" aria-hidden="true"/>}{job.busy&&job.stage!=='Playing'?<span className="launch-letters" aria-hidden="true">{'launching'.split('').map((letter,i)=><span key={i} style={{animationDelay:`${i*85}ms`}}>{letter}</span>)}</span>:job.stage==='Playing'?'playing':'launch'}</button></div>{job.busy&&job.stage!=='Playing'&&<div className="launch-progress" role="status"><span>{job.stage}</span><progress aria-label="Launch progress" max="100" value={job.progress||0}/></div>}{job.error&&<button className="launch-error" onClick={folder}>{job.error} <FolderOpen size={15}/></button>}</div>
+    <div className="launch-center">{selection&&<LaunchModes key={profileKey} selection={selection} disabled={job.busy||savingMode||marketBusy} onChange={changeMode}/>}<div className={`launch-group ${job.stage==='Playing'?'playing':''}`}><button className="launch" aria-label={job.stage==='Playing'?'playing':job.busy?'launching':'launch'} disabled={job.busy||savingMode} onClick={()=>launch()}>{job.stage==='Playing'?<Pause size={25} fill="currentColor" aria-hidden="true"/>:<Play size={25} fill="currentColor" aria-hidden="true"/>}{job.busy&&job.stage!=='Playing'?<span className="launch-letters" aria-hidden="true">{'launching'.split('').map((letter,i)=><span key={i} style={{animationDelay:`${i*85}ms`}}>{letter}</span>)}</span>:job.stage==='Playing'?'playing':'launch'}</button></div>{job.busy&&job.stage!=='Playing'&&<div className="launch-progress" role="status"><span>{job.stage}</span><progress aria-label="Launch progress" max="100" value={job.progress||0}/></div>}{job.error&&<button className="launch-error" onClick={folder}>{job.error} <FolderOpen size={15}/></button>}</div>
    </section>
    <section className={"home-bottom"+(library?" revealed":"")+(picker?" picking":"")} inert={!library} aria-hidden={!library}><div className="content-area" inert={picker}><div className="tabs" role="tablist" aria-label="Profile content">{['News','Mods','Packs','Shaders'].map(t=><button key={t} role="tab" aria-selected={tab===t} className={tab===t?'active':''} onClick={()=>setTab(t)}>{t}</button>)}{tab!=='News'&&<><button className="icon-btn end content-add" disabled={!profile||!!profile.sharedHost} title={profile?.sharedHost?"Friend profile is read-only":`Browse ${tab.toLowerCase()}`} aria-label={`Browse ${tab.toLowerCase()}`} onClick={()=>{if(profile){setMarket({id:profile.id,kind:tab,entry:Date.now()});setPage('Discover')}}}><Plus size={21}/></button><button className="icon-btn content-add" disabled={!profile} title={`Open ${tab.toLowerCase()} folder`} aria-label={`Open ${tab.toLowerCase()} folder`} onClick={()=>call('open_content_folder',{id:profile?.id,kind:tab}).catch(e=>notify(String(e)))}><FolderOpen size={21}/></button></>}</div>
-   {!visitedLibrary?null:tab==='News'?<News/>:<ContentList key={`${profile?.id}-${tab}`} id={profile?.id} kind={tab} readOnly={!!profile?.sharedHost} busy={!!job.busy&&job.profileId===profile?.id} onCreate={()=>setWizard(true)} onViewProject={project=>{setMarket({id:profile?.id||'',kind:'Mods',entry:Date.now(),project});setPage('Discover')}}/>}
+   {!visitedLibrary?null:tab==='News'?<News/>:<ContentList key={`${profile?.id}-${tab}-${tab==="Mods"?selection?.selected:""}`} id={profile?.id} kind={tab} readOnly={!!profile?.sharedHost} busy={!!job.busy&&job.profileId===profile?.id} onCreate={()=>setWizard(true)} onViewProject={project=>{setMarket({id:profile?.id||'',kind:'Mods',entry:Date.now(),project});setPage('Discover')}}/>}
    </div>{visitedLibrary&&<Friends/>}</section>
   </>}
   {page==='Friends'&&<FriendsPage key={accountKey(state.account)} profiles={state.profiles} gameBusy={job.busy} initialPeer={chatPeer} onBusy={setMarketBusy}/>}

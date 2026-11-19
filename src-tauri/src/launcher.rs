@@ -59,7 +59,9 @@ fn java(required:u32)->Result<PathBuf,String>{
 pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_only:bool,verification:bool,app:Option<&tauri::AppHandle>)->Result<(),String>{
     let version=profile["version"].as_str().unwrap_or("");
     if !crate::versions::profile_supported(version,profile["loader"].as_str().unwrap_or(""),crate::versions::channel(profile)){return Err("This game version or mod loader is not supported by Unbox yet".into())}
-    if version=="1.8.9"{return crate::unpvp::run(rt,profile,username,memory,prepare_only,verification,app).await;}
+    let mode = crate::launch_modes::selected(profile);
+    let full_client = mode == crate::launch_modes::CLIENT;
+    if version=="1.8.9"{if !full_client{return Err("Forge 1.8.9 requires Client Mods".into())}return crate::unpvp::run(rt,profile,username,memory,prepare_only,verification,app).await;}
     let (session,local_name)=if prepare_only||(verification&&cfg!(debug_assertions)){(None,username.to_owned())}else{crate::auth::launch_account(rt).await?};
     if !prepare_only&&!(verification&&cfg!(debug_assertions))&&profile["loader"]=="vanilla"&&!session.as_ref().is_some_and(|s|s.token!="0"){return Err("Local play requires a Fabric or NeoForge profile for private-world access controls".into())}
     let required=crate::versions::java_major(version).ok_or("Unknown Java requirement for this game version")?;
@@ -70,7 +72,7 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
         let key=if cfg!(all(target_os="macos",target_arch="aarch64")){"mac-aarch64"}else if cfg!(all(target_os="windows",target_arch="x86_64")){"windows-x64"}else{return Err(e)};
         phase(rt,"Preparing Beta · Java 21",2);crate::unpvp::java(&client,&rt.root.join("runtime/beta-java"),&lock[key]).await?
     },Err(e)=>return Err(e)};
-    let id=profile["id"].as_str().ok_or("Missing profile")?;let game=profile_dir(rt,id)?;crate::sharing::recover(&game)?;let shared=rt.root.join("runtime");
+    let id=profile["id"].as_str().ok_or("Missing profile")?;let root=profile_dir(rt,id)?;let game=crate::launch_modes::prepare_directory(&root,profile)?;if full_client {crate::sharing::recover(&game)?;}let shared=rt.root.join("runtime");
     let cache=shared.join(format!("{version}.json"));
     let meta:Value=if cache.exists(){serde_json::from_slice(&fs::read(&cache).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?}else{
         let manifest=json_get(&client,"https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").await?;
@@ -111,14 +113,7 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
             let hash=hash.split_whitespace().next().ok_or("Missing checksum")?;download(&client,&url,&path,Some(hash)).await?;classpath.push(path.to_string_lossy().to_string());
         }
         if let Some(a)=fabric["arguments"]["jvm"].as_array(){extra_jvm.extend(a.iter().filter_map(|v|v.as_str().map(str::to_owned)));}
-        let mut lock:Value=if matches!(version,"1.21.11"|"1.20.1"){json!([])}else{performance_lock("fabric",version)?};
-        if !matches!(version,"1.21.11"|"1.20.1"){append_wick(&mut lock,"fabric",version)?;}
-        check_survival_shared_dependency(&game,&lock)?;
-        fs::create_dir_all(game.join("mods")).map_err(|e|e.to_string())?;
-        for m in lock.as_array().unwrap(){phase(rt,&format!("Installing {}",m["slug"].as_str().unwrap()),85);let path=safe_path(&game.join("mods"),m["filename"].as_str().ok_or("Missing mod filename")?)?;download(&client,m["url"].as_str().ok_or("Missing mod URL")?,&path,m["sha1"].as_str()).await?;}
-        let own=rt.resources.join(crate::versions::profile_resource(profile)?);if own.exists(){write_if_changed(&game.join("mods/unbox-client.jar"),&fs::read(own).map_err(|e|e.to_string())?)?;}else{return Err("Unbox in-game module is missing from this build".into())}
-        migrate_managed_mods(&game,&lock)?;
-        atomic(&game.join("unbox-performance-lock.json"),&serde_json::to_vec_pretty(&lock).unwrap())?;
+
     }
     if profile["loader"]=="neoforge"{
         crate::neoforge::prepare_profile_config(&game,version)?;
@@ -128,14 +123,40 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
         main=neo["mainClass"].as_str().ok_or("Missing NeoForge entry point")?.into();
         extra_jvm.extend(neo["arguments"]["jvm"].as_array().unwrap().iter().filter_map(|v|v.as_str().map(str::to_owned)));
         extra_game=neo["arguments"]["game"].clone();library_root=PathBuf::from(neo["libraryRoot"].as_str().unwrap());
-        let mut lock:Value=performance_lock("neoforge",version)?;
-        append_wick(&mut lock,"neoforge",version)?;
-        for m in lock.as_array().unwrap(){phase(rt,&format!("Installing {}",m["slug"].as_str().unwrap()),85);download(&client,m["url"].as_str().unwrap(),&safe_path(&game.join("mods"),m["filename"].as_str().unwrap())?,m["sha1"].as_str()).await?;}
-        let own=rt.resources.join(crate::versions::profile_resource(profile)?);
-        write_if_changed(&game.join("mods/unbox-client.jar"),&fs::read(own).map_err(|_|"Unbox NeoForge module is missing from this build")?)?;
-        migrate_managed_mods(&game,&lock)?;atomic(&game.join("unbox-performance-lock.json"),&serde_json::to_vec_pretty(&lock).unwrap())?;
+
     }
-    if matches!(version,"1.21.11"|"1.20.1"){crate::beta::prepare(rt,&client,&game,version).await?;}else if let Some(loader @ ("fabric" | "neoforge"))=profile["loader"].as_str(){prepare_survival_mods(rt,&client,&game,loader,version).await?;}
+    if let Some(loader @ ("fabric" | "neoforge")) = profile["loader"].as_str() {
+        fs::create_dir_all(game.join("mods")).map_err(|e|e.to_string())?;
+        let backport = matches!(version,"1.21.11"|"1.20.1");
+        if full_client || mode == crate::launch_modes::FPS {
+            let mut lock = if !full_client { crate::launch_modes::performance(profile)? }
+                else if backport { json!([]) } else { performance_lock(loader,version)? };
+            if full_client && !backport { append_wick(&mut lock,loader,version)?; }
+            check_survival_shared_dependency(&game,&lock)?;
+            for m in lock.as_array().ok_or("Invalid mod manifest")? {
+                phase(rt,&format!("Installing {}",m["slug"].as_str().unwrap_or("mod")),85);
+                let name = m["filename"].as_str().ok_or("Missing mod filename")?;
+                let path = safe_path(&game.join("mods"),name)?;
+                let hash = m["sha1"].as_str().ok_or("Missing mod checksum")?;
+                if !full_client && !verified(&path,hash) {
+                    if path.exists() {return Err(format!("{name} differs from the performance pack. Your file was preserved."));}
+                    let existing = root.join("mods").join(name);
+                    if verified(&existing,hash) {atomic(&path,&fs::read(existing).map_err(|e|e.to_string())?)?;}
+                }
+                download(&client,m["url"].as_str().ok_or("Missing mod URL")?,&path,Some(hash)).await?;
+            }
+            if full_client {
+                let own=rt.resources.join(crate::versions::profile_resource(profile)?);
+                write_if_changed(&game.join("mods/unbox-client.jar"),&fs::read(own).map_err(|_|"Unbox in-game module is missing from this build")?)?;
+            }
+            migrate_managed_mods(&game,&lock)?;
+            atomic(&game.join("unbox-performance-lock.json"),&serde_json::to_vec_pretty(&lock).unwrap())?;
+        }
+        if full_client {
+            if backport {crate::beta::prepare(rt,&client,&game,version).await?;}
+            else {prepare_survival_mods(rt,&client,&game,loader,version).await?;}
+        }
+    }
     if profile["loader"]!="neoforge"{classpath.push(jar.to_string_lossy().to_string());}
     for folder in ["resourcepacks","shaderpacks","logs"]{fs::create_dir_all(game.join(folder)).map_err(|e|e.to_string())?;}
     atomic(&game.join("unbox-ready.json"),&serde_json::to_vec(&json!({"version":version,"verified":true})).unwrap())?;
@@ -147,7 +168,7 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
         ("library_directory",library_root.to_string_lossy().into_owned()),("natives_directory",natives.to_string_lossy().into_owned()),("launcher_name","Unbox Client".into()),("launcher_version",env!("CARGO_PKG_VERSION").into()),("classpath",classpath.join(sep)),
         ("auth_player_name",player.into()),("version_name",version.into()),("game_directory",game.to_string_lossy().into_owned()),("assets_root",assets.to_string_lossy().into_owned()),("assets_index_name",index_id.into()),("auth_uuid",digest.clone()),
         ("auth_access_token",session.as_ref().map(|s|s.token.clone()).unwrap_or("0".into())),("clientid",session.as_ref().map(|s|s.client_id.clone()).unwrap_or_default()),("auth_xuid",session.as_ref().map(|s|s.xuid.clone()).unwrap_or_default()),("user_type",if session.as_ref().is_some_and(|s|s.token!="0"){"msa"}else{"legacy"}.into()),("version_type","release".into())]);
-    let feedback_session=if version=="26.3"&&profile["loader"]!="vanilla"{Some(crate::feedback::prepare_modern(&game,&digest,session.as_ref().is_some_and(|s|s.token!="0"),verification)?)}else{None};
+    let feedback_session=if full_client&&version=="26.3"&&profile["loader"]!="vanilla"{Some(crate::feedback::prepare_modern(&game,&digest,session.as_ref().is_some_and(|s|s.token!="0"),verification)?)}else{None};
     let mut argv=args(&meta["arguments"]["jvm"],&vars);if let Some(id)=feedback_session{argv.push(format!("-Dunbox.feedbackSession={id}"));argv.push(format!("-Dunbox.clientVersion={}",env!("CARGO_PKG_VERSION")));}argv.extend(args(&json!(extra_jvm),&vars));argv.push(format!("-Xmx{memory}M"));argv.push("-Xms512M".into());if version=="26.3"||version=="1.21.11"{argv.push("-Djava.awt.headless=true".into());}argv.push(format!("-Dunbox.channel={}",crate::versions::channel(profile)));argv.push(format!("-Dunbox.sharedCache={}",rt.root.join("shared-cache").display()));argv.push(format!("-Dunbox.accountKind={}",if session.as_ref().is_some_and(|s|s.token!="0"){"microsoft"}else{"local"}));argv.push(main);argv.extend(args(&meta["arguments"]["game"],&vars));argv.extend(args(&extra_game,&vars));
     if argv.iter().any(|s|s.contains("${")){return Err("Unresolved launch argument".into())}
     let log=fs::File::create(game.join("logs/unbox-launch.log")).map_err(|e|e.to_string())?;

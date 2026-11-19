@@ -85,10 +85,11 @@ fn project_type(kind: &str) -> Result<&'static str, String> {
         _ => Err("Unknown content type".into()),
     }
 }
-fn profile(rt: &Runtime, id: &str) -> Result<Value, String> {
+pub(crate) fn profile(rt: &Runtime, id: &str) -> Result<Value, String> {
     let p = profile_dir(rt, id)?.join("profile.json");
-    serde_json::from_slice(&fs::read(p).map_err(|_| "Profile no longer exists")?)
-        .map_err(|_| "Invalid profile".into())
+    let mut value = serde_json::from_slice(&fs::read(&p).map_err(|_| "Profile no longer exists")?).map_err(|_| "Invalid profile")?;
+    crate::launch_modes::read(p.parent().unwrap(), &mut value)?;
+    Ok(value)
 }
 pub(crate) fn writable(rt: &Runtime, id: &str) -> Result<Value, String> {
     let p = profile(rt, id)?;
@@ -282,7 +283,14 @@ fn snapshot(game: &Path) -> Result<String, String> {
     ))
 }
 fn bundled(p: &Value) -> Result<Vec<Value>, String> {
-    if p["version"]=="1.21.11"&&p["channel"]=="beta"{return serde_json::from_str(include_str!("../resources/beta-mods-1.21.11.json")).map_err(|e|e.to_string());}
+    match crate::launch_modes::selected(p) {
+        "own" => return Ok(vec![]),
+        "fps" => return Ok(crate::launch_modes::performance(p)?.as_array().unwrap().clone()),
+        _ => {}
+    }
+    if matches!(p["version"].as_str(),Some("1.20.1"|"1.21.11")) && p["channel"]=="beta" {
+        return serde_json::from_str(if p["version"]=="1.20.1" {include_str!("../resources/beta-mods-1.20.1.json")} else {include_str!("../resources/beta-mods-1.21.11.json")}).map_err(|e|e.to_string());
+    }
     if p["loader"] == "vanilla" || p["version"]=="1.8.9" {
         return Ok(vec![]);
     }
@@ -423,7 +431,7 @@ pub(crate) async fn make_plan_version(rt: &Runtime, id: &str, kind: &str, projec
     {
         let job = rt.job.lock().unwrap();
         if job["busy"] != true {
-            recover(&profile_dir(rt, id)?)?;
+            recover(&crate::launch_modes::directory(&profile_dir(rt,id)?,&p)?)?;
         }
     }
     project_type(kind)?;
@@ -431,7 +439,7 @@ pub(crate) async fn make_plan_version(rt: &Runtime, id: &str, kind: &str, projec
     if (kind == "Mods" || kind == "Shaders") && p["loader"] == "vanilla" {
         return Err("Choose a Fabric or NeoForge profile first".into());
     }
-    let game = profile_dir(rt, id)?;
+    let game = crate::launch_modes::prepare_directory(&profile_dir(rt,id)?,&p)?;
     let before = snapshot(&game)?;
     let c = client()?;
     let existing = installed(&c, &game, &p).await?;
@@ -693,7 +701,7 @@ pub(crate) fn recover(game: &Path) -> Result<(), String> {
     }
     fs::remove_file(journal).map_err(|e| e.to_string())
 }
-fn validate_archives(rt: &Runtime, game: &Path, entries: &[Value]) -> Result<(), String> {
+fn validate_archives(rt: &Runtime, game: &Path, p: &Value, entries: &[Value]) -> Result<(), String> {
     let mut ids = HashSet::new();
     let mut destinations = HashSet::new();
     let mods = game.join("mods");
@@ -724,7 +732,7 @@ fn validate_archives(rt: &Runtime, game: &Path, entries: &[Value]) -> Result<(),
         }
         if k == "Mods" {
             for id in crate::launcher::jar_mod_ids(&path)? {
-                if crate::sharing::managed_id(&id) {
+                if crate::launch_modes::reserved(p,&id) {
                     return Err(format!(
                         "{id} is managed by Unbox; this file cannot be installed"
                     ));
@@ -746,10 +754,10 @@ fn commit(rt: &Runtime, plan: &Value) -> Result<(), String> {
         return Err("Close Minecraft before installing content".into());
     }
     let p = writable(rt, id)?;
-    if p["version"] != plan["profile"]["version"] || p["loader"] != plan["profile"]["loader"] {
+    if p["version"] != plan["profile"]["version"] || p["loader"] != plan["profile"]["loader"] || crate::launch_modes::selected(&p) != crate::launch_modes::selected(&plan["profile"]) {
         return Err("Profile environment changed. Review the installation again.".into());
     }
-    let game = profile_dir(rt, id)?;
+    let game = crate::launch_modes::prepare_directory(&profile_dir(rt,id)?,&p)?;
     recover(&game)?;
     if snapshot(&game)? != plan["snapshot"] {
         return Err("Profile files changed. Review the installation again.".into());
@@ -757,7 +765,7 @@ fn commit(rt: &Runtime, plan: &Value) -> Result<(), String> {
     let entries = plan["entries"]
         .as_array()
         .ok_or("Invalid installation plan")?;
-    validate_archives(rt, &game, entries)?;
+    validate_archives(rt, &game, &p, entries)?;
     let mut indexes = json!({});
     for e in entries {
         let k = field(e, "kind")?;
@@ -823,7 +831,7 @@ pub(crate) async fn install(rt: &Runtime, token: &str) -> Result<Value, String> 
         if job["busy"] == true {
             return Err("Close Minecraft before installing content".into());
         }
-        recover(&profile_dir(rt, field(&plan, "profileId")?)?)?;
+        recover(&crate::launch_modes::directory(&profile_dir(rt, field(&plan,"profileId")?)?,&plan["profile"])?)?;
     }
     statuses().lock().unwrap().remove(token);
     progress(

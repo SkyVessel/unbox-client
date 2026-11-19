@@ -123,7 +123,7 @@ fn copy_tree(source: &Path, target: &Path, allow_identical: bool) -> Result<(), 
     Ok(())
 }
 
-fn link_dir(target: &Path, link: &Path) -> Result<(), String> {
+pub(crate) fn link_dir(target: &Path, link: &Path) -> Result<(), String> {
     #[cfg(unix)]
     {
         std::os::unix::fs::symlink(target, link).map_err(|e| e.to_string())

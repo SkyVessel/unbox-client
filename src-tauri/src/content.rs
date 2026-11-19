@@ -157,7 +157,8 @@ pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
     Ok(result)
 }
 pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
-    let game = profile_dir(rt, id)?;
+    let root = profile_dir(rt,id)?;
+    let game = if kind == "Mods" {crate::launch_modes::directory(&root,&crate::catalog::profile(rt,id)?)?} else {root};
     let dir = game.join(folder(kind)?);
     let mut files = Vec::new();
     if kind == "Mods" {
@@ -226,11 +227,9 @@ pub fn import(rt: &Runtime, id: &str, kind: &str, paths: Vec<String>) -> Result<
     if job["busy"] == true && job["profileId"] == id {
         return Err("Close this profile's game before changing its files".into());
     }
-    crate::catalog::writable(rt,id)?;
-    let game = profile_dir(rt, id)?;
-    if !game.join("profile.json").exists() {
-        return Err("Select an existing profile".into());
-    }
+    let profile = crate::catalog::writable(rt,id)?;
+    let root = profile_dir(rt,id)?;
+    let game = if kind == "Mods" {crate::launch_modes::directory(&root,&profile)?} else {root};
     let dir = game.join(folder(kind)?);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut imported = Vec::new();
@@ -266,13 +265,15 @@ pub fn import(rt: &Runtime, id: &str, kind: &str, paths: Vec<String>) -> Result<
             metadata(path, kind)?;
             if kind == "Mods"
                 && (managed_mod_names(&game).contains(&name)
-                    || crate::launcher::jar_mod_ids(path)?.iter().any(|id| [
-                        "unbox", "fabric-api", "sodium", "iris", "lithium",
-                        "ferritecore", "entityculling", "immediatelyfast", "dynamic_fps",
-                        "e4mc", "freelook","freecam", "wick", "itemphysiclite", "creativecore",
-                        "inventoryprofilesnext", "libipn", "fabric-language-kotlin", "klf",
-                        "veinminer", "veinminer_client", "fallingtree",
-                    ].contains(&id.as_str())))
+                    || crate::launcher::jar_mod_ids(path)?.iter().any(|id| {
+                        if crate::launch_modes::selected(&profile) != crate::launch_modes::CLIENT {
+                            return crate::launch_modes::reserved(&profile,id);
+                        }
+                        matches!(id.as_str(),"unbox"|"fabric-api"|"sodium"|"iris"|"lithium"|
+                            "ferritecore"|"entityculling"|"immediatelyfast"|"dynamic_fps"|"e4mc"|"freelook"|
+                            "freecam"|"wick"|"itemphysiclite"|"creativecore"|"inventoryprofilesnext"|"libipn"|
+                            "fabric-language-kotlin"|"klf"|"veinminer"|"veinminer_client"|"fallingtree")
+                    }))
             {
                 return Err("This client mod is managed by Unbox".into());
             }
@@ -316,7 +317,9 @@ pub fn open_content_folder(
     id: String,
     kind: String,
 ) -> Result<(), String> {
-    let dir = profile_dir(&rt, &id)?.join(folder(&kind)?);
+    let root = profile_dir(&rt,&id)?;
+    let game = if kind == "Mods" {crate::launch_modes::directory(&root,&crate::catalog::profile(&rt,&id)?)?} else {root};
+    let dir = game.join(folder(&kind)?);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
     let command = "open";
@@ -404,6 +407,36 @@ mod tests {
         assert!(entries.as_array().unwrap().iter().all(|entry| entry["managed"] == true));
         assert!(crate::removal::remove_file(&f.rt,&f.id,"Mods","overlay.jar.disabled").is_err());
         assert!(crate::removal::remove_file(&f.rt,&f.id,"Mods","sodium.jar").is_err());
+    }
+    #[test]
+    fn switching_modes_isolates_import_list_remove_and_undo_and_shares_packs() {
+        use crate::launch_modes as modes;
+        let f=Fixture::new();
+        let root=profile_dir(&f.rt,&f.id).unwrap();
+        let mut p=json!({"id":f.id,"version":"26.3","loader":"fabric"});
+        fs::write(root.join("profile.json"),serde_json::to_vec(&p).unwrap()).unwrap();
+        fs::create_dir_all(root.join("mods")).unwrap();
+        fs::write(root.join("mods/client-only.jar"),b"client").unwrap();
+        let source=f.archive("extra.jar",&[("fabric.mod.json",br#"{"id":"sodium","version":"test"}"#)]);
+        for mode in ["fps","own"] {
+            fs::write(root.join("launch-mode.txt"),mode).unwrap();
+            modes::read(&root,&mut p).unwrap();
+            let game=modes::prepare_directory(&root,&p).unwrap();
+            assert!(list(&f.rt,&f.id,"Mods").unwrap().as_array().unwrap().is_empty());
+            let imported=import(&f.rt,&f.id,"Mods",vec![source.clone()]).unwrap();
+            assert_eq!(imported["imported"].as_array().unwrap().len(),if mode=="own"{1}else{0});
+            for folder in ["resourcepacks","shaderpacks"] {
+                fs::write(game.join(folder).join("shared.zip"),mode.as_bytes()).unwrap();
+                assert_eq!(fs::read(root.join(folder).join("shared.zip")).unwrap(),mode.as_bytes());
+            }
+        }
+        let undo=crate::removal::remove_file(&f.rt,&f.id,"Mods","extra.jar").unwrap();
+        fs::write(root.join("launch-mode.txt"),"client").unwrap();
+        crate::removal::restore_inner(&f.rt,undo["token"].as_str().unwrap()).unwrap();
+        assert_eq!(list(&f.rt,&f.id,"Mods").unwrap()[0]["name"],"client-only.jar");
+        assert!(!root.join("mods/extra.jar").exists());
+        fs::write(root.join("launch-mode.txt"),"own").unwrap();
+        assert_eq!(list(&f.rt,&f.id,"Mods").unwrap()[0]["name"],"extra.jar");
     }
     #[test]
     fn legacy_profile_lists_installed_pack_and_personal_files_from_their_own_directories() {

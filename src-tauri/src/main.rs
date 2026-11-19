@@ -8,6 +8,7 @@ mod credential_cache;
 #[cfg(target_os="windows")]
 mod windows_vault;
 mod launcher;
+mod launch_modes;
 mod neoforge;
 mod versions;
 mod unpvp;
@@ -116,24 +117,26 @@ fn read_modules(rt: tauri::State<Runtime>, id:String)->Result<Value,String>{Ok(V
 #[tauri::command]
 fn status(rt: tauri::State<Runtime>) -> Value {rt.job.lock().unwrap().clone()}
 #[tauri::command]
-fn start_game(rt: tauri::State<Runtime>, app: tauri::AppHandle, id: String, username: String, memory: u32, prepare_only: bool) -> Result<(),String> {
-    launch_profile(rt.inner().clone(),app,id,username,memory,prepare_only)
+fn start_game(rt: tauri::State<Runtime>, app: tauri::AppHandle, id: String, username: String, memory: u32, prepare_only: bool, expected_mode: Option<String>) -> Result<(),String> {
+    launch_profile(rt.inner().clone(),app,id,username,memory,prepare_only,expected_mode)
 }
-pub fn launch_profile(runtime:Runtime,app:tauri::AppHandle,id:String,username:String,memory:u32,prepare_only:bool)->Result<(),String>{
+pub fn launch_profile(runtime:Runtime,app:tauri::AppHandle,id:String,username:String,memory:u32,prepare_only:bool,expected_mode:Option<String>)->Result<(),String>{
     let rt=&runtime;
     if username.is_empty()||username.len()>16||!username.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'){return Err("Local name must be 1–16 letters, numbers or underscores".into())}
     let dir=profile_dir(&rt,&id)?;
-    let profile:Value=serde_json::from_slice(&fs::read(dir.join("profile.json")).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+    let mut profile:Value=serde_json::from_slice(&fs::read(dir.join("profile.json")).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
     if unpvp::clean_test(&profile){return Err("Clean Test has been retired. Choose 1.8.9 unpvp Beta.".into())}
     {let job=rt.job.lock().unwrap();if job["busy"]==true{return Err("A game or preparation is already running".into())}catalog::recover(&dir)?;}
     world_library::ensure(rt,&id)?;
-    {let mut job=rt.job.lock().unwrap();if job["busy"]==true{return Err("A game or preparation is already running".into())}*job=json!({"busy":true,"stage":"Checking files","progress":0,"profileId":id});}
+    {let mut job=rt.job.lock().unwrap();if job["busy"]==true{return Err("A game or preparation is already running".into())}launch_modes::read(&dir,&mut profile)?;
+     if expected_mode.as_deref().is_some_and(|mode|mode!=launch_modes::selected(&profile)){return Err("Launch mode changed. Select the mode again.".into())}
+     catalog::recover(&launch_modes::directory(&dir,&profile)?)?;*job=json!({"busy":true,"stage":"Checking files","progress":0,"profileId":id});}
     run_profile(runtime,app,profile,username,memory,prepare_only);Ok(())
 }
 pub fn run_profile(runtime:Runtime,app:tauri::AppHandle,profile:Value,username:String,memory:u32,prepare_only:bool){
     tauri::async_runtime::spawn(async move {
         let mut current=profile.clone();
-        let result=async{for _ in 0..4{let run=launcher::run(&runtime,&current,&username,memory.clamp(2048,16384),prepare_only,false,Some(&app)).await;let resumed=match run{Err(e)=>Err(e),Ok(()) if prepare_only=>Ok(None),Ok(())=>sharing::resume(&runtime,&current).await};feedback::finish_modern(&runtime,&current,&resumed).await;if let Some(next)=resumed?{current=next;*runtime.job.lock().unwrap()=json!({"busy":true,"stage":"Preparing friend’s mods","profileId":current["id"]});}else{return Ok(())}}Err::<(),String>("Host mods keep changing. Ask for a new invitation.".into())}.await;
+        let result=async{for _ in 0..4{let run=launcher::run(&runtime,&current,&username,memory.clamp(2048,16384),prepare_only,false,Some(&app)).await;let resumed=match run{Err(e)=>Err(e),Ok(()) if prepare_only||launch_modes::selected(&current)!=launch_modes::CLIENT=>Ok(None),Ok(())=>sharing::resume(&runtime,&current).await};feedback::finish_modern(&runtime,&current,&resumed).await;if let Some(next)=resumed?{current=next;*runtime.job.lock().unwrap()=json!({"busy":true,"stage":"Preparing friend’s mods","profileId":current["id"]});}else{return Ok(())}}Err::<(),String>("Host mods keep changing. Ask for a new invitation.".into())}.await;
         let mut job=runtime.job.lock().unwrap();
         *job=match result {Ok(_)=>json!({"busy":false,"stage":if prepare_only{"Ready"}else{"Game closed"},"progress":100,"profileId":current["id"]}),Err(e)=>json!({"busy":false,"stage":"Failed","error":e,"profileId":current["id"]})};
     });
@@ -221,5 +224,5 @@ fn main() {
             tauri::async_runtime::spawn(async move {let result=launcher::run(&copy,&profile,"UnboxTest",4096,false,true,Some(&handle)).await;println!("UNBOX_SMOKE_RESULT: {:?}",result);if let Err(e)=result{*copy.job.lock().unwrap()=json!({"busy":false,"stage":"Failed","error":e});}});
         }
         social::start(rt.clone());skin_library::start(rt.clone());app.manage(rt);Ok(())
-    }).invoke_handler(tauri::generate_handler![set_desktop_blur,collaboration::community,catalog::catalog_compatible,catalog::catalog_project,catalog::catalog_search,catalog::catalog_categories,catalog::catalog_plan,catalog::catalog_install,catalog::catalog_status,catalog::catalog_cancel,news::news_feed,skin_library::skin_library_list,skin_library::skin_library_rename,skin_library::skin_library_folder,skin_library::skin_library_import,skin_library::skin_library_delete,skin_library::skin_library_apply,world_library::list_worlds, world_library::preflight_world, world_library::set_profile_environment, updates::check_update,updates::install_update,updates::update_status,auth::auth_local_rename,auth::auth_info,auth::auth_accounts,auth::auth_select,auth::auth_local,auth::auth_refresh_profile,auth::auth_upload_skin,auth::auth_begin,auth::auth_open,auth::auth_poll,auth::auth_cancel,auth::auth_sign_out,bootstrap,save_state,create_profile,save_modules,read_modules,status,start_game,list_content,open_folder,open_licenses,removal::remove_content,removal::remove_profile,removal::restore_removed,content::import_content,content::open_content_folder,social::social_status,social::social_action,social::asset_action]).run(tauri::generate_context!()).expect("Unable to start Unbox Client");
+    }).invoke_handler(tauri::generate_handler![launch_modes::launch_modes,set_desktop_blur,collaboration::community,catalog::catalog_compatible,catalog::catalog_project,catalog::catalog_search,catalog::catalog_categories,catalog::catalog_plan,catalog::catalog_install,catalog::catalog_status,catalog::catalog_cancel,news::news_feed,skin_library::skin_library_list,skin_library::skin_library_rename,skin_library::skin_library_folder,skin_library::skin_library_import,skin_library::skin_library_delete,skin_library::skin_library_apply,world_library::list_worlds, world_library::preflight_world, world_library::set_profile_environment, updates::check_update,updates::install_update,updates::update_status,auth::auth_local_rename,auth::auth_info,auth::auth_accounts,auth::auth_select,auth::auth_local,auth::auth_refresh_profile,auth::auth_upload_skin,auth::auth_begin,auth::auth_open,auth::auth_poll,auth::auth_cancel,auth::auth_sign_out,bootstrap,save_state,create_profile,save_modules,read_modules,status,start_game,list_content,open_folder,open_licenses,removal::remove_content,removal::remove_profile,removal::restore_removed,content::import_content,content::open_content_folder,social::social_status,social::social_action,social::asset_action]).run(tauri::generate_context!()).expect("Unable to start Unbox Client");
 }
