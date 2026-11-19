@@ -65,3 +65,8 @@ ports/**/logs/
 src-tauri/resources/*-beta.jar
 src-tauri/resources/beta-12111-*.jar
 src-tauri/resources/unpvp-*.jar
+
+# Local delivery artifacts; source and maintained evidence live outside outputs.
+/outputs/**/*.app/
+/outputs/**/*.zip
+/outputs/*/manifest.json

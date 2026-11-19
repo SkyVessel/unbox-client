@@ -1,0 +1,33 @@
+{
+  "sourceCommit": "54de5ef413b629c1b59d1ae023a9078b96ebdcb7",
+  "configuration": "local debug, embedded frontend, ad-hoc signed",
+  "platform": "macOS ARM64",
+  "version": "0.2.27",
+  "identifier": "dev.unbox.client",
+  "archive": "Unbox-Glass-macOS-arm64.zip",
+  "bytes": 104397590,
+  "sha256": "670431ceb2fc4c7b945faa38d46e37e0cfe459cd21ead38a0f9977c1c0212fb8",
+  "executableSha256": "770e99d1f93949cbc713136081318ed70868918febc0f4a5d0bd5bd31c69430d",
+  "stableEngines": 6,
+  "betaClientEngines": 9,
+  "iconModuleIds": 65,
+  "uniqueIcons": 61,
+  "packagedGameChecks": {
+    "1.8.9": "prepared",
+    "1.20.1": "prepared",
+    "1.21.11": "prepared",
+    "26.3": 24
+  },
+  "nodeTestsPassed": 123,
+  "rustTestsPassed": 119,
+  "rustTestsIgnored": 7,
+  "iconSourceTestsPassed": 5,
+  "versionSourceTestsPassed": 6,
+  "localWorkerChecks": [
+    "streamed upload with SHA-512 validation",
+    "private object access",
+    "member access",
+    "membership revocation",
+    "corrupt upload rejection"
+  ]
+}
