@@ -177,6 +177,10 @@ def prepare(version,loader):
             if source.name=='ChatMixin.java':
                 text=text.replace('extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V','render(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IIZ)V').replace('lambda$extractRenderState$1','method_75802' if loader=='fabric' else 'lambda$render$1')
         if version=='26.3':
+            if loader=='fabric' and source.name=='UnboxHomeScreen.java':
+                text=text.replace('"MODS","",()->minecraft.setScreen(new UnboxScreen(this))', '"MODS","",()->minecraft.setScreen(new GlassModsScreen(this))')
+            if loader=='fabric' and source.name=='UnboxScreen.java':
+                text=text.replace('if(parent instanceof UnboxScreen){onClose();return;}', 'if(parent instanceof UnboxScreen || parent instanceof GlassModsScreen){onClose();return;}')
             if source.name=='UnboxClient.java':text=text.replace('TestStartupDiagnostics.tick(client);','SolidUiChecks.tick(client);TestStartupDiagnostics.tick(client);')
             replacements={
                 'com.mojang.blaze3d.pipeline.RenderPipeline':'com.mojang.renderpearl.api.pipeline.RenderPipeline',
