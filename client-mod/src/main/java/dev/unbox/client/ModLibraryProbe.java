@@ -20,7 +20,7 @@ final class ModLibraryProbe {
  }
  private static void geometry(Minecraft mc,UnboxScreen screen)throws Exception{var card=(AbstractWidget)screen.children().stream().filter(c->c.getClass().getSimpleName().equals("Card")).findFirst().orElseThrow();var toggle=(AbstractWidget)screen.children().stream().filter(c->c instanceof AbstractWidget w&&w.getMessage().getString().startsWith("Toggle ")).findFirst().orElseThrow();
  check(card.getHeight()==card.getWidth(),"Square module card");
- check(screen.children().stream().filter(w->w instanceof AbstractWidget c && c.getClass().getSimpleName().equals("Card") && c.getY()==card.getY()).count()==4,"Four cards in first row");
+ check(screen.children().stream().filter(w->w instanceof AbstractWidget c && c.getClass().getSimpleName().equals("Card") && c.getY()==card.getY()).count()==(field(screen,"pw")-24)/(card.getWidth()+12),"First row fits the responsive grid");
  check(toggle.getWidth()<card.getWidth()/2 && toggle.getX()>card.getX()+card.getWidth()/2 && toggle.getX()+toggle.getWidth()<=card.getX()+card.getWidth() && toggle.getY()+toggle.getHeight()<=card.getY()+card.getHeight() && toggle.getY()>card.getY()+card.getHeight()/2,"Switch inside lower-right corner");
  int left=field(screen,"left"),pw=field(screen,"pw"),top=field(screen,"top"),ph=field(screen,"ph");
  check(Math.abs((left+pw/2.)*screen.menuScale()-mc.getWindow().getGuiScaledWidth()/2.)<=screen.menuScale(),"Panel horizontally centered");

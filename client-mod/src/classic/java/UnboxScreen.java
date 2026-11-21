@@ -20,9 +20,8 @@ import java.util.function.*;
 public class UnboxScreen extends Screen {
     private int left,top,pw,ph,scroll,maxScroll,bodyTop,bodyBottom;
     private float menuScale=1;
-    private static final int COLUMNS=4, CARD_GAP=12, FRAME_WIDTH=744, FRAME_HEIGHT=500;
-    private static final int cardRadius=8;
-    private static final int cardSize=(FRAME_WIDTH-36-(COLUMNS-1)*CARD_GAP)/COLUMNS;
+    private static final int CARD_GAP=12, FRAME_WIDTH=744, FRAME_HEIGHT=500;
+    private int cardSize,cardRadius,columns;
     private static final int SWITCH_ON=0xffb99ade;
     private static final int INK=0xff141414, MUTED=0xff262626, FOCUS=0xff323232;
     private static final int PAPER=0x73ffffff, CARD=0x85ffffff, CARD_HOVER=0xecffffff, FIELD=0x8affffff;
@@ -57,9 +56,24 @@ public class UnboxScreen extends Screen {
     @Override protected void init(){
         clearWidgets();content.clear();rows.clear();expandedChoice=null;targetScroll=visualScroll=scroll;scrollFrame=0;
         int physicalWidth=minecraft.getWindow().getGuiScaledWidth(),physicalHeight=minecraft.getWindow().getGuiScaledHeight();
-        menuScale=editing?1:Math.min(physicalWidth*.80f/FRAME_WIDTH,physicalHeight*.84f/FRAME_HEIGHT);
+        if(!editing && detail.isEmpty()){
+            var window=minecraft.getWindow();
+            double density=Math.sqrt(Math.min(1,window.getGuiScale()/(double)Math.max(1,window.calculateScale(0,false))));
+            ClassicLayout layout=new ClassicLayout(window.getWidth(),window.getHeight(),density);
+            double metrics=Math.max(1.25,Math.min(1.4/layout.pixels,(layout.width-428)/760));
+            menuScale=(float)(layout.pixels*physicalWidth/window.getWidth()*metrics);
+            double unit=menuScale*window.getGuiScale(),base=Math.min(window.getWidth()/1440.,window.getHeight()/810.);
+            cardSize=(int)Math.round(Math.max(88,196*density)*base/unit);
+            cardRadius=Math.max(1,(int)Math.round(9*base/unit));
+            int availableWidth=(int)Math.round((layout.width-428)/metrics);
+            columns=Math.max(1,(availableWidth-24)/(cardSize+CARD_GAP));
+            pw=columns*(cardSize+CARD_GAP)-CARD_GAP+36;
+            ph=(int)Math.round((layout.height-256)/metrics);
+        }else{
+            pw=FRAME_WIDTH;ph=FRAME_HEIGHT;
+            menuScale=editing?1:Math.min(physicalWidth*.80f/pw,physicalHeight*.84f/ph);
+        }
         width=Math.round(physicalWidth/menuScale);height=Math.round(physicalHeight/menuScale);
-        pw=FRAME_WIDTH;ph=FRAME_HEIGHT;
         if(editing)return;
         left=(width-pw)/2;top=(height-ph)/2;
         button(left+pw-43,top+15,28,27,"Close",()->onClose()).icon="close";
@@ -92,7 +106,7 @@ public class UnboxScreen extends Screen {
                 .filter(m->category.equals("Survival")||PvpModules.shared(m.id())||PvpModules.contains(m.id()))
                 .sorted(Comparator.comparing(m->!ClientHud.flag("favorite."+m.id(),false))).toList();
         }
-        int size=cardSize, step=size+CARD_GAP, columns=COLUMNS;
+        int size=cardSize, step=size+CARD_GAP;
         maxScroll=Math.max(0,((matches.size()+columns-1)/columns)*step-12-(bodyBottom-bodyTop));
         scroll=Math.clamp(scroll,0,maxScroll);
         for(int i=0;i<matches.size();i++){

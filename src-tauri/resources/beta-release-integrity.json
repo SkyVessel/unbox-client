@@ -10,18 +10,18 @@
     "unbox-client-neoforge-26.3.jar": "c314ca9ddd7a9c1dcc5c949700f120ecff9be1d00b7b6ef794efb6d4c8bd1f19"
   },
   "beta": {
-    "unbox-client-26.3-beta.jar": "800035ea02a031da660b996b2d43db2c4cc754e51fc2b6342fea9f11ce402c6e",
-    "unbox-client-neoforge-26.3-beta.jar": "cafbb8d88d8e01bc57e04f61be1ccf1e856724d9e396cfc8ca574d0145430f62",
-    "unbox-client-1.21.11-beta.jar": "4ccf60e38e5be519d53da796e179e2debc6221257c30f2265aef061dd3c8ca44",
-    "unpvp-forge-1.8.9.jar": "794200dd4ffc4acb3548e83224ddb7861f50f485b44c90edb3e2f5d87bbc1499",
+    "unbox-client-26.3-beta.jar": "3571dc246d9052fde8fbfbc81f601e26948a865546296a63456a3ac249931274",
+    "unbox-client-neoforge-26.3-beta.jar": "5a30b04490f340d8eaa7d741b142dd9e305c48b5d37cea94b7074430f5976692",
+    "unbox-client-1.21.11-beta.jar": "1af334ac8973b67795db9bfe642fb38e91779895ec50670c4cc2f81fa256b8d4",
+    "unpvp-forge-1.8.9.jar": "7831d7f1d8cfbcef2d87ae626eda6328a4c368e6bb2a5040d0a34ba6682823cc",
     "unpvp-network.jar": "8a7dfe59357e82027e21c022f5e3d77bffe63f2c2f6c394a69fa8d6c8e624942",
     "unpvp-pvp.jar": "82e4143102acc875ece3e9b3a5a77cf94e6dbe141a174d704d04c1590c2bba36",
     "unpvp-patcher-performance.jar": "baf4ca75811f31c2da542a481db78db0c9b539a2bbc69929f2bf597b298b6328",
     "unbox-clean-test-1.8.9.jar": "b17253d1cc0e9c81553a20464c2f75e3fd30b8b8283dcf53da4aecf5c00d25a8",
-    "unbox-client-26.1-beta.jar": "49e1b877232c4e942c9b62142be3be991c75ca7deb2bdfe3ee4bdff1541fea67",
-    "unbox-client-26.1.2-beta.jar": "9eb246d26a951d81d35e33e0917d548e3cc37144553faeba183b7a0a486a34ee",
-    "unbox-client-1.20.1-beta.jar": "72d8c409e0ee9f7e322251f4ddc8c070b569642a762a9eb3a0ccedc1077d6aeb",
-    "unbox-client-neoforge-26.1-beta.jar": "646f7b2f2740a88848332bed2a46113afb3827bdecb53e797368d10dd9bcfc90",
-    "unbox-client-neoforge-26.1.2-beta.jar": "459470a6679d6af9fb7ac9ba2a449fd945d5085f92b7a284167145845bdcf11a"
+    "unbox-client-26.1-beta.jar": "2d3ffd33a6858d970bed5dcd64c0bb988ce2d3672b8584fb4db0289ecc75e153",
+    "unbox-client-26.1.2-beta.jar": "ecefc884f841c8aa39472081b032af7cabcd8a0e392eb05a4b50dff416216999",
+    "unbox-client-1.20.1-beta.jar": "67b14a544781f6bd02de88e1761c4a1f3a78b25a38d35c1dd8ca139d660f55c7",
+    "unbox-client-neoforge-26.1-beta.jar": "30056c55e0eec8acfaca7f6c87a565f829b23c816f4c6af72106e4f3a4a752ff",
+    "unbox-client-neoforge-26.1.2-beta.jar": "8fe8fe1a05e84748e03b365cd13cf44e2fd7fb3fdb42c35d7221cfbab837c3e4"
   }
 }

@@ -7,7 +7,7 @@ import java.util.function.*;
 
 /** Modern Unbox controls shared by live HUD settings and the remaining previews. */
 final class ModsScreen extends UiScreen {
-    int left,top,pw,ph,bodyTop,bodyBottom,scroll,maxScroll,cardSize=168,cardRadius=8;String query="",category="PvP",detail="",tab="General",settingQuery="",notice="";
+    int left,top,pw,ph,bodyTop,bodyBottom,scroll,maxScroll,cardSize,cardRadius,columns;String query="",category="PvP",detail="",tab="General",settingQuery="",notice="";
     private double scrollPosition;private int scrollTarget;private long scrollAt;
     private final List<Row> rows=new ArrayList<>();private Field search,settingSearch;private final Properties undoReset=new Properties();
     private Choice dropdown;private int choiceIndex;private UiState.Option colorOption,numberOption;private String colorBefore,numberError="",recording="";private Field hex,number;
@@ -17,8 +17,25 @@ final class ModsScreen extends UiScreen {
     ModsScreen(GuiScreen parent){super(parent);}
     ModsScreen(GuiScreen parent,String id){super(parent);detail=id;}
     @Override void layout(){
-        pw=744;ph=500;
-        scale=editing?1:Math.min(width*.80f/pw,height*.84f/ph);
+        if(!editing && detail.isEmpty()){
+            net.minecraft.client.gui.ScaledResolution resolution=new net.minecraft.client.gui.ScaledResolution(mc);
+            int retina=RetinaDisplay.scale(),auto=1;
+            while(mc.displayWidth/retina/(auto+1)>=320 && mc.displayHeight/retina/(auto+1)>=240)auto++;
+            double density=Math.sqrt(Math.min(1,Math.max(1,resolution.getScaleFactor()/retina)/(double)auto));
+            SolidLayout layout=new SolidLayout("mods",mc.displayWidth,mc.displayHeight,density);
+            double metrics=Math.max(1.25,Math.min(1.4/layout.pixels,(layout.width-428)/760));
+            scale=(float)(layout.pixels*width/mc.displayWidth*metrics);
+            double unit=scale*resolution.getScaleFactor(),base=Math.min(mc.displayWidth/1440.,mc.displayHeight/810.);
+            cardSize=(int)Math.round(Math.max(88,196*density)*base/unit);
+            cardRadius=Math.max(1,(int)Math.round(9*base/unit));
+            int availableWidth=(int)Math.round((layout.width-428)/metrics);
+            columns=Math.max(1,(availableWidth-24)/(cardSize+12));
+            pw=columns*(cardSize+12)-12+36;
+            ph=(int)Math.round((layout.height-256)/metrics);
+        }else{
+            pw=744;ph=500;
+            scale=editing?1:Math.min(width*.80f/pw,height*.84f/ph);
+        }
         logicalWidth=Math.round(width/scale);logicalHeight=Math.round(height/scale);
         left=(logicalWidth-pw)/2;top=(logicalHeight-ph)/2;
         rows.clear();dropdown=null;scrollPosition=scrollTarget=scroll;scrollAt=System.nanoTime();
@@ -38,14 +55,14 @@ final class ModsScreen extends UiScreen {
         if(category.equals("Installed")){
             java.util.List<net.minecraftforge.fml.common.ModContainer> matches=new ArrayList<>();for(net.minecraftforge.fml.common.ModContainer mod:InstalledMods.list())if((mod.getName()+" "+mod.getMetadata().description).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))matches.add(mod);
             int step=cardSize+12;
-            maxScroll=Math.max(0,((matches.size()+3)/4)*step-12-(bodyBottom-bodyTop));
+            maxScroll=Math.max(0,((matches.size()+columns-1)/columns)*step-12-(bodyBottom-bodyTop));
             scroll=UiState.clamp(scroll,0,maxScroll);
-            for(int i=0;i<matches.size();i++)controls.add(new InstalledCard(left+18+i%4*step,bodyTop+i/4*step-scroll,cardSize,matches.get(i)));
+            for(int i=0;i<matches.size();i++)controls.add(new InstalledCard(left+18+i%columns*step,bodyTop+i/columns*step-scroll,cardSize,matches.get(i)));
             return;
         }
         List<UiState.Module> matches=new ArrayList<>();for(UiState.Module m:UiState.MODULES)if((m.title+" "+m.hint).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))&&(category.equals("PvP")||category.equals(m.group)||category.equals("Favorites")&&UiState.flag("favorite."+m.id,false)))matches.add(m);
         Collections.sort(matches,Comparator.comparing(m->!UiState.flag("favorite."+m.id,false)));
-        int cw=Math.min(cardSize,pw-36),ch=cw,cols=4;
+        int cw=Math.min(cardSize,pw-36),ch=cw,cols=columns;
         maxScroll=Math.max(0,((matches.size()+cols-1)/cols)*(ch+12)-12-(bodyBottom-bodyTop));scroll=UiState.clamp(scroll,0,maxScroll);
         for(int i=0;i<matches.size();i++){
             final UiState.Module m=matches.get(i);int x=left+18+i%cols*(cw+12),y=bodyTop+i/cols*(ch+12)-scroll;
