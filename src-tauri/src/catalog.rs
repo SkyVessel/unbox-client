@@ -167,7 +167,7 @@ pub async fn catalog_search(
 ) -> Result<Value, String> {
     let mut p = if id.is_empty() { json!({}) } else { profile(&rt, &id)? };
     if id.is_empty(){
-     if let Some(v)=version_filter.filter(|v|!v.is_empty()){if !["26.3","26.1.2","26.1","1.21.11","1.20.1","1.8.9"].contains(&v.as_str()){return Err("Unsupported version filter".into())}p["version"]=json!(v);}
+     if let Some(v)=version_filter.filter(|v|!v.is_empty()){if !crate::game_catalog::safe_id(&v){return Err("Unsupported version filter".into())}p["version"]=json!(v);}
      if let Some(v)=loader_filter.filter(|v|!v.is_empty()){if !["fabric","neoforge","forge"].contains(&v.as_str()){return Err("Unsupported loader filter".into())}p["loader"]=json!(v);}
     }
     if (kind == "Mods" || kind == "Shaders") && p["loader"] == "vanilla" {

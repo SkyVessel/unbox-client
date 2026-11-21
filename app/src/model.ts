@@ -1,6 +1,6 @@
 import catalogue from './mod-options.json';
 export type Account={accountId?:string;provider?:string;needsSignIn?:boolean;skinStatus?:"ready"|"cached"|"unavailable";name:string;type:"local"|"microsoft"|"unbox";uuid?:string;skin?:string;skinModel?:"classic"|"slim"};
-export type Profile = { id:string; name:string; version:'26.1'|'26.1.2'|'26.3'|'1.21.11'|'1.20.1'|'1.8.9'; loader:'fabric'|'vanilla'|'neoforge'|'forge'; channel?:'stable'|'beta'; cleanTest?:boolean; icon:string; sharedHost?:string; sharedHostName?:string; sharedHostFace?:string|null; sharedWorld?:string; sharedUpdatedAt?:number };
+export type Profile = { id:string; name:string; version:string; loader:'fabric'|'vanilla'|'neoforge'|'forge'; channel?:'stable'|'beta'|'custom'; loaderVersion?:string; cleanTest?:boolean; icon:string; sharedHost?:string; sharedHostName?:string; sharedHostFace?:string|null; sharedWorld?:string; sharedUpdatedAt?:number };
 export type Config = Record<string,boolean|number|string>;
 export type State = {profiles:Profile[];selected:string|null;settings:{memory:number;reducedMotion:boolean;reducedTransparency:boolean;minimize:boolean};account:Account|null;modules?:Record<string,Config>};
 export const defaults:Config = {fps:true,cps:false,coordinates:true,armor:true,crosshair:false,chat:false,sprint:false,zoom:true,minimap:false,ping:false};

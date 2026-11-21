@@ -299,7 +299,7 @@ pub fn ensure(rt: &Runtime, id: &str) -> Result<(), String> {
     drop(job);
     let profile = profile_dir(rt, id)?;
     let metadata:Value=fs::read(profile.join("profile.json")).ok().and_then(|b|serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
-    if metadata["channel"]=="beta"{return Ok(())}
+    if metadata["channel"]=="beta" || crate::game_catalog::own_profile(&metadata){return Ok(())}
     if !personal_profile(&profile) {
         return Ok(());
     }

@@ -39,7 +39,7 @@ export function GlassProfiles({profiles,selected,open,toggle,onSelect,onCreate,f
       <div className="picker-window" data-top={edges.top} data-bottom={edges.bottom}>
         <div className="picker-scroll" aria-label="Profiles" ref={list} onScroll={updateEdges}>
           {profiles.map(p=><button key={p.id} className="picker-item" aria-label={`${p.name} · ${p.loader} ${profileVersion(p)}`} aria-pressed={selected?.id===p.id}
-            draggable={!p.sharedHost} onDragStart={e=>{e.dataTransfer.setData(profileDragType,p.id);e.dataTransfer.effectAllowed='copy'}}
+            draggable={!p.sharedHost&&p.channel!=='custom'} onDragStart={e=>{e.dataTransfer.setData(profileDragType,p.id);e.dataTransfer.effectAllowed='copy'}}
             onClick={()=>{onSelect(p.id);toggle(false);trigger.current?.focus()}}>
             <Block name={p.icon} size={32}/><span><strong>{p.name}</strong><small>{profileVersion(p)} · {runtime(p)}</small></span>
             {p.sharedHost && (p.sharedHostFace ? <img className="picker-owner" src={p.sharedHostFace} alt={p.sharedHostName || 'Host'}/> : <LockKeyhole size={13}/>)} {selected?.id===p.id&&<Check size={16}/>}

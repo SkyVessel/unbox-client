@@ -409,6 +409,19 @@ mod tests {
         assert!(crate::removal::remove_file(&f.rt,&f.id,"Mods","sodium.jar").is_err());
     }
     #[test]
+    fn snapshot_import_uses_the_personal_loader_directory() {
+        let f=Fixture::new();
+        let root=profile_dir(&f.rt,&f.id).unwrap();
+        let p=json!({"id":f.id,"version":"26.4-snapshot-10","loader":"fabric","channel":"custom","loaderVersion":"0.20.1"});
+        fs::write(root.join("profile.json"),serde_json::to_vec(&p).unwrap()).unwrap();
+        let source=f.archive("local.jar",&[("fabric.mod.json",br#"{"id":"example","version":"test"}"#)]);
+        assert_eq!(import(&f.rt,&f.id,"Mods",vec![source]).unwrap()["imported"].as_array().unwrap().len(),1);
+        assert!(crate::launch_modes::directory(&root,&p).unwrap().join("mods/local.jar").is_file());
+        assert!(!root.join("mods/local.jar").exists());
+        assert_eq!(list(&f.rt,&f.id,"Mods").unwrap()[0]["name"],"local.jar");
+    }
+
+    #[test]
     fn switching_modes_isolates_import_list_remove_and_undo_and_shares_packs() {
         use crate::launch_modes as modes;
         let f=Fixture::new();

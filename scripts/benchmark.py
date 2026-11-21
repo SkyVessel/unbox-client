@@ -90,6 +90,7 @@ wick=next(m for m in json.loads((ROOT/"src-tauri/resources/wick-lock.json").read
 wick["slug"]="wick"
 if mode!="baseline":lock.append(wick)
 for mod in lock:
+    if os.environ.get('UNBOX_RENDERER_TEST')=='1' and mod['slug'] in ('iris','immediatelyfast','wick'):continue
     # Interactive regression fixtures need ticks even when their test window loses focus.
     if (mode in ('visual','features','survival') or mode.startswith('private-')) and mod['slug']=='dynamic-fps':continue
     # DynamicFPS is a background limiter, not a foreground FPS optimization.
@@ -105,8 +106,13 @@ if mode in ('survival','features') or os.environ.get('UNBOX_SURVIVAL_MODS')=='1'
 if mode=='ui' and (ROOT/'.cache/friend-face-fixture.json').exists():shutil.copy2(ROOT/'.cache/friend-face-fixture.json',game/'ui-friends-fixture.json')
 jar_source=pathlib.Path(sys.argv[4]).resolve() if len(sys.argv)>4 else ROOT/f'src-tauri/resources/unbox-client{"-neoforge" if loader=="neoforge" else ""}{suffix}.jar'
 shutil.copy2(jar_source,game/'mods/unbox-client.jar')
+for extra in filter(None,os.environ.get('UNBOX_BENCH_EXTRA_JARS','').split(os.pathsep)):
+    shutil.copy2(extra,game/'mods'/pathlib.Path(extra).name)
 (game/'client-build.json').write_text(json.dumps({'sha256':hashlib.sha256(jar_source.read_bytes()).hexdigest(),'mode':mode,'source':str(jar_source)}))
 options={'fullscreen':'false','enableVsync':'false','pauseOnLostFocus':'false','renderDistance':'12','simulationDistance':'8','maxFps':'260','inactivityFpsLimit':'"minimized"','guiScale':'2','graphicsMode':'1','fov':'0.0','tutorialStep':'none','onboardAccessibility':'false','soundCategory_master':'0.0'}
+backend=os.environ.get('UNBOX_BENCH_BACKEND')
+if backend and (game_version!='26.3' or backend not in ('default','opengl','vulkan')):
+    raise SystemExit('Choose a supported 26.3 graphics backend')
 if os.environ.get('UNBOX_SYNC_FIXTURE')=='1' and mode=='private-host':options['resourcePacks']=json.dumps(['vanilla','file/Unbox Fixture.zip'])
 if os.environ.get('UNBOX_SILENT_TEST')=='1':options['maxFps']='60'
 if os.environ.get('UNBOX_TEST_FONT_PACK')=='1':
@@ -132,7 +138,8 @@ for lib in meta['libraries']:
     if 'rules' in lib:
         allow=False
         for r in lib['rules']:
-            if r.get('os',{}).get('name','osx')!='osx' or 'features' in r:continue
+            host={'darwin':'osx','win32':'windows'}.get(sys.platform,'linux')
+            if r.get('os',{}).get('name',host)!=host or 'features' in r:continue
             allow=r['action']=='allow'
     if allow and 'artifact' in lib.get('downloads',{}):cp.append(str(RUNTIME/'libraries'/lib['downloads']['artifact']['path']))
 for lib in fabric['libraries']:
@@ -155,9 +162,11 @@ for lib in meta['libraries']:
     target=RUNTIME/'libraries'/artifact['path']
     if str(target) in cp and not target.exists():
         data=op.open(artifact['url'],timeout=60).read();assert hashlib.sha1(data).hexdigest()==artifact['sha1'];target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
-java=pathlib.Path(subprocess.check_output(['/usr/libexec/java_home','-v','25'],text=True).strip())/'bin/java'
+java=pathlib.Path(subprocess.check_output(['/usr/libexec/java_home','-v','25'],text=True).strip())/'bin/java' if sys.platform=='darwin' else shutil.which('java')
+if not java:raise SystemExit('Install Java 25 before running the benchmark')
 raw=bytearray(hashlib.md5(b'OfflinePlayer:UnboxTest').digest());raw[6]=(raw[6]&15)|48;raw[8]=(raw[8]&63)|128
-args=[str(java),'-XstartOnFirstThread','-Xmx4096M','-Xms512M',('-Dunbox.featureSmoke=true' if mode=='features' else '-Dunbox.visualSmoke=true' if mode=='visual' else '-Dunbox.survivalSmoke=true' if mode=='survival' else '-Dunbox.socialSmoke=true' if mode in ('social','relay') else '-Dunbox.homeSmoke=true' if mode=='home' else '-Dunbox.uiSmoke=true' if mode=='ui' else f'-Dunbox.benchmark={name}'),'-cp',':'.join(cp),fabric['mainClass'],'--username','UnboxTest','--version',game_version,'--gameDir',str(game),'--assetsDir',str(RUNTIME/'assets'),'--assetIndex',meta['assetIndex']['id'],'--uuid',uuid.UUID(bytes=bytes(raw)).hex,'--accessToken','0','--userType','legacy','--versionType','release','--width','1280','--height','720','--quickPlaySingleplayer','Benchmark']
+args=[str(java),*(['-XstartOnFirstThread'] if sys.platform=='darwin' else []),'-Xmx4096M','-Xms512M',('-Dunbox.featureSmoke=true' if mode=='features' else '-Dunbox.visualSmoke=true' if mode=='visual' else '-Dunbox.survivalSmoke=true' if mode=='survival' else '-Dunbox.socialSmoke=true' if mode in ('social','relay') else '-Dunbox.homeSmoke=true' if mode=='home' else '-Dunbox.uiSmoke=true' if mode=='ui' else f'-Dunbox.benchmark={name}'),'-cp',os.pathsep.join(cp),fabric['mainClass'],'--username','UnboxTest','--version',game_version,'--gameDir',str(game),'--assetsDir',str(RUNTIME/'assets'),'--assetIndex',meta['assetIndex']['id'],'--uuid',uuid.UUID(bytes=bytes(raw)).hex,'--accessToken','0','--userType','legacy','--versionType','release','--width','1280','--height','720','--quickPlaySingleplayer','Benchmark']
+if backend and backend!='default':args.extend(['--graphicsBackend',backend.upper()])
 if game_version=='26.3':
     # SDL and the Java foreign-function API require the current vanilla JVM options.
     vanilla_jvm=[]
@@ -226,4 +235,12 @@ if result.exists():
     try:report_ok=json.loads(report_text).get('ok',True) is not False
     except (ValueError,AttributeError):report_ok=False
 else:print('No benchmark result; inspect',game/'logs/launch.log',flush=True)
+if backend and report_ok:
+    log=(game/'logs/launch.log').read_text(errors='replace')
+    match=re.search(r'Using graphics backend ([^,\n]+)',log)
+    actual=match.group(1).strip() if match else 'unknown'
+    print(f'Renderer requested: {backend}; active: {actual}',flush=True)
+    if backend!='default' and backend!=actual.lower():
+        print('Renderer fallback: this run cannot validate the requested backend.',flush=True)
+        report_ok=False
 raise SystemExit(code if code else (0 if report_ok else 1))

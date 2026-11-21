@@ -10,9 +10,10 @@ pub const CLIENT: &str = "client";
 pub const FPS: &str = "fps";
 pub const OWN: &str = "own";
 
-fn available(p: &Value) -> &'static [&'static str] {
+pub(crate) fn available(p: &Value) -> &'static [&'static str] {
     let version = p["version"].as_str().unwrap_or("");
     let loader = p["loader"].as_str().unwrap_or("");
+    if crate::game_catalog::own_profile(p) { return if p["version"]=="26.2" { &[OWN,FPS] } else { &[OWN] }; }
     if !versions::profile_supported(version, loader, versions::channel(p)) {
         return &[];
     }
@@ -28,7 +29,7 @@ fn available(p: &Value) -> &'static [&'static str] {
 pub fn selected(p: &Value) -> &str {
     p["launchMode"]
         .as_str()
-        .unwrap_or(if p["loader"] == "vanilla" {
+        .unwrap_or(if p["loader"] == "vanilla" || crate::game_catalog::own_profile(p) {
             OWN
         } else {
             CLIENT
@@ -123,6 +124,7 @@ pub fn launch_modes(
 pub fn performance(p: &Value) -> Result<Value, String> {
     let version = p["version"].as_str().ok_or("Missing Minecraft version")?;
     let mut lock = match version {
+        "26.2" if crate::game_catalog::own_profile(p) => serde_json::from_str(include_str!("../resources/performance-lock-26.2.json")).map_err(|e|e.to_string())?,
         "1.20.1" => serde_json::from_str(include_str!("../resources/beta-mods-1.20.1.json"))
             .map_err(|e| e.to_string())?,
         "1.21.11" => serde_json::from_str(include_str!("../resources/beta-mods-1.21.11.json"))
@@ -154,6 +156,7 @@ pub fn performance(p: &Value) -> Result<Value, String> {
 pub fn reserved(p: &Value, id: &str) -> bool {
     match selected(p) {
         OWN => false,
+        FPS if crate::game_catalog::own_profile(p) => matches!(id,"fabric-api"|"sodium"|"lithium"),
         FPS => {
             matches!(
                 id,
@@ -168,6 +171,17 @@ pub fn reserved(p: &Value, id: &str) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn catalog_profiles_only_expose_their_tested_modes() {
+        let mut p=json!({"version":"26.4-snapshot-10","loader":"fabric","channel":"custom","loaderVersion":"0.19.6"});
+        assert_eq!(available(&p), &[OWN]);
+        assert_eq!(selected(&p),OWN);
+        p["version"]=json!("26.2");
+        assert_eq!(available(&p), &[OWN,FPS]);
+        assert_eq!(performance(&p).unwrap().as_array().unwrap().len(),3);
+        p["version"]=json!("../invalid");
+        assert!(available(&p).is_empty());
+    }
     #[test]
     fn available_modes_follow_the_runtime_and_pinned_performance_dependencies() {
         for version in ["26.1", "26.1.2", "26.3", "1.21.11", "1.20.1"] {
