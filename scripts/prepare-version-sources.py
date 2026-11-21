@@ -33,10 +33,10 @@ def prepare(version,loader):
         if version=='1.20.1' and source.name in EXCLUDED_SOURCES:continue
         override=ROOT/'client-mod/src'/version/'java'/source.name
         native_override=ROOT/'client-mod/src'/version/loader/'java'/source.name
-        if native_override.exists():override=native_override
         if version=='1.21.11' and not override.exists() and source.stem in solid_backport.FILES:override=ROOT/'client-mod/src/26.3/java'/source.name
         if classic_enabled and (classic/source.name).exists() and (version not in ('26.1','26.1.2') or source.name in ('UnboxScreen.java','ClassicLayout.java','ClassicIcons.java')) and not (version=='1.20.1' and source.name=='PanelStyle.java'):
             override=classic/source.name
+        if native_override.exists():override=native_override
         text=(override if override.exists() else source).read_text()
         if version=='1.21.11':
             if source.name=='UnboxClient.java':
@@ -177,10 +177,6 @@ def prepare(version,loader):
             if source.name=='ChatMixin.java':
                 text=text.replace('extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V','render(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IIZ)V').replace('lambda$extractRenderState$1','method_75802' if loader=='fabric' else 'lambda$render$1')
         if version=='26.3':
-            if loader=='fabric' and source.name=='UnboxHomeScreen.java':
-                text=text.replace('"MODS","",()->minecraft.setScreen(new UnboxScreen(this))', '"MODS","",()->minecraft.setScreen(new GlassModsScreen(this))')
-            if loader=='fabric' and source.name=='UnboxScreen.java':
-                text=text.replace('if(parent instanceof UnboxScreen){onClose();return;}', 'if(parent instanceof UnboxScreen || parent instanceof GlassModsScreen){onClose();return;}')
             if source.name=='UnboxClient.java':text=text.replace('TestStartupDiagnostics.tick(client);','SolidUiChecks.tick(client);TestStartupDiagnostics.tick(client);')
             replacements={
                 'com.mojang.blaze3d.pipeline.RenderPipeline':'com.mojang.renderpearl.api.pipeline.RenderPipeline',
