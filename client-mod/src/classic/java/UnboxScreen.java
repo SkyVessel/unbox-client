@@ -20,7 +20,12 @@ import java.util.function.*;
 public class UnboxScreen extends Screen {
     private int left,top,pw,ph,scroll,maxScroll,bodyTop,bodyBottom;
     private float menuScale=1;
-    private int cardSize=140,cardRadius=7,toggleWidth=80,toggleHeight=25;
+    private static final int COLUMNS=4, CARD_GAP=12, FRAME_WIDTH=744, FRAME_HEIGHT=500;
+    private static final int cardRadius=8;
+    private static final int cardSize=(FRAME_WIDTH-36-(COLUMNS-1)*CARD_GAP)/COLUMNS;
+    private static final int SWITCH_ON=0xffb99ade;
+    private static final int INK=0xff141414, MUTED=0xff262626, FOCUS=0xff323232;
+    private static final int PAPER=0x73ffffff, CARD=0x85ffffff, CARD_HOVER=0xecffffff, FIELD=0x8affffff;
     private boolean installedDetail(){return detail.startsWith("installed:");}
     private ModOptions.Mod detailMod(){if(installedDetail()){var e=ModLibrary.find(detail.substring(10));return new ModOptions.Mod(detail,e.name(),"Installed",e.version());}return ModOptions.mod(detail);}
     private double targetScroll,visualScroll;private long scrollFrame;
@@ -52,22 +57,11 @@ public class UnboxScreen extends Screen {
     @Override protected void init(){
         clearWidgets();content.clear();rows.clear();expandedChoice=null;targetScroll=visualScroll=scroll;scrollFrame=0;
         int physicalWidth=minecraft.getWindow().getGuiScaledWidth(),physicalHeight=minecraft.getWindow().getGuiScaledHeight();
-        var window=minecraft.getWindow();
-        double density=Math.sqrt(Math.min(1,window.getGuiScale()/(double)Math.max(1,window.calculateScale(0,false))));
-        var layout=new ClassicLayout(window.getWidth(),window.getHeight(),density);
-        // Use the same outer frame as the list; settings retain their compact row metrics.
-        double metrics=Math.max(1.25,Math.min(1.4/layout.pixels,(layout.width-428)/760));
-        menuScale=editing?1:(float)(layout.pixels*physicalWidth/window.getWidth()*metrics);
+        menuScale=editing?1:Math.min(physicalWidth*.80f/FRAME_WIDTH,physicalHeight*.84f/FRAME_HEIGHT);
         width=Math.round(physicalWidth/menuScale);height=Math.round(physicalHeight/menuScale);
-        left=0;top=0;
-        pw=(int)Math.round((layout.width-428)/metrics);ph=(int)Math.round((layout.height-256)/metrics);
+        pw=FRAME_WIDTH;ph=FRAME_HEIGHT;
         if(editing)return;
-        double physicalUnit=menuScale*window.getGuiScale(),baseUnit=Math.min(window.getWidth()/1440.,window.getHeight()/810.);
-        cardSize=(int)Math.round(Math.max(88,196*Math.sqrt(Math.min(1,window.getGuiScale()/(double)Math.max(1,window.calculateScale(0,false)))))*baseUnit/physicalUnit);
-        cardRadius=Math.max(1,(int)Math.round(9*baseUnit/physicalUnit));
-        toggleWidth=cardSize;toggleHeight=Math.max(12,Math.round(cardSize*30f/140));
-        int columns=Math.max(1,(pw-24)/(cardSize+12));
-        pw=columns*(cardSize+12)-12+36;left=(width-pw)/2;top=(height-ph)/2;
+        left=(width-pw)/2;top=(height-ph)/2;
         button(left+pw-43,top+15,28,27,"Close",()->onClose()).icon="close";
         if(detail.isEmpty())initGrid();else initDetail();
     }
@@ -75,7 +69,7 @@ public class UnboxScreen extends Screen {
         Action edit=button(left+pw-155,top+15,103,27,"Edit HUD",this::startEditor);edit.accent=true;edit.active=minecraft.player!=null;
         int sy=top+62;
         search=addRenderableWidget(new EditBox(font,left+pw-207,sy+7,179,20,PanelStyle.text("Search mods")));
-        search.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());search.setBordered(false);search.setTextShadow(false);search.setHint(PanelStyle.text("Search mods..."));search.setValue(query);
+        search.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());search.setBordered(false);search.setTextShadow(false);search.setTextColor(INK);search.setValue(query);
         search.setResponder(s->{query=s;scroll=0;refreshGrid();});
         String[] cats=PvpModules.available()?new String[]{"Survival","PvP","Installed"}:new String[]{"Survival","Installed"};
         int x=left+18;for(String cat:cats){int w=76;Action b=button(x,sy,w,29,cat,()->{category=cat;scroll=0;init();});b.selected=cat.equals(category);x+=w+4;}
@@ -84,39 +78,52 @@ public class UnboxScreen extends Screen {
     private void clearContent(){for(var w:content)removeWidget(w);content.clear();rows.clear();}
     private <T extends AbstractWidget>T body(T widget){content.add(addRenderableWidget(widget));return widget;}
     private void refreshGrid(){targetScroll=visualScroll=scroll;
-        clearContent();if(category.equals("Installed")){refreshInstalled();return;}List<ModOptions.Mod> matches=java.util.stream.Stream.concat(ModOptions.MODS.stream(),category.equals("Survival")?java.util.stream.Stream.empty():PvpModules.entries().stream()).filter(m->(m.title()+" "+m.hint()).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))
-            .filter(m->category.equals("Survival")||category.equals("PvP")&&(PvpModules.shared(m.id())||PvpModules.contains(m.id()))||category.equals("Favorites")&&ClientHud.flag("favorite."+m.id(),false))
-            .sorted(Comparator.comparing(m->!ClientHud.flag("favorite."+m.id(),false))).toList();
-        int cw=Math.min(cardSize,pw-36),ch=cw,cols=Math.max(1,(pw-36+12)/(cw+12));
-        maxScroll=Math.max(0,((matches.size()+cols-1)/cols)*(ch+12)-12-(bodyBottom-bodyTop));scroll=Math.clamp(scroll,0,maxScroll);
+        clearContent();
+        String filter=query.toLowerCase(Locale.ROOT);
+        List<ModOptions.Mod> matches;
+        boolean installed=category.equals("Installed");
+        if(installed){
+            matches=ModLibrary.additional().stream()
+                .filter(e->(e.name()+" "+e.description()+" "+e.id()).toLowerCase(Locale.ROOT).contains(filter))
+                .map(e->new ModOptions.Mod("installed:"+e.id(),e.name(),"Installed",e.description())).toList();
+        }else{
+            matches=java.util.stream.Stream.concat(ModOptions.MODS.stream(),category.equals("Survival")?java.util.stream.Stream.empty():PvpModules.entries().stream())
+                .filter(m->(m.title()+" "+m.hint()).toLowerCase(Locale.ROOT).contains(filter))
+                .filter(m->category.equals("Survival")||PvpModules.shared(m.id())||PvpModules.contains(m.id()))
+                .sorted(Comparator.comparing(m->!ClientHud.flag("favorite."+m.id(),false))).toList();
+        }
+        int size=cardSize, step=size+CARD_GAP, columns=COLUMNS;
+        maxScroll=Math.max(0,((matches.size()+columns-1)/columns)*step-12-(bodyBottom-bodyTop));
+        scroll=Math.clamp(scroll,0,maxScroll);
         for(int i=0;i<matches.size();i++){
-            var mod=matches.get(i);int x=left+18+(i%cols)*(cw+12),y=bodyTop+(i/cols)*(ch+12)-scroll;
-            Card card=body(new Card(x,y,cw,ch-toggleHeight,mod));
-            Action favorite=body(new Action(x+cw-26,y+7,20,20,"Favorite "+mod.title(),()->{UnboxClient.set("favorite."+mod.id(),!ClientHud.flag("favorite."+mod.id(),false));UnboxClient.save();refreshGrid();}));favorite.icon="favorite";favorite.selected=ClientHud.flag("favorite."+mod.id(),false);
-            Action toggle=body(new Action(x,y+ch-toggleHeight,cw,toggleHeight,mod.id().equals("performance")?"Manage engines":"Toggle "+mod.title(),()->{if(mod.id().equals("performance"))openDetail(mod.id());else toggleModule(mod.id());}));toggle.module=mod.id();toggle.moduleStrip=true;toggle.setTooltip(null);
-
-
+            var mod=matches.get(i);
+            int x=left+18+(i%columns)*step, y=bodyTop+(i/columns)*step-scroll;
+            Card card=body(new Card(x,y,size,size,mod));
+            if(installed)continue;
+            card.favorite=body(new Action(x+size-26,y+7,20,20,"Favorite "+mod.title(),()->{
+                UnboxClient.set("favorite."+mod.id(),!ClientHud.flag("favorite."+mod.id(),false));
+                UnboxClient.save();
+                refreshGrid();
+            }));
+            card.favorite.icon="favorite";
+            card.favorite.selected=ClientHud.flag("favorite."+mod.id(),false);
+            if(!mod.id().equals("performance")){
+                card.toggle=body(new Action(x+size-42,y+size-25,38,22,"Toggle "+mod.title(),()->toggleModule(mod.id())));
+                card.toggle.module=mod.id();
+                card.toggle.compact=true;
+            }
         }
         updateVisibility();
     }
-    private void refreshInstalled(){
-        var matches=ModLibrary.additional().stream().filter(e->(e.name()+" "+e.description()+" "+e.id()).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))).toList();
-        int rowHeight=68;maxScroll=Math.max(0,matches.size()*rowHeight-(bodyBottom-bodyTop));scroll=Math.clamp(scroll,0,maxScroll);
-        for(int i=0;i<matches.size();i++)body(new InstalledRow(left+18,bodyTop+i*rowHeight-scroll,pw-36,60,matches.get(i)));
-        updateVisibility();
-    }
-    private class InstalledRow extends AbstractWidget {
-        final ModLibrary.Entry entry;
-        InstalledRow(int x,int y,int w,int h,ModLibrary.Entry entry){super(x,y,w,h,PanelStyle.text(entry.name()));this.entry=entry;}
-        @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
-            PanelStyle.round(g,getX(),getY(),width,height,7,isHoveredOrFocused()?0xc33a3a40:0x9926262a);
-            if(!ModLibrary.draw(g,entry.id(),getX()+12,getY()+10,40))PanelStyle.icon(g,"mods",getX()+12,getY()+10,40,PanelStyle.MUTED);
-            PanelStyle.label(g,fit(entry.name(),width-90),getX()+66,getY()+13,PanelStyle.TEXT);
-            PanelStyle.label(g,fit(entry.description().replace('\n',' '),width-90),getX()+66,getY()+32,PanelStyle.MUTED);
+
+    private static void modIcon(GuiGraphicsExtractor g,String id,int x,int y,int size){
+        boolean installed=id.startsWith("installed:");
+        String module=installed?id.substring(10):id;
+        if(ModLibrary.find(module)!=null){
+            if(!ModLibrary.draw(g,module,x,y,size))PanelStyle.icon(g,"mods",x,y,size,MUTED);
+        }else{
+            PanelStyle.icon(g,installed?"mods":ClassicIcons.iconFor(module),x,y,size,INK);
         }
-        @Override public void onClick(MouseButtonEvent e,boolean doubled){openDetail("installed:"+entry.id());}
-        @Override public boolean keyPressed(KeyEvent e){if(e.isConfirmation()){openDetail("installed:"+entry.id());return true;}return super.keyPressed(e);}
-        @Override protected void updateWidgetNarration(NarrationElementOutput out){defaultButtonNarrationText(out);}
     }
     private static String fit(String text,int pixels){while(text.length()>2&&PanelStyle.width(text)>pixels)text=text.substring(0,text.length()-2)+"…";return text;}
     public void showDetail(String id){openDetail(id);}
@@ -128,7 +135,7 @@ public class UnboxScreen extends Screen {
         if(!detail.equals("performance")){
             Action enabled=button(left+pw-155,top+15,103,27,"Toggle "+detailMod().title(),()->toggleModule(detail));enabled.module=detail;
             int x=left+18;for(String s:ModOptions.tabs(detail)){Action b=button(x,top+60,84,26,s,()->{tab=s;scroll=0;init();});b.selected=tab.equals(s);x+=90;}
-            settingSearch=addRenderableWidget(new EditBox(font,left+pw-192,top+68,172,18,PanelStyle.text("Search settings")));settingSearch.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());settingSearch.setBordered(false);settingSearch.setTextShadow(false);settingSearch.setHint(PanelStyle.text("Search settings..."));settingSearch.setValue(settingQuery);settingSearch.setResponder(v->{settingQuery=v;scroll=0;refreshSettings();});
+            settingSearch=addRenderableWidget(new EditBox(font,left+pw-192,top+68,172,18,PanelStyle.text("Search settings")));settingSearch.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());settingSearch.setBordered(false);settingSearch.setTextShadow(false);settingSearch.setTextColor(INK);settingSearch.setValue(settingQuery);settingSearch.setResponder(v->{settingQuery=v;scroll=0;refreshSettings();});
             button(left+pw-117,top+ph-27,99,22,resetUndo.isEmpty()?(detail.equals("freecam")?"Reset keybind":"Reset settings"):"Undo reset",this::resetDetail).active=ClientFeaturePolicy.scope(detail)!=ClientFeaturePolicy.Scope.HOST_MANAGED||minecraft.getSingleplayerServer()!=null;
         }
         bodyTop=top+101;bodyBottom=top+ph-32;refreshSettings();
@@ -143,7 +150,7 @@ public class UnboxScreen extends Screen {
         for(var o:options){rows.add(new Row(y,o.label(),optionAvailable(o)));int cx=x+w/2,cw=w/2-12;
             if(o.kind().equals("toggle")){Action a=body(new Action(x+w-59,y+10,44,23,o.label(),()->{UnboxClient.set(o.key(),!Boolean.parseBoolean(optionValue(o)));notice=ImportedSettings.notice();}));a.option=o;a.active=optionAvailable(o);}
             else if(o.kind().equals("choice"))body(new Choice(cx,y+9,cw,27,o)).active=optionAvailable(o);
-            else{EditBox box=body(new EditBox(font,cx,y+12,cw-56,22,PanelStyle.text(o.label())));box.setMaxLength(512);box.setValue(optionValue(o));box.setTextColor(PanelStyle.TEXT);box.setBordered(false);box.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());body(new Action(cx+cw-50,y+9,50,27,"Apply",()->{UnboxClient.set(o.key(),box.getValue());notice=ImportedSettings.notice();box.setValue(optionValue(o));})).active=optionAvailable(o);}
+            else{EditBox box=body(new EditBox(font,cx,y+12,cw-56,22,PanelStyle.text(o.label())));box.setMaxLength(512);box.setValue(optionValue(o));box.setTextColor(INK);box.setBordered(false);box.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());body(new Action(cx+cw-50,y+9,50,27,"Apply",()->{UnboxClient.set(o.key(),box.getValue());notice=ImportedSettings.notice();box.setValue(optionValue(o));})).active=optionAvailable(o);}
             y+=46;
         }
         Screen settings=options.isEmpty()||ImportedSettings.hasCustomEditor()?ModLibrary.settings(id,this):null;
@@ -185,16 +192,16 @@ public class UnboxScreen extends Screen {
         for(var o:settings){
             rows.add(new Row(y,o.label(),optionAvailable(o)));int cx=x+w/2,cw=w/2-12;
             switch(o.kind()){
-                case "text","decimal" -> {EditBox box=body(new EditBox(font,cx,y+12,cw-56,22,PanelStyle.text(o.label())));box.setMaxLength(512);box.setValue(optionValue(o));box.setTextColor(PanelStyle.TEXT);box.setBordered(false);box.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());body(new Action(cx+cw-50,y+9,50,27,"Apply",()->{UnboxClient.set(o.key(),box.getValue());UnboxClient.save();notice=PvpSettings.notice(detail);refreshSettings();}));}
+                case "text","decimal" -> {EditBox box=body(new EditBox(font,cx,y+12,cw-56,22,PanelStyle.text(o.label())));box.setMaxLength(512);box.setValue(optionValue(o));box.setTextColor(INK);box.setBordered(false);box.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());body(new Action(cx+cw-50,y+9,50,27,"Apply",()->{UnboxClient.set(o.key(),box.getValue());UnboxClient.save();notice=PvpSettings.notice(detail);refreshSettings();}));}
                 case "keybind" -> body(new Action(cx,y+9,cw,27,recordingOption==o?"Press a key...":InputConstants.getKey(optionValue(o)).getDisplayName().getString(),()->{recordingOption=o;notice="Press a key. Esc cancels. Delete clears.";}));
                 case "icon" -> body(new Action(cx,y+9,cw,27,"Edit icon and frames",()->PvpSettings.openIcon(o.key(),this)));
 
                 case "toggle" -> {Action a=body(new Action(x+w-59,y+10,44,23,o.label(),()->{UnboxClient.set(o.key(),!Boolean.parseBoolean(optionValue(o)));UnboxClient.save();refreshSettings();}));a.option=o;}
                 case "slider" -> body(new Slider(cx,y+9,cw,27,o));
                 case "choice" -> body(new Choice(cx,y+9,cw,27,o));
-                case "color" -> {EditBox box=body(new EditBox(font,cx+27,y+15,cw-32,19,PanelStyle.text(o.label()+" hex RGB")));box.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());box.setBordered(false);box.setTextShadow(false);box.setMaxLength(7);box.setValue(optionValue(o));box.setResponder(v->{boolean valid=v.matches("#[0-9a-fA-F]{6}");box.setTextColor(valid?PanelStyle.TEXT:0xffffad85);if(valid){UnboxClient.set(o.key(),v.toUpperCase(Locale.ROOT));UnboxClient.save();}});
+                case "color" -> {EditBox box=body(new EditBox(font,cx+27,y+15,cw-32,19,PanelStyle.text(o.label()+" hex RGB")));box.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());box.setBordered(false);box.setTextShadow(false);box.setMaxLength(7);box.setTextColor(INK);box.setValue(optionValue(o));box.setResponder(v->{boolean valid=v.matches("#[0-9a-fA-F]{6}");box.setTextColor(valid?INK:0xff933814);if(valid){UnboxClient.set(o.key(),v.toUpperCase(Locale.ROOT));UnboxClient.save();}});
                     Action swatch=body(new Action(cx,y+10,21,24,"Choose "+o.label(),()->{colorKey=o;initColor();}));swatch.option=o;}
-            }for(var widget:content)if(widget.getY()>=y&&widget.getY()<y+46){widget.active=optionAvailable(o);if(widget instanceof EditBox box&&!widget.active)box.setTextColor(0xff66737c);}y+=46;
+            }for(var widget:content)if(widget.getY()>=y&&widget.getY()<y+46){widget.active=optionAvailable(o);if(widget instanceof EditBox box&&!widget.active)box.setTextColor(0xff606060);}y+=46;
         }
         if(settingQuery.isBlank()&&detail.equals("crosshair")&&tab.equals("Presets")){
             int cell=(w-16)/4;for(int i=0;i<CrosshairPattern.PRESETS.length;i++){int index=i;body(new Preset(x+(i%4)*(cell+4),y+(i/4)*88,cell,80,index));}y+=180;
@@ -269,14 +276,14 @@ public class UnboxScreen extends Screen {
         int x=left+pw/2-215,y=top+78;
         addRenderableWidget(new ColorPlane(x,y+48,300,190));
         var hueOption=ModOptions.slider("","Hue",0,0,360);Slider hs=new Slider(x,y+252,300,27,hueOption);hs.getter=()->Math.round(hue*360);hs.setter=v->{hue=v/360f;applyHsv();};addRenderableWidget(hs);
-        hexField=addRenderableWidget(new EditBox(font,x+320,y+49,100,22,PanelStyle.text("Hex color")));hexField.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());hexField.setMaxLength(7);hexField.setValue(colorBefore);hexField.setResponder(v->{if(colorSync)return;boolean valid=v.matches("#[0-9a-fA-F]{6}");hexField.setTextColor(valid?PanelStyle.TEXT:0xffffad85);if(valid){syncColor(v);UnboxClient.set(colorKey.key(),v.toUpperCase(Locale.ROOT));}});
+        hexField=addRenderableWidget(new EditBox(font,x+320,y+49,100,22,PanelStyle.text("Hex color")));hexField.setBordered(false);hexField.setTextColor(INK);hexField.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());hexField.setMaxLength(7);hexField.setValue(colorBefore);hexField.setResponder(v->{if(colorSync)return;boolean valid=v.matches("#[0-9a-fA-F]{6}");hexField.setTextColor(valid?INK:0xff933814);if(valid){syncColor(v);UnboxClient.set(colorKey.key(),v.toUpperCase(Locale.ROOT));}});
         String[] swatches={"#FFFFFF","#78E4B0","#7DC8FF","#BCA2FF","#FFAD85","#F4768B","#191E24","#000000"};
         for(int i=0;i<swatches.length;i++){String c=swatches[i];Action a=button(x+320+(i%2)*54,y+88+(i/2)*34,46,26,c,()->{syncColor(c);UnboxClient.set(colorKey.key(),c);syncHex();});a.swatch=Integer.parseInt(c.substring(1),16)|0xff000000;}
         button(x,y+306,100,28,"Cancel",()->{UnboxClient.set(colorKey.key(),colorBefore);UnboxClient.save();colorKey=null;init();});
         button(x+326,y+306,100,28,"Done",()->{UnboxClient.save();colorKey=null;init();}).accent=true;
     }
     private void syncColor(String value){int rgb=Integer.parseInt(value.substring(1),16);colorR=rgb>>16;colorG=(rgb>>8)&255;colorB=rgb&255;float[] hsv=java.awt.Color.RGBtoHSB(colorR,colorG,colorB,null);hue=hsv[0];saturation=hsv[1];brightness=hsv[2];}
-    private void syncHex(){if(hexField!=null){colorSync=true;hexField.setValue(ClientHud.value(colorKey.key(),"#FFFFFF"));hexField.setTextColor(PanelStyle.TEXT);colorSync=false;}}
+    private void syncHex(){if(hexField!=null){colorSync=true;hexField.setValue(ClientHud.value(colorKey.key(),"#FFFFFF"));hexField.setTextColor(INK);colorSync=false;}}
     private void applyHsv(){int rgb=java.awt.Color.HSBtoRGB(hue,saturation,brightness);UnboxClient.set(colorKey.key(),String.format(Locale.ROOT,"#%06X",rgb&0xffffff));syncHex();}
     private void initNumber(ModOptions.Option o){numberKey=o;numberError="";clearWidgets();content.clear();rows.clear();int x=left+pw/2-150,y=top+ph/2-50;
         numberField=addRenderableWidget(new EditBox(font,x,y,300,28,PanelStyle.text("Value")));numberField.addFormatter((v,i)->PanelStyle.text(v).getVisualOrderText());numberField.setMaxLength(8);numberField.setValue(optionValue(o));setInitialFocus(numberField);
@@ -285,7 +292,7 @@ public class UnboxScreen extends Screen {
     private void applyNumber(){try{int value=Integer.parseInt(numberField.getValue());if(value<numberKey.min()||value>numberKey.max())throw new NumberFormatException();UnboxClient.set(numberKey.key(),value);UnboxClient.save();numberKey=null;init();}catch(NumberFormatException e){numberError="Enter a whole number from "+numberKey.min()+" to "+numberKey.max()+".";}}
     private void updateVisibility(){for(var w:content)w.visible=w.getBottom()>bodyTop&&w.getY()<bodyBottom;}
     private Action button(int x,int y,int w,int h,String text,Runnable action){return addRenderableWidget(new Action(x,y,w,h,text,action));}
-    @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float delta){if(!editing){if(minecraft.level==null)extractPanorama(g,delta);if(!detail.isEmpty())extractBlurredBackground(g);}}
+    @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float delta){if(!editing){if(minecraft.level==null)extractPanorama(g,delta);extractBlurredBackground(g);}}
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         if(!editing&&detail.isEmpty()){long now=System.nanoTime();double dt=scrollFrame==0?0:Math.min(.05,(now-scrollFrame)/1e9);scrollFrame=now;targetScroll=Math.clamp(targetScroll,0,maxScroll);visualScroll+=(targetScroll-visualScroll)*(1-Math.exp(-dt*18));int next=(int)Math.round(visualScroll);if(next!=scroll){int shift=scroll-next;scroll=next;for(var widget:content)widget.setY(widget.getY()+shift);updateVisibility();}}
         int sw=minecraft.getWindow().getGuiScaledWidth(),sh=minecraft.getWindow().getGuiScaledHeight();
@@ -301,65 +308,67 @@ public class UnboxScreen extends Screen {
     private boolean overPanel(double x,double y){return !editing&&x>=left*menuScale&&x<=(left+pw)*menuScale&&y>=(top+menuOffsetY())*menuScale&&y<=(top+ph+menuOffsetY())*menuScale;}
     private void renderPanel(GuiGraphicsExtractor g,int mx,int my,float delta){
         if(editing){renderEditor(g);super.extractRenderState(g,mx,my,delta);return;}
-        PanelStyle.round(g,left,top,pw,ph,12,detail.isEmpty()?0x88505860:0x3526262a);
-        if(numberKey!=null){int x=left+pw/2-150,y=top+ph/2-50;PanelStyle.label(g,numberKey.label(),x,y-32,PanelStyle.TEXT);PanelStyle.label(g,numberError.isEmpty()?numberKey.min()+" - "+numberKey.max():numberError,x,y+42,numberError.isEmpty()?PanelStyle.MUTED:0xffffad85);super.extractRenderState(g,mx,my,delta);return;}
+        PanelStyle.round(g,left,top,pw,ph,12,PAPER);
+        if(numberKey!=null){int x=left+pw/2-150,y=top+ph/2-50;PanelStyle.label(g,numberKey.label(),x,y-32,INK);PanelStyle.label(g,numberError.isEmpty()?numberKey.min()+" - "+numberKey.max():numberError,x,y+42,numberError.isEmpty()?MUTED:0xff933814);super.extractRenderState(g,mx,my,delta);return;}
         if(colorKey!=null){
-            int x=left+pw/2-215,y=top+78;PanelStyle.label(g,colorKey.label().toUpperCase(Locale.ROOT),x,y,PanelStyle.TEXT);PanelStyle.label(g,"Saturation / Brightness",x,y+29,PanelStyle.MUTED);PanelStyle.label(g,"HEX",x+320,y+29,PanelStyle.MUTED);PanelStyle.label(g,"Hue",x,y+237,PanelStyle.MUTED);
-            PanelStyle.round(g,x+320,y+238,104,40,5,ClientHud.color(colorKey.key(),colorKey.fallback()));PanelStyle.label(g,"Drag to choose a color. Changes preview immediately.",x,y+287,PanelStyle.MUTED);super.extractRenderState(g,mx,my,delta);return;
+            int x=left+pw/2-215,y=top+78;PanelStyle.label(g,colorKey.label().toUpperCase(Locale.ROOT),x,y,INK);PanelStyle.label(g,"Saturation / Brightness",x,y+29,MUTED);PanelStyle.label(g,"HEX",x+320,y+29,MUTED);PanelStyle.label(g,"Hue",x,y+237,MUTED);
+            PanelStyle.round(g,x+320,y+238,104,40,5,ClientHud.color(colorKey.key(),colorKey.fallback()));PanelStyle.label(g,"Drag to choose a color. Changes preview immediately.",x,y+287,MUTED);super.extractRenderState(g,mx,my,delta);return;
         }
         if(detail.isEmpty()){
             // Original Unbox monogram; the Feather brand and assets are not shipped.
-            PanelStyle.icon(g,"logo",left+14,top+9,38,0xffffffff);
-            PanelStyle.label(g,"UNBOX",left+55,top+14,PanelStyle.TEXT);PanelStyle.label(g,"CLIENT MODS",left+55,top+29,PanelStyle.MUTED);
-            PanelStyle.round(g,left+pw-218,top+62,200,29,6,0x993b3b40);
-            if(content.isEmpty())PanelStyle.center(g,"No matching mods",width/2,top+180,PanelStyle.MUTED);
+            PanelStyle.icon(g,"logo",left+14,top+9,38,INK);
+            PanelStyle.label(g,"UNBOX",left+55,top+14,INK);PanelStyle.label(g,"CLIENT MODS",left+55,top+29,MUTED);
+            PanelStyle.round(g,left+pw-218,top+62,200,29,6,FIELD);
+            if(content.isEmpty())PanelStyle.center(g,"No matching mods",width/2,top+180,MUTED);
         }else {
-            PanelStyle.icon(g,installedDetail()?"mods":ClassicIcons.iconFor(detail),left+83,top+16,24,PanelStyle.ACCENT);PanelStyle.label(g,detailMod().title().toUpperCase(Locale.ROOT),left+118,top+16,PanelStyle.TEXT);PanelStyle.label(g,detailMod().hint(),left+118,top+32,PanelStyle.MUTED);
-            if(!detail.equals("performance")&&!installedDetail())PanelStyle.round(g,left+pw-205,top+60,187,29,5,0x993b3b40);
+            modIcon(g,detail,left+83,top+16,24);PanelStyle.label(g,detailMod().title().toUpperCase(Locale.ROOT),left+118,top+16,INK);PanelStyle.label(g,detailMod().hint(),left+118,top+32,MUTED);
+            if(!detail.equals("performance")&&!installedDetail())PanelStyle.round(g,left+pw-205,top+60,187,29,5,FIELD);
             int rightWidth=Math.max(192,pw/3),rowWidth=detail.equals("performance")?pw-36:pw-rightWidth-47;
             g.enableScissor(left+17,bodyTop,left+pw-17,bodyBottom);
-            for(Row row:rows){PanelStyle.round(g,left+18,row.y,rowWidth,42,6,0x665e5e64);String rowLabel=row.label;if(PvpSettings.supports(detail)||installedDetail())while(rowLabel.length()>1&&font.width(PanelStyle.text(rowLabel))>rowWidth/2-24)rowLabel=rowLabel.substring(0,rowLabel.length()-2)+"…";PanelStyle.label(g,rowLabel,left+30,row.y+16,row.active?PanelStyle.TEXT:0xff66737c);}
+            for(Row row:rows){String rowLabel=row.label;if(PvpSettings.supports(detail)||installedDetail())while(rowLabel.length()>1&&font.width(PanelStyle.text(rowLabel))>rowWidth/2-24)rowLabel=rowLabel.substring(0,rowLabel.length()-2)+"…";PanelStyle.label(g,rowLabel,left+30,row.y+16,row.active?INK:0xff606060);}
             g.disableScissor();
             if(!detail.equals("performance"))renderPreview(g,left+pw-rightWidth-18,bodyTop,rightWidth,bodyBottom-bodyTop);
         }
-        if(maxScroll>0){int h=bodyBottom-bodyTop,thumb=Math.max(24,h*h/(h+maxScroll));PanelStyle.round(g,detail.isEmpty()?left+pw-8:left+pw-Math.max(192,pw/3)-30,bodyTop+(h-thumb)*scroll/maxScroll,3,thumb,1,0xff65727c);}
+        if(maxScroll>0){int h=bodyBottom-bodyTop,thumb=Math.max(24,h*h/(h+maxScroll));PanelStyle.round(g,detail.isEmpty()?left+pw-8:left+pw-Math.max(192,pw/3)-30,bodyTop+(h-thumb)*scroll/maxScroll,3,thumb,1,0xff777777);}
         String footer=!notice.isEmpty()?notice:!ModuleBindings.reason(detail).isEmpty()?ModuleBindings.reason(detail):recording!=null?"Press a key. Esc cancels. Delete clears.":detail.isEmpty()?"Right Shift to close":"Saved automatically   ·   Click a number to type";
-        PanelStyle.label(g,footer,left+19,top+ph-19,PanelStyle.MUTED);
+        PanelStyle.label(g,footer,left+19,top+ph-19,MUTED);
         for(var child:children()){
             if(!(child instanceof AbstractWidget renderable))continue;
             boolean clipped=content.contains(renderable);
             if(clipped)g.enableScissor(left+16,bodyTop,left+pw-12,bodyBottom);
             renderable.extractRenderState(g,mx,my,delta);
+            if((renderable==search||renderable==settingSearch)&&renderable instanceof EditBox input && input.getValue().isEmpty()&&!input.isFocused())
+                PanelStyle.label(g,input==search?"Search mods...":"Search settings...",input.getX(),input.getY(),MUTED);
             if(clipped)g.disableScissor();
         }
-        if(expandedChoice!=null){int x=expandedChoice.getX(),y=dropdownY(),w=expandedChoice.getWidth();PanelStyle.round(g,x-3,y-3,w+6,expandedChoice.option.choices().length*24+6,6,0x99333337);for(int i=0;i<expandedChoice.option.choices().length;i++){boolean hover=mx>=x&&mx<x+w&&my>=y+i*24&&my<y+(i+1)*24;if(i==dropdownIndex||hover)PanelStyle.round(g,x,y+i*24,w,24,4,0x665e5e64);PanelStyle.label(g,expandedChoice.option.choices()[i],x+10,y+i*24+7,PanelStyle.TEXT);}}
+        if(expandedChoice!=null){int x=expandedChoice.getX(),y=dropdownY(),w=expandedChoice.getWidth();PanelStyle.round(g,x-3,y-3,w+6,expandedChoice.option.choices().length*24+6,6,0xffeeeeee);for(int i=0;i<expandedChoice.option.choices().length;i++){boolean hover=mx>=x&&mx<x+w&&my>=y+i*24&&my<y+(i+1)*24;if(i==dropdownIndex||hover)PanelStyle.round(g,x,y+i*24,w,24,4,0x36a0a0a0);PanelStyle.label(g,expandedChoice.option.choices()[i],x+10,y+i*24+7,INK);}}
     }
     private int dropdownY(){return Math.min(expandedChoice.getY()+expandedChoice.getHeight()+3,top+ph-expandedChoice.option.choices().length*24-12);}
     private void renderPreview(GuiGraphicsExtractor g,int x,int y,int w,int h){
-        PanelStyle.round(g,x,y,w,h,8,0x66333337);PanelStyle.label(g,detail.equals("crosshair")||detail.equals("chat")||detail.equals("particles")||detail.equals("scoreboard")||ClientHud.IDS.contains(detail)?"LIVE PREVIEW":"ABOUT",x+15,y+15,PanelStyle.MUTED);
-        if(detail.equals("armor")&&minecraft.level==null){PanelStyle.center(g,"Join a world to preview equipment",x+w/2,y+85,PanelStyle.MUTED);return;}
-        if(detail.equals("crosshair")){int cy=y+108;int[] scene={0xff56664c,0xffd7d0be,0xff172231};g.fillGradient(x+12,y+43,x+w-12,y+177,scene[previewScene],PanelStyle.mix(scene[previewScene],0xff000000,.25f));UnboxClient.drawCrosshair(g,x+w/2,cy);PanelStyle.center(g,"Click preview to change contrast",x+w/2,y+191,PanelStyle.MUTED);PanelStyle.center(g,ClientHud.value("crosshair.shape","Cross"),x+w/2,y+216,PanelStyle.TEXT);}
+        PanelStyle.round(g,x,y,w,h,8,0x4effffff);PanelStyle.label(g,detail.equals("crosshair")||detail.equals("chat")||detail.equals("particles")||detail.equals("scoreboard")||ClientHud.IDS.contains(detail)?"LIVE PREVIEW":"ABOUT",x+15,y+15,MUTED);
+        if(detail.equals("armor")&&minecraft.level==null){PanelStyle.center(g,"Join a world to preview equipment",x+w/2,y+85,MUTED);return;}
+        if(detail.equals("crosshair")){int cy=y+108;int[] scene={0xff56664c,0xffd7d0be,0xff172231};g.fillGradient(x+12,y+43,x+w-12,y+177,scene[previewScene],PanelStyle.mix(scene[previewScene],0xff000000,.25f));UnboxClient.drawCrosshair(g,x+w/2,cy);PanelStyle.center(g,"Click preview to change contrast",x+w/2,y+191,MUTED);PanelStyle.center(g,ClientHud.value("crosshair.shape","Cross"),x+w/2,y+216,INK);}
         else if(detail.equals("scoreboard")){
             int sx=x+22,sy=y+55,sw=w-44;
             if(ScoreboardAppearance.showTitle()){PanelStyle.fill(g,sx,sy,sx+sw,sy+20,ScoreboardAppearance.background(true));PanelStyle.hudCenter(g,"SURVIVAL",sx+sw/2,sy+6,ScoreboardAppearance.text(true,false),ScoreboardAppearance.shadow());}
             String[] sample={"Day", "Players", "Builds"};String[] scores={"28", "4", "12"};
             for(int i=0;i<3;i++){int yy=sy+20+i*18;PanelStyle.fill(g,sx,yy,sx+sw,yy+18,ScoreboardAppearance.background(false));PanelStyle.hudLabel(g,sample[i],sx+6,yy+5,ScoreboardAppearance.text(false,false),ScoreboardAppearance.shadow());if(ScoreboardAppearance.showScores())PanelStyle.hudLabel(g,scores[i],sx+sw-22,yy+5,ScoreboardAppearance.text(false,true),ScoreboardAppearance.shadow());}
-            PanelStyle.label(g,"Example server scoreboard",sx,sy+93,PanelStyle.MUTED);
+            PanelStyle.label(g,"Example server scoreboard",sx,sy+93,MUTED);
         }
         else if(detail.equals("particles")){
             String family="particles."+ModOptions.particleFamily();int density=UnboxClient.number("particles.density",100,0,100)*UnboxClient.number(family+".density",100,0,100)/100;int count=ClientHud.flag(family,true)?density*28/100:0;
-            float time=(System.nanoTime()%20_000_000_000L)/1e9f;int size=Math.max(1,UnboxClient.number(family+".size",100,25,200)/40);int color=ClientHud.flag(family+".tint",false)?ClientHud.color(family+".color","#FFFFFF"):PanelStyle.ACCENT;
+            float time=(System.nanoTime()%20_000_000_000L)/1e9f;int size=Math.max(1,UnboxClient.number(family+".size",100,25,200)/40);int color=ClientHud.flag(family+".tint",false)?ClientHud.color(family+".color","#FFFFFF"):FOCUS;
             for(int i=0;i<count;i++){float phase=(time/(UnboxClient.number(family+".lifetime",100,25,200)/50f)+i*.137f)%1;int px=x+25+(i*43)%Math.max(1,w-50),py=y+125-(int)(phase*65);PanelStyle.round(g,px,py,size,size,size/2,((int)((1-phase)*220*UnboxClient.number(family+".opacity",100,0,100)/100f)<<24)|(color&0xffffff));}
-            PanelStyle.label(g,"Sample · "+ClientHud.value("particles.family","Critical"),x+13,y+150,PanelStyle.TEXT);PanelStyle.label(g,"New particles use these settings.",x+13,y+172,PanelStyle.MUTED);
+            PanelStyle.label(g,"Sample · "+ClientHud.value("particles.family","Critical"),x+13,y+150,INK);PanelStyle.label(g,"New particles use these settings.",x+13,y+172,MUTED);
         }
         else if(installedDetail()){
-            var entry=ModLibrary.find(detail.substring(10));if(!ModLibrary.draw(g,entry.id(),x+w/2-32,y+48,64))PanelStyle.icon(g,"mods",x+w/2-24,y+48,48,PanelStyle.MUTED);
-            int lineY=y+125;String line="";for(String word:entry.description().replace('\n',' ').split(" ")){if(PanelStyle.width(line+word)>w-26&&!line.isEmpty()){if(lineY>y+h-30)break;PanelStyle.label(g,line,x+13,lineY,PanelStyle.MUTED);lineY+=15;line="";}line+=word+" ";}if(lineY<=y+h-30)PanelStyle.label(g,fit(line,w-26),x+13,lineY,PanelStyle.MUTED);
+            var entry=ModLibrary.find(detail.substring(10));if(!ModLibrary.draw(g,entry.id(),x+w/2-32,y+48,64))PanelStyle.icon(g,"mods",x+w/2-24,y+48,48,MUTED);
+            int lineY=y+125;String line="";for(String word:entry.description().replace('\n',' ').split(" ")){if(PanelStyle.width(line+word)>w-26&&!line.isEmpty()){if(lineY>y+h-30)break;PanelStyle.label(g,line,x+13,lineY,MUTED);lineY+=15;line="";}line+=word+" ";}if(lineY<=y+h-30)PanelStyle.label(g,fit(line,w-26),x+13,lineY,MUTED);
         }
         else if(ClientHud.IDS.contains(detail)){
-            int[] size=ClientHud.size(detail,true);float fit=Math.min(1.8f,Math.min((w-28f)/Math.max(1,size[0]*ClientHud.scale(detail)*ClientHud.unit()),(h-90f)/Math.max(1,size[1]*ClientHud.scale(detail)*ClientHud.unit())));g.enableScissor(x+8,y+36,x+w-8,y+h-38);g.pose().pushMatrix();g.pose().translate(x+(w-size[0]*ClientHud.scale(detail)*ClientHud.unit()*fit)/2f,y+60);g.pose().scale(fit);ClientHud.draw(g,detail,0,0,true);g.pose().popMatrix();g.disableScissor();PanelStyle.label(g,"Click preview to edit HUD layout",x+14,y+h-28,PanelStyle.MUTED);
+            int[] size=ClientHud.size(detail,true);float fit=Math.min(1.8f,Math.min((w-28f)/Math.max(1,size[0]*ClientHud.scale(detail)*ClientHud.unit()),(h-90f)/Math.max(1,size[1]*ClientHud.scale(detail)*ClientHud.unit())));g.enableScissor(x+8,y+36,x+w-8,y+h-38);g.pose().pushMatrix();g.pose().translate(x+(w-size[0]*ClientHud.scale(detail)*ClientHud.unit()*fit)/2f,y+60);g.pose().scale(fit);ClientHud.draw(g,detail,0,0,true);g.pose().popMatrix();g.disableScissor();PanelStyle.label(g,"Click preview to edit HUD layout",x+14,y+h-28,MUTED);
         }else {
-            if(!detail.equals("chat"))PanelStyle.icon(g,ClassicIcons.iconFor(detail),x+w/2-16,y+70,PanelStyle.ACCENT);
+            if(!detail.equals("chat"))modIcon(g,detail,x+w/2-16,y+70,32);
             List<String> notes=switch(detail){
                 case "particles"->List.of("Changes affect new particles.","Existing particles fade normally.");
                 case "inventory"->List.of("Powered by Inventory Profiles Next.","Use inventory buttons to sort.","Advanced: keybinds and sort rules.","These toggles are managed by Unbox.");
@@ -385,32 +394,46 @@ public class UnboxScreen extends Screen {
                 case "sprint"->List.of("Sprints while moving forward.","Hunger and collisions still apply.");
                 case "chat"->List.of("Sample messages", "Chat appearance stays personal.");
                 default->List.of();};
-            for(int i=0;i<notes.size();i++)PanelStyle.label(g,notes.get(i),x+13,y+135+i*17,PanelStyle.MUTED);
+            for(int i=0;i<notes.size();i++)PanelStyle.label(g,notes.get(i),x+13,y+135+i*17,MUTED);
             if(detail.equals("chat")){int a=UnboxClient.number("chat.opacity",50,0,100)*255/100;g.enableScissor(x+12,y+44,x+w-12,y+126);g.pose().pushMatrix();g.pose().translate(x+12,y+46);float scale=UnboxClient.number("chat.scale",100,50,100)/100f;g.pose().scale(scale);int cw=(int)((w-24)/scale*UnboxClient.number("chat.width",100,20,100)/100f),spacing=12+UnboxClient.number("chat.spacing",0,0,100)/8;String[] sample={"<Alex> Anyone joining?","<Steve> On my way!","Alex joined the game"};for(int i=0;i<3;i++){PanelStyle.fill(g,0,i*spacing,cw,i*spacing+spacing,(a<<24)|(ClientHud.color("chat.color","#000000")&0xffffff));PanelStyle.label(g,sample[i],4,i*spacing+2,((UnboxClient.number("chat.textOpacity",100,10,100)*255/100)<<24)|0xffffff);}g.pose().popMatrix();g.disableScissor();}
         }
     }
     private class Action extends AbstractWidget {
         final PanelStyle.Motion hover=new PanelStyle.Motion();
-        final Runnable action;boolean accent,selected,moduleStrip;String display="",icon="",module="";ModOptions.Option option;KeyMapping key;int swatch;
+        final Runnable action;boolean accent,selected,compact;String display="",icon="",module="";ModOptions.Option option;KeyMapping key;int swatch;
         Action(int x,int y,int w,int h,String label,Runnable run){super(x,y,w,h,PanelStyle.text(label));action=run;setTooltip(Tooltip.create(Component.literal(label)));}
         @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
             boolean host=ClientFeaturePolicy.scope(module)==ClientFeaturePolicy.Scope.HOST_MANAGED&&minecraft.getSingleplayerServer()==null;
             boolean hostKnown=module.equals("gravestones")?GraveKeeper.hostKnown():SurvivalHostMods.hostKnown();
-            boolean on=host?(module.equals("gravestones")?GraveKeeper.hostEnabled():SurvivalHostMods.hostEnabled(module)):!module.isEmpty()&&!module.equals("performance")&&UnboxClient.enabled(module);
+            boolean on=host?(module.equals("gravestones")?GraveKeeper.hostEnabled():SurvivalHostMods.hostEnabled(module)):!module.isEmpty()&&!module.equals("performance")&&(PvpModules.contains(module)?PvpModules.enabled(module):UnboxClient.enabled(module));
             boolean flag=option!=null&&option.kind().equals("toggle")&&Boolean.parseBoolean(optionValue(option));
             boolean blocked=!module.isEmpty()&&!ClientFeaturePolicy.allowed(module);
-            int base=!module.isEmpty()?(blocked&&!(host&&hostKnown)?0xb749494c:module.equals("performance")?0xa536363a:on?0x88357653:0x8888484d):selected?0xa53b4e75:0x00333337;
-            int bg=PanelStyle.mix(base,0x665e5e64,hover.to(isHoveredOrFocused()?1:0)*.4f);
+            if(compact){
+                String state=PvpModules.contains(module)?PvpModules.status(module):blocked?(host&&hostKnown?(on?"Host: enabled":"Host: disabled"):"Unavailable"):(on?"Enabled":"Disabled");
+                if(!state.equals(display)){
+                    display=state;
+                    setTooltip(Tooltip.create(PanelStyle.text(getMessage().getString()+" · "+state)));
+                }
+                int trackX=getX()+5,trackY=getY()+4;
+                int track=blocked?0xff969696:on?SWITCH_ON:0xff808080;
+                PanelStyle.round(g,trackX,trackY,28,14,7,track);
+                float position=toggleMotions.computeIfAbsent(module,k->new PanelStyle.Motion()).to(on?1:0);
+                PanelStyle.round(g,trackX+2+Math.round(12*position),trackY+2,12,10,5,0xffffffff);
+                if(isFocused())PanelStyle.outline(g,getX()+2,getY()+1,34,20,FOCUS);
+                return;
+            }
+            int base=selected||!module.isEmpty()?0xaaffffff:0x00ffffff;
+            int bg=PanelStyle.mix(base,0xe0ffffff,hover.to(isHoveredOrFocused()?1:0)*.65f);
             if(option!=null&&option.kind().equals("color")){PanelStyle.round(g,getX(),getY(),width,height,4,active?ClientHud.color(option.key(),option.fallback()):PanelStyle.mix(ClientHud.color(option.key(),option.fallback()),0xff20272d,.75f));return;}
             if(swatch!=0){PanelStyle.round(g,getX(),getY(),width,height,5,swatch);return;}
-            if(moduleStrip)PanelStyle.bottomRound(g,getX(),getY(),width,height,cardRadius,bg);else PanelStyle.round(g,getX(),getY(),width,height,5,bg);
-            if(isFocused())PanelStyle.outline(g,getX(),getY(),width,height,PanelStyle.ACCENT);
-            if(option!=null&&option.kind().equals("toggle")){PanelStyle.round(g,getX()+3,getY()+6,width-6,12,6,flag?PanelStyle.ACCENT:0xff5b626a);PanelStyle.round(g,getX()+5+Math.round((width-20)*toggleMotions.computeIfAbsent(option.key(),k->new PanelStyle.Motion()).to(flag?1:0)),getY()+8,8,8,4,0xfff5faf7);return;}
+            PanelStyle.round(g,getX(),getY(),width,height,5,bg);
+            if(isFocused())PanelStyle.outline(g,getX(),getY(),width,height,FOCUS);
+            if(option!=null&&option.kind().equals("toggle")){PanelStyle.round(g,getX()+3,getY()+6,width-6,12,6,flag?SWITCH_ON:0xff808080);PanelStyle.round(g,getX()+5+Math.round((width-20)*toggleMotions.computeIfAbsent(option.key(),k->new PanelStyle.Motion()).to(flag?1:0)),getY()+8,8,8,4,0xffffffff);return;}
             if(!icon.isEmpty()){
-                PanelStyle.icon(g,icon,getX()+width/2-7,getY()+height/2-7,14,icon.equals("close")&&isHoveredOrFocused()?0xffff9098:selected?PanelStyle.ACCENT:PanelStyle.MUTED);return;
+                PanelStyle.icon(g,icon,getX()+width/2-7,getY()+height/2-7,14,icon.equals("close")&&isHoveredOrFocused()?0xff943939:selected?FOCUS:MUTED);return;
             }
             String label=option!=null?optionValue(option):key!=null?(recording==key?"Press a key...":key.getTranslatedKeyMessage().getString()):!module.isEmpty()?(module.equals("performance")?"Configure":PvpSettings.supports(module)?PvpModules.status(module):host?(!hostKnown?"Host required":on?"Host: Enabled":"Host: Disabled"):blocked?"Unavailable":on?"Enabled":"Disabled"):display.isEmpty()?getMessage().getString():display;
-            PanelStyle.center(g,label,getX()+width/2,getY()+(height-10)/2,active?PanelStyle.TEXT:PanelStyle.MUTED);
+            PanelStyle.center(g,label,getX()+width/2,getY()+(height-10)/2,active?INK:MUTED);
         }
         @Override public void onClick(MouseButtonEvent e,boolean doubled){if(active)action.run();}
         @Override public boolean keyPressed(KeyEvent e){
@@ -419,25 +442,37 @@ public class UnboxScreen extends Screen {
         @Override protected void updateWidgetNarration(NarrationElementOutput out){defaultButtonNarrationText(out);}
     }
     private class Card extends AbstractWidget {
-        final PanelStyle.Motion hover=new PanelStyle.Motion();final ModOptions.Mod mod;
+        final PanelStyle.Motion hover=new PanelStyle.Motion();
+        final ModOptions.Mod mod;
+        Action favorite,toggle;
         Card(int x,int y,int w,int h,ModOptions.Mod mod){super(x,y,w,h,PanelStyle.text(mod.title()));this.mod=mod;}
         @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float d){
-            PanelStyle.round(g,getX(),getY(),width,height+toggleHeight,cardRadius,PanelStyle.mix(0x9926262a,0xc33a3a40,hover.to(isHoveredOrFocused()?1:0)));
-            int logo=Math.max(20,Math.min(width-30,(int)(width*.46))),ly=getY()+Math.max(6,(height-logo-25)/2);
-            boolean artwork=false;
-            if(artwork)g.fillGradient(getX(),getY()+height-43,getX()+width,getY()+height,0x00000000,0xbb000000);
-            else PanelStyle.icon(g,ClassicIcons.iconFor(mod.id()),getX()+(width-logo)/2,ly,logo,0xffeef0f2);
-            String title=mod.title();while(title.length()>2&&PanelStyle.width(title)>width-16)title=title.substring(0,title.length()-2)+"…";PanelStyle.center(g,title,getX()+width/2,getY()+height-25,PanelStyle.TEXT);
-            if(isFocused())PanelStyle.outline(g,getX(),getY(),width,height,PanelStyle.ACCENT);
+            PanelStyle.round(g,getX(),getY(),width,height,cardRadius,PanelStyle.mix(CARD,CARD_HOVER,hover.to(isHoveredOrFocused()?1:0)));
+            String id=mod.id().startsWith("installed:")?mod.id().substring(10):mod.id();
+            if(ModLibrary.cover(g,id,getX(),getY(),width,cardRadius)){
+                int labelWidth=width-(toggle==null?14:49);
+                String title=fit(mod.title(),labelWidth-12);
+                PanelStyle.round(g,getX()+7,getY()+height-25,PanelStyle.width(title)+12,18,6,0xeaffffff);
+                PanelStyle.label(g,title,getX()+13,getY()+height-21,INK);
+                if(favorite!=null)PanelStyle.round(g,favorite.getX(),favorite.getY(),20,20,7,0xeaffffff);
+            }else{
+                int logo=Math.max(20,Math.round(width*.42f));
+                int logoY=getY()+Math.max(7,(height-logo-27)/2);
+                modIcon(g,mod.id(),getX()+(width-logo)/2,logoY,logo);
+                PanelStyle.center(g,fit(mod.title(),width-12),getX()+width/2,logoY+logo+8,INK);
+            }
+            if(isFocused())PanelStyle.outline(g,getX(),getY(),width,height,FOCUS);
         }
-        @Override public boolean isMouseOver(double x,double y){if(x>getX()+width-29&&y<getY()+30)return false;return super.isMouseOver(x,y);}
+        @Override public boolean isMouseOver(double x,double y){
+            return super.isMouseOver(x,y) && (favorite==null||!favorite.isMouseOver(x,y)) && (toggle==null||!toggle.isMouseOver(x,y));
+        }
         @Override public void onClick(MouseButtonEvent e,boolean doubled){openDetail(mod.id());}
         @Override public boolean keyPressed(KeyEvent e){if(e.isConfirmation()){openDetail(mod.id());return true;}return super.keyPressed(e);}
         @Override protected void updateWidgetNarration(NarrationElementOutput out){defaultButtonNarrationText(out);}
     }
     private class Preset extends AbstractWidget {
         final int index;Preset(int x,int y,int w,int h,int index){super(x,y,w,h,PanelStyle.text(CrosshairPattern.PRESETS[index]));this.index=index;}
-        @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float d){String pixels=CrosshairPattern.preset(index);boolean selected=ClientHud.value("crosshair.shape","").equals("Custom")&&CrosshairPattern.pixels().equals(pixels);PanelStyle.round(g,getX(),getY(),width,height,7,selected?PanelStyle.mix(0x99333337,PanelStyle.ACCENT,.35f):isHoveredOrFocused()?0x665e5e64:0x99333337);int cx=getX()+width/2,cy=getY()+32;for(int py=0;py<15;py++)for(int px=0;px<15;px++)if(pixels.charAt(py*15+px)=='1')PanelStyle.fill(g,cx+(px-7)*2,cy+(py-7)*2,cx+(px-7)*2+2,cy+(py-7)*2+2,PanelStyle.TEXT);PanelStyle.center(g,getMessage().getString(),cx,getY()+height-19,selected?PanelStyle.ACCENT:PanelStyle.TEXT);}
+        @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float d){String pixels=CrosshairPattern.preset(index);boolean selected=ClientHud.value("crosshair.shape","").equals("Custom")&&CrosshairPattern.pixels().equals(pixels);PanelStyle.round(g,getX(),getY(),width,height,7,selected?PanelStyle.mix(FIELD,FOCUS,.35f):isHoveredOrFocused()?0x36a0a0a0:FIELD);int cx=getX()+width/2,cy=getY()+32;for(int py=0;py<15;py++)for(int px=0;px<15;px++)if(pixels.charAt(py*15+px)=='1')PanelStyle.fill(g,cx+(px-7)*2,cy+(py-7)*2,cx+(px-7)*2+2,cy+(py-7)*2+2,INK);PanelStyle.center(g,getMessage().getString(),cx,getY()+height-19,selected?FOCUS:INK);}
         @Override public void onClick(MouseButtonEvent e,boolean d){rememberCanvas();CrosshairPattern.applyPreset(index);notice="Preset applied. Open Canvas to edit.";}
         @Override public boolean keyPressed(KeyEvent e){if(e.isConfirmation()){rememberCanvas();CrosshairPattern.applyPreset(index);return true;}return super.keyPressed(e);}
         @Override protected void updateWidgetNarration(NarrationElementOutput out){defaultButtonNarrationText(out);}
@@ -466,9 +501,9 @@ public class UnboxScreen extends Screen {
         final ModOptions.Option option;
         Choice(int x,int y,int w,int h,ModOptions.Option o){super(x,y,w,h,PanelStyle.text(o.label()));option=o;}
         @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float d){
-            PanelStyle.round(g,getX(),getY(),width,height,5,0x99333337);int n=option.choices().length;if(n>3){PanelStyle.center(g,optionValue(option)+"  ...",getX()+width/2,getY()+8,PanelStyle.TEXT);return;}
-            for(int i=0;i<n;i++){int x=getX()+i*width/n,w=width/n;boolean selected=optionValue(option).equals(option.choices()[i]);if(selected)PanelStyle.round(g,x+1,getY()+1,w-2,height-2,4,PanelStyle.mix(0x99333337,PanelStyle.ACCENT,.35f));PanelStyle.center(g,option.choices()[i],x+w/2,getY()+8,selected?PanelStyle.TEXT:PanelStyle.MUTED);}
-            if(isFocused())PanelStyle.outline(g,getX(),getY(),width,height,PanelStyle.ACCENT);
+            PanelStyle.round(g,getX(),getY(),width,height,5,FIELD);int n=option.choices().length;if(n>3){PanelStyle.center(g,optionValue(option)+"  ...",getX()+width/2,getY()+8,INK);return;}
+            for(int i=0;i<n;i++){int x=getX()+i*width/n,w=width/n;boolean selected=optionValue(option).equals(option.choices()[i]);if(selected)PanelStyle.round(g,x+1,getY()+1,w-2,height-2,4,PanelStyle.mix(FIELD,FOCUS,.35f));PanelStyle.center(g,option.choices()[i],x+w/2,getY()+8,selected?INK:MUTED);}
+            if(isFocused())PanelStyle.outline(g,getX(),getY(),width,height,FOCUS);
         }
         private void choose(int index){UnboxClient.set(option.key(),option.choices()[Math.floorMod(index,option.choices().length)]);UnboxClient.save();refreshSettings();}
         @Override public void onClick(MouseButtonEvent e,boolean d){if(option.choices().length>3){expandedChoice=this;dropdownIndex=Math.max(0,Arrays.asList(option.choices()).indexOf(optionValue(option)));}else choose(Math.min(option.choices().length-1,(int)(e.x()-getX())*option.choices().length/width));}
@@ -478,7 +513,7 @@ public class UnboxScreen extends Screen {
     private class Slider extends AbstractWidget {
         final ModOptions.Option option;IntSupplier getter;IntConsumer setter;
         Slider(int x,int y,int w,int h,ModOptions.Option o){super(x,y,w,h,PanelStyle.text(o.label()));option=o;setTooltip(Tooltip.create(Component.literal("Drag or use arrow keys. Click the number to type. Right-click to reset.")));getter=()->UnboxClient.number(o.key(),Integer.parseInt(o.fallback()),o.min(),o.max());setter=v->{UnboxClient.set(o.key(),v);};}
-        @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float d){int span=width-43,cy=getY()+height/2,n=getter.getAsInt(),px=getX()+(n-option.min())*span/(option.max()-option.min());if(option.label().equals("Hue")){for(int i=0;i<span;i++)PanelStyle.fill(g,getX()+i,cy-4,getX()+i+1,cy+4,java.awt.Color.HSBtoRGB(i/(float)span,1,1));}else {PanelStyle.round(g,getX(),cy-2,span,4,2,PanelStyle.MUTED);PanelStyle.round(g,getX(),cy-2,Math.max(1,px-getX()),4,2,PanelStyle.ACCENT);}PanelStyle.round(g,px-4,cy-5,8,10,4,0xffedf2ff);PanelStyle.round(g,getX()+width-37,getY()+1,37,height-2,4,0x99333337);PanelStyle.center(g,""+n,getX()+width-18,getY()+8,PanelStyle.TEXT);if(isFocused())PanelStyle.outline(g,getX()-3,getY(),width+6,height,PanelStyle.ACCENT);}
+        @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float d){int span=width-43,cy=getY()+height/2,n=getter.getAsInt(),px=getX()+(n-option.min())*span/(option.max()-option.min());if(option.label().equals("Hue")){for(int i=0;i<span;i++)PanelStyle.fill(g,getX()+i,cy-4,getX()+i+1,cy+4,java.awt.Color.HSBtoRGB(i/(float)span,1,1));}else {PanelStyle.round(g,getX(),cy-2,span,4,2,MUTED);PanelStyle.round(g,getX(),cy-2,Math.max(1,px-getX()),4,2,FOCUS);}PanelStyle.round(g,px-4,cy-5,8,10,4,0xffffffff);PanelStyle.round(g,getX()+width-37,getY()+1,37,height-2,4,FIELD);PanelStyle.center(g,""+n,getX()+width-18,getY()+8,INK);if(isFocused())PanelStyle.outline(g,getX()-3,getY(),width+6,height,FOCUS);}
         private void update(double x){int n=option.min()+(int)Math.round(Math.clamp((x-getX())/(width-43),0,1)*(option.max()-option.min()));setter.accept(n);}
         @Override public void onClick(MouseButtonEvent e,boolean d){if(!option.key().isEmpty()&&e.x()>=getX()+width-38)initNumber(option);else update(e.x());}
         @Override protected void onDrag(MouseButtonEvent e,double dx,double dy){update(e.x());}

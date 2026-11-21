@@ -56,7 +56,7 @@ public final class ModLibrary {
    int w=header.getInt(16),h=header.getInt(20);if(w<1||h<1||w>2048||h>2048)throw new IllegalArgumentException("Icon dimensions");
    if(coverRadius>=0){bytes=ModLogoRaster.cover(bytes,coverRadius);w=h=256;}
    NativeImage pixels=NativeImage.read(new java.io.ByteArrayInputStream(bytes));if(Math.max(w,h)>256){int tw=Math.max(1,w*256/Math.max(w,h)),th=Math.max(1,h*256/Math.max(w,h));NativeImage scaled=new NativeImage(pixels.format(),tw,th,false);try{pixels.resizeSubRectTo(0,0,w,h,scaled);}catch(RuntimeException e){scaled.close();throw e;}finally{pixels.close();}pixels=scaled;w=tw;h=th;}Identifier texture=Identifier.fromNamespaceAndPath("unbox","mod-logo/"+cacheKey);
-   Minecraft.getInstance().getTextureManager().register(texture,new DynamicTexture(()->"Installed mod logo",pixels));
+   Minecraft.getInstance().getTextureManager().register(texture,new ModuleIconRenderer.IconTexture(pixels));
    image=new Image(texture,w,h);images.put(cacheKey,image);
    if(images.size()>64){String oldest=images.keySet().iterator().next();Minecraft.getInstance().getTextureManager().release(images.remove(oldest).texture);}
    return image;

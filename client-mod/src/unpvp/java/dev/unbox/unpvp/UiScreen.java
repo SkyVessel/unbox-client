@@ -81,11 +81,15 @@ abstract class UiScreen extends GuiScreen {
         void ring(){if(focus)Painter.outline(x,y,w,h,Painter.ACCENT);}
     }
     class Button extends Control {
-        float stripRadius=5;final Runnable action;boolean selected,framed,strip,artworkStrip,homeStyle,down;String icon="",module="";Supplier<String> display;UiState.Option option;Integer swatch;final Painter.Motion toggle=new Painter.Motion();
+        float stripRadius=5;final Runnable action;boolean selected,framed,compact,strip,artworkStrip,homeStyle,down;String icon="",module="";Supplier<String> display;UiState.Option option;Integer swatch;final Painter.Motion toggle=new Painter.Motion();
         Button(float x,float y,float w,float h,String label,Runnable action){super(x,y,w,h,label);this.action=action;}
         void draw(float mx,float my){
             float over=hover.to(active&&(hit(mx,my)||focus)?1:0);boolean on=UiState.on(module);
-            int base=!module.isEmpty()?(on?0x88357653:0x8888484d):selected||framed?SolidTheme.input():0x00000000;
+            if(compact){
+                Painter.round(x+5,y+4,28,14,7,on?0xffb99ade:0xff808080);
+                Painter.round(x+7+Math.round(12*toggle.to(on?1:0)),y+6,12,10,5,0xffffffff);ring();return;
+            }
+            int base=SolidTheme.lightMods()&&!module.isEmpty()?0xafffffff:!module.isEmpty()?(on?0x88357653:0x8888484d):selected||framed?SolidTheme.input():0x00000000;
             int bg=Painter.mix(base,(SolidTheme.text()&0xffffff)|0x18000000,over);
             if(swatch!=null){Painter.round(x,y,w,h,5,swatch);ring();return;}
             if(option!=null&&option.kind.equals("color")){Painter.round(x,y,w,h,4,UiState.color(option.key,option.fallback));ring();return;}

@@ -54,15 +54,24 @@ final class Painter {
         }catch(Exception e){missingModIcons.add(mod.getModId());return false;}
         GL11.glEnable(GL11.GL_TEXTURE_2D);GL11.glBindTexture(GL11.GL_TEXTURE_2D,texture);color(0xffffffff);float aspect=modAspects.get(mod.getModId()),w=aspect>=1?size:size*aspect,h=aspect<=1?size:size/aspect;GL11.glBegin(GL11.GL_QUADS);quad(x+(size-w)/2,y+(size-h)/2,w,h,0,0,1,1);GL11.glEnd();return true;
     }
-    static boolean modCover(String id,float x,float y,float size,float radius){
-        String name=moduleIcon(id);if(name.equals(id))return false;
-        int corner=Math.max(0,Math.min(128,Math.round(radius*256/size)));String key=name+"/cover-"+corner;Integer texture=modTextures.get(key);
-        if(texture==null)try(InputStream in=Painter.class.getResourceAsStream("/assets/unbox/textures/mod-logos/"+name+".png")){
-            if(in==null)return false;ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
-            BufferedImage image=ImageIO.read(new ByteArrayInputStream(dev.unbox.client.ModLogoRaster.cover(bytes.toByteArray(),corner)));
+    static boolean modCover(net.minecraftforge.fml.common.ModContainer mod,String bundled,float x,float y,float size,float radius){
+        if(mod==null&&bundled==null)return false;
+        int corner=Math.round(radius*256/size);
+        String key=(mod==null?"":mod.getModId())+"/cover-"+corner+"/"+bundled;
+        if(missingModIcons.contains(key))return false;
+        Integer texture=modTextures.get(key);
+        if(texture==null)try{
+            byte[] png=mod==null?null:InstalledMods.icon(mod);
+            if(png==null&&bundled!=null)try(InputStream in=Painter.class.getResourceAsStream("/assets/unbox/textures/mod-logos/"+bundled+".png")){
+                if(in!=null){ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);png=bytes.toByteArray();}
+            }
+            if(png==null||png.length<24)throw new IOException("Missing logo");
+            ByteBuffer header=ByteBuffer.wrap(png);
+            if(header.getLong()!=0x89504e470d0a1a0aL||header.getInt(16)<1||header.getInt(20)<1||header.getInt(16)>2048||header.getInt(20)>2048)throw new IOException("Invalid logo");
+            BufferedImage image=ImageIO.read(new ByteArrayInputStream(dev.unbox.client.ModLogoRaster.cover(png,corner)));
             texture=GL11.glGenTextures();GL11.glBindTexture(GL11.GL_TEXTURE_2D,texture);GL11.glTexParameteri(GL11.GL_TEXTURE_2D,GL11.GL_TEXTURE_MIN_FILTER,GL11.GL_LINEAR);GL11.glTexParameteri(GL11.GL_TEXTURE_2D,GL11.GL_TEXTURE_MAG_FILTER,GL11.GL_LINEAR);GL11.glTexImage2D(GL11.GL_TEXTURE_2D,0,GL11.GL_RGBA8,256,256,0,GL11.GL_RGBA,GL11.GL_UNSIGNED_BYTE,TexturePixels.rgba(image,false,true));image.flush();modTextures.put(key,texture);
             if(modTextures.size()>64){String old=modTextures.keySet().iterator().next();GL11.glDeleteTextures(modTextures.remove(old));modAspects.remove(old);}
-        }catch(IOException e){return false;}
+        }catch(IOException e){missingModIcons.add(key);return false;}
         GL11.glEnable(GL11.GL_TEXTURE_2D);GL11.glBindTexture(GL11.GL_TEXTURE_2D,texture);color(0xffffffff);GL11.glBegin(GL11.GL_QUADS);quad(x,y,size,size,0,0,1,1);GL11.glEnd();return true;
     }
     static String moduleIcon(String id){switch(id){case "minimap":return "module-minimap";case "ping":return "module-ping";case "fps":return "module-fps";case "cps":return "module-cps";case "keystrokes":return "module-keystrokes";case "coordinates":return "module-coordinates";case "armor":return "module-armor";case "crosshair":return "module-crosshair";case "sprint":return "module-sprint";case "zoom":return "module-zoom";case "chat":return "module-chat";case "freelook":return "module-freelook";case "veinminer":return "module-veinminer";case "fallingtree":return "module-fallingtree";case "gravestones":return "module-gravestones";case "inventory":return "module-inventory";case "items":return "module-items";case "dynamiclight":return "module-dynamiclight";case "nickname":return "module-nickname";case "scoreboard":return "module-scoreboard";case "freecam":return "module-freecam";case "mousetweaks":return "module-mousetweaks";case "shulker":return "module-shulker";case "effectbars":return "module-effectbars";case "bookshelf":return "module-bookshelf";case "resources":return "module-resources";case "spatial":return "module-spatial";case "ghast":return "module-ghast";case "building":return "module-building";case "variants":return "module-variants";case "cape":return "module-cape";case "performance":return "module-performance";case "potions":return "module-potions";case "fullbright":return "module-fullbright";case "sneak":return "module-sneak";case "hitcolor":return "module-hitcolor";case "particles":return "module-particles";case "classic":return "module-classic";case "hand":return "module-hand";case "hurtcam":return "module-hurtcam";case "bobbing":return "module-bobbing";case "time":return "module-daytime";case "lookback":return "module-lookback";case "blur":return "module-naturalmotionblur";case "hotbar":return "module-hotbar";case "tab":return "module-tab";case "itemphysics":return "module-items";case "viewmodel":return "module-viewmodel";case "daytime":return "module-daytime";case "eatingpack":return "module-eatingpack";case "crosshairaddons":return "module-crosshairaddons";case "shieldfixes":return "module-shieldfixes";case "bettertotemcounter":return "module-bettertotemcounter";case "statuseffecttimer":return "module-statuseffecttimer";case "appleskin":return "module-appleskin";case "combat-hitboxes":return "module-combat-hitboxes";case "naturalmotionblur":return "module-naturalmotionblur";case "bactromod":return "module-bactromod";case "shulkerboxtooltip":return "module-shulkerboxtooltip";case "elytraswapperplus":return "module-elytraswapperplus";case "elytrapitch":return "module-elytrapitch";case "handtweaks":return "module-handtweaks";case "lookbehind":return "module-lookback";case "shieldreturn":return "module-shieldreturn";case "betterhitreg":return "module-betterhitreg";default:return id;}}
