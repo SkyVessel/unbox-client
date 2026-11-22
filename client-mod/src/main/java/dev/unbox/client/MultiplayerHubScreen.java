@@ -12,7 +12,8 @@ public final class MultiplayerHubScreen extends JoinMultiplayerScreen {
  @Override public boolean isPauseScreen(){return false;}
  public boolean publicAllowed(){return minecraft.allowsMultiplayer()&&!System.getProperty("unbox.accountKind","microsoft").equals("local");}
  @Override protected void init(){super.init();int w=Math.min(72,Math.max(45,(width-128)/2));
-  addRenderableWidget(Button.builder(Component.literal("Friends"),b->minecraft.setScreen(new FriendsScreen(this))).bounds(6,6,w,20).build());
+  addRenderableWidget(Button.builder(Component.literal("Servers"),b->{}).bounds(5,2,48,16).build()).active=false;
+  addRenderableWidget(Button.builder(Component.literal("Friend worlds"),b->minecraft.setScreen(new FriendWorldsScreen(this))).bounds(55,2,78,16).build());
   addRenderableWidget(Button.builder(Component.literal("Connection"),b->minecraft.setScreen(new NetworkDiagnosticsScreen(this))).bounds(width-w-6,6,w,20).build());
   restrictPublic();
  }

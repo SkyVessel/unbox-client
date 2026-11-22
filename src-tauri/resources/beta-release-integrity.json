@@ -2,26 +2,38 @@
   "version": "0.2.27",
   "stableSource": "v0.2.22",
   "stable": {
-    "unbox-client.jar": "1883e505d66d0ea84a61d83183067c5bf5be0b36f369a9d64ec932dcca09d8ae",
-    "unbox-client-neoforge-26.1.2.jar": "db44eedd766007cb40f8472d6ab70772460db13ea397035ee570e28bc45b05f1",
-    "unbox-client-26.3.jar": "98cd945be065d1b0caa2244389ca07aff37b6256d998cfb0d81fd7f06c97ea0f",
-    "unbox-client-neoforge.jar": "5035dc94d8c4265dc810af8fedd7d20a3f27e65d807830128df05013df8309dc",
-    "unbox-client-26.1.2.jar": "6856cd902601f4fd4a07d282bd308c8c6a33dd10c36696bc62aebf7b841d7682",
-    "unbox-client-neoforge-26.3.jar": "c314ca9ddd7a9c1dcc5c949700f120ecff9be1d00b7b6ef794efb6d4c8bd1f19"
+    "unbox-client.jar": "5b9f6dbb7a1fb1c100e76aae36aa801cee48248cc06dfcb5c5cbf0b5ec80471d",
+    "unbox-client-neoforge-26.1.2.jar": "a8e3291f00a5b0e4fa5aa0ac1681e20a96c7f90f54b5d1d95325c021310bd386",
+    "unbox-client-26.3.jar": "34144f8100a13e4d52057354d3f95ff843c6447069ae77cf8d08dad50dc1fc35",
+    "unbox-client-neoforge.jar": "ad4a8be03d34a3ac2eb98737101fe7013cf203f223bea0e8a47d0d8ad6ad8240",
+    "unbox-client-26.1.2.jar": "ec5b02c8de42962da0e01e3f768ae983da771f72b01b6cfab4c4b3bad9285ce4",
+    "unbox-client-neoforge-26.3.jar": "09e7fb4de47eb2d46d0b1031eaf6fdedb290e6b1269067a8a1885328731253fa"
   },
   "beta": {
-    "unbox-client-26.3-beta.jar": "3571dc246d9052fde8fbfbc81f601e26948a865546296a63456a3ac249931274",
-    "unbox-client-neoforge-26.3-beta.jar": "5a30b04490f340d8eaa7d741b142dd9e305c48b5d37cea94b7074430f5976692",
-    "unbox-client-1.21.11-beta.jar": "1af334ac8973b67795db9bfe642fb38e91779895ec50670c4cc2f81fa256b8d4",
-    "unpvp-forge-1.8.9.jar": "7831d7f1d8cfbcef2d87ae626eda6328a4c368e6bb2a5040d0a34ba6682823cc",
+    "unbox-client-26.3-beta.jar": "d16054e426064d5764f84597e43f0d0793d50068c54eedb6cc82a28df1cd8afe",
+    "unbox-client-neoforge-26.3-beta.jar": "24ba4c7bc3620ea61e5a7722c5271037e36141fffcd3293f46c1d608b8216197",
+    "unbox-client-1.21.11-beta.jar": "b328ee4cfceeaee8ac0a54ec7d83f15a90154f3eef8a657bd6f807fc9484bfd4",
+    "unpvp-forge-1.8.9.jar": "63ef88bd26c6023117cccfd2076eae8d3a382292e88404b58e048b8edd4be89f",
     "unpvp-network.jar": "8a7dfe59357e82027e21c022f5e3d77bffe63f2c2f6c394a69fa8d6c8e624942",
     "unpvp-pvp.jar": "82e4143102acc875ece3e9b3a5a77cf94e6dbe141a174d704d04c1590c2bba36",
     "unpvp-patcher-performance.jar": "baf4ca75811f31c2da542a481db78db0c9b539a2bbc69929f2bf597b298b6328",
     "unbox-clean-test-1.8.9.jar": "b17253d1cc0e9c81553a20464c2f75e3fd30b8b8283dcf53da4aecf5c00d25a8",
-    "unbox-client-26.1-beta.jar": "2d3ffd33a6858d970bed5dcd64c0bb988ce2d3672b8584fb4db0289ecc75e153",
-    "unbox-client-26.1.2-beta.jar": "ecefc884f841c8aa39472081b032af7cabcd8a0e392eb05a4b50dff416216999",
-    "unbox-client-1.20.1-beta.jar": "67b14a544781f6bd02de88e1761c4a1f3a78b25a38d35c1dd8ca139d660f55c7",
-    "unbox-client-neoforge-26.1-beta.jar": "30056c55e0eec8acfaca7f6c87a565f829b23c816f4c6af72106e4f3a4a752ff",
-    "unbox-client-neoforge-26.1.2-beta.jar": "8fe8fe1a05e84748e03b365cd13cf44e2fd7fb3fdb42c35d7221cfbab837c3e4"
+    "unbox-client-26.1-beta.jar": "5ff9b94286ab6827eb1fc6f6c01155f869daf9b4aa6f8226594f88f5d328a600",
+    "unbox-client-26.1.2-beta.jar": "82921c377035ebeaca4ffcf344ed3d271ffbec0c3849b3a06a53470a7d317655",
+    "unbox-client-1.20.1-beta.jar": "c115030ab5c2102e6189af1d8b73a93f7a502e5e856aa00ed1e19d128510949c",
+    "unbox-client-neoforge-26.1-beta.jar": "b772930872713877386efaec150f71ca8b8f7b2057b7ec209bf6df68f5bd2e87",
+    "unbox-client-neoforge-26.1.2-beta.jar": "31db70fb2d9c01253cc024a763058ff5982921bb859cc1464a2b37675caefa31"
+  },
+  "localOverlay": "phase-6-friend-worlds",
+  "friendWorlds": {
+    "unbox-friends-1.20.1-fabric.jar": "da74b15f12e02e2072c8148d9f9b3a530b91c67a969735b1339e7e775486e7ae",
+    "unbox-friends-1.21.11-fabric.jar": "0a4f38d60026bf92a9becff670b889522839e08f22455da4e19a68a53b93940b",
+    "unbox-friends-26.1-fabric.jar": "99e20172a68501984c7c62af286a75ae0b4a41916041ed9bfb53332a81bb465d",
+    "unbox-friends-26.1-neoforge.jar": "c4e06668ab7534b556816d0e9dd7c7cd807a22294f98b8bcdd0d8c795d1acd2b",
+    "unbox-friends-26.1.2-fabric.jar": "9d46ceb486b9cf7da9f038d4b4566aad43b258a001cbb1a63d10a548221d7692",
+    "unbox-friends-26.1.2-neoforge.jar": "f0febb9e629411fbc212bf7a57daab23fab2962eeb88a4413fd92fbf0e9e1e66",
+    "unbox-friends-26.2-fabric.jar": "1e45be2ec996d8dbe8a62d727230cca412e5271a8c665d886f1fc5ac3ad4e0db",
+    "unbox-friends-26.3-fabric.jar": "ae5a0935181f0423f47860071f8ed45f64f32722c247daecb32083b21cab617c",
+    "unbox-friends-26.3-neoforge.jar": "cc1ef82a428bf0655574216c5fb1f372becacbea4f97d683ace3ce0ae6cc0c2e"
   }
 }

@@ -140,7 +140,7 @@ pub fn launch_profile(runtime:Runtime,app:tauri::AppHandle,id:String,username:St
 pub fn run_profile(runtime:Runtime,app:tauri::AppHandle,profile:Value,username:String,memory:u32,prepare_only:bool){
     tauri::async_runtime::spawn(async move {
         let mut current=profile.clone();
-        let result=async{for _ in 0..4{let run=launcher::run(&runtime,&current,&username,memory.clamp(2048,16384),prepare_only,false,Some(&app)).await;let resumed=match run{Err(e)=>Err(e),Ok(()) if prepare_only||launch_modes::selected(&current)!=launch_modes::CLIENT=>Ok(None),Ok(())=>sharing::resume(&runtime,&current).await};feedback::finish_modern(&runtime,&current,&resumed).await;if let Some(next)=resumed?{current=next;*runtime.job.lock().unwrap()=json!({"busy":true,"stage":"Preparing friend’s mods","profileId":current["id"]});}else{return Ok(())}}Err::<(),String>("Host mods keep changing. Ask for a new invitation.".into())}.await;
+        let result=async{for _ in 0..4{let run=launcher::run(&runtime,&current,&username,memory.clamp(2048,16384),prepare_only,false,Some(&app)).await;let resumed=match run{Err(e)=>Err(e),Ok(()) if prepare_only||launch_modes::selected(&current)==launch_modes::OWN=>Ok(None),Ok(())=>sharing::resume(&runtime,&current).await};feedback::finish_modern(&runtime,&current,&resumed).await;if let Some(next)=resumed?{current=next;*runtime.job.lock().unwrap()=json!({"busy":true,"stage":"Preparing friend’s mods","profileId":current["id"]});}else{return Ok(())}}Err::<(),String>("Host mods keep changing. Ask for a new invitation.".into())}.await;
         let mut job=runtime.job.lock().unwrap();
         *job=match result {Ok(_)=>json!({"busy":false,"stage":if prepare_only{"Ready"}else{"Game closed"},"progress":100,"profileId":current["id"]}),Err(e)=>json!({"busy":false,"stage":"Failed","error":e,"profileId":current["id"]})};
     });
@@ -150,7 +150,7 @@ async fn list_content(rt: tauri::State<'_,Runtime>, id: String, kind: String) ->
     let rt=rt.inner().clone();tauri::async_runtime::spawn_blocking(move||content::list(&rt,&id,&kind)).await.map_err(|_|"Could not read content list")?
 }
 fn managed_mod_names(game:&std::path::Path)->std::collections::HashSet<String>{
-    let mut names=std::collections::HashSet::from(["unbox-client.jar".to_owned()]);
+    let mut names=std::collections::HashSet::from(["unbox-client.jar".to_owned(),"unbox-friend-worlds.jar".to_owned()]);
     for manifest in ["unbox-performance-lock.json","unbox-survival-mods-lock.json","unbox-beta-mods.json"]{if let Ok(bytes)=fs::read(game.join(manifest)){if let Ok(Value::Array(entries))=serde_json::from_slice::<Value>(&bytes){for m in entries{if let Some(name)=m["filename"].as_str(){names.insert(name.to_owned());names.insert(format!("{name}.disabled"));}}}}}
     names
 }

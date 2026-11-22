@@ -185,6 +185,7 @@ if os.environ.get('UNBOX_SURVIVAL_LAN')=='host':
     args=[a for a in args if not a.startswith('-Dunbox.benchmark=')]
     args.insert(1,'-Dunbox.survivalLan=host')
 if os.environ.get('UNBOX_VANILLA_INTEROP')=='1':args.insert(1,'-Dunbox.vanillaInterop=true')
+if os.environ.get('UNBOX_SKIP_PACKS')=='1':args.insert(1,'-Dunbox.skipPacksFixture=true')
 if os.environ.get('UNBOX_SYNC_FIXTURE')=='1':args.insert(1,'-Dunbox.syncFixture=true')
 if 'UNBOX_SHARED_CACHE' in os.environ:args.insert(1,'-Dunbox.sharedCache='+os.environ['UNBOX_SHARED_CACHE'])
 if resume or os.environ.get('UNBOX_COLD_JOIN')=='1':args.insert(1,'-Dunbox.syncResume=true')

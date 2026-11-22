@@ -51,4 +51,5 @@ if version=='26.3':toml.write_text(toml.read_text().replace('versionRange="[26.1
 p=build/'unbox.mixins.json';d=json.loads(p.read_text());d['client'].remove('FreelookMixin');d['client']+=['NeoFreelookCameraMixin','NeoLoginQueryMixin','NeoLoginAnswerMixin','NeoLoginClientMixin','NeoLoginServerMixin'];p.write_text(json.dumps(d))
 suffix='-'+version+'-beta'
 subprocess.run(['jar','--create','--file',str(ROOT/('src-tauri/resources/unbox-client-neoforge'+suffix+'.jar')),'-C',str(build),'.'],check=True)
+subprocess.run([sys.executable,ROOT/'scripts/package-friend-worlds.py',version,'neoforge',build,ROOT/f'src-tauri/resources/unbox-friends-{version}-neoforge.jar'],check=True)
 print('Built native NeoForge Unbox module')

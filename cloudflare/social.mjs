@@ -70,7 +70,7 @@ export default {
     const invites=await db.prepare('SELECT i.*,p.name AS senderName FROM invites i JOIN people p ON p.id=i.sender WHERE (i.receiver=? OR i.sender=?) AND i.expires>? ORDER BY i.expires DESC LIMIT 100').bind(me.id,me.id,now).all();
     const logos=await equippedLogos(db,[me.uuid,...badges,...friends.results.filter(f=>f.kind==='microsoft').map(f=>f.uuid)],now);
     const playerLogos=Object.fromEntries([me.uuid,...badges].filter(id=>logos[id]).map(id=>[id,logos[id]]));
-    return reply({protocol:2,invitePolling:true,transport:transportVersion,self:me,playerLogos,assets:me.kind==='microsoft'?await ownership(db,me.uuid,now):{items:[],features:[],equipment:[]},badges,friends:friends.results.map(f=>({...f,logo:f.kind==='microsoft'?logos[f.uuid]||null:null,online:now-f.seen<90000,direction:f.sender===me.id?'outgoing':'incoming'})),invites:invites.results.map(i=>({...i,room:JSON.parse(i.room)}))});
+    return reply({protocol:2,inviteClaims:true,invitePolling:true,transport:transportVersion,self:me,playerLogos,assets:me.kind==='microsoft'?await ownership(db,me.uuid,now):{items:[],features:[],equipment:[]},badges,friends:friends.results.map(f=>({...f,logo:f.kind==='microsoft'?logos[f.uuid]||null:null,online:now-f.seen<90000,direction:f.sender===me.id?'outgoing':'incoming'})),invites:invites.results.map(i=>({...i,room:JSON.parse(i.room)}))});
    }
    if(path==='/v1/friends/request'&&request.method==='POST'){
     if(!/^[A-F0-9]{12}$/.test(b.code||''))return reply({error:'Enter the 12-character friend code'},400);
@@ -94,11 +94,18 @@ export default {
     // A dismissed/recreated invitation must not outlive the reused host grant. Legacy hosts omit this field.
     if(b.grantExpires!=null&&(!Number.isSafeInteger(b.grantExpires)||b.grantExpires<=now))return reply({error:"Invitation grant expired"},400);
     const expires=b.grantExpires==null?now+300000:Math.min(now+300000,b.grantExpires);
+    r.grantUntil=Math.min(now+900000,b.grantExpires??expires);
     await db.batch([
      db.prepare("DELETE FROM invites WHERE sender=? AND receiver=? AND (expires<=? OR join_secret IS NOT ? OR json_extract(room,'$.id') IS NOT ?)").bind(me.id,b.id,now,b.joinSecret,r.id),
      db.prepare("UPDATE invites SET room=json_set(?, '$.transport',json_extract(room,'$.transport')) WHERE sender=? AND receiver=?").bind(JSON.stringify(r),me.id,b.id),
      db.prepare('INSERT INTO invites(id,sender,receiver,room,expires,join_secret) SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM invites WHERE sender=? AND receiver=?)').bind(crypto.randomUUID(),me.id,b.id,JSON.stringify(r),expires,b.joinSecret,me.id,b.id)
     ]);return reply({ok:true});
+   }
+   if(path==='/v1/invites/claim'&&request.method==='POST'){
+    const invite=await db.prepare('SELECT sender FROM invites WHERE id=? AND receiver=? AND expires>?').bind(b.id,me.id,now).first();
+    if(!invite||!await mutual(invite.sender))return reply({error:'Invitation expired'},404);
+    const row=await db.prepare("UPDATE invites SET expires=max(expires,min(?,coalesce(json_extract(room,'$.grantUntil'),expires))) WHERE id=? AND receiver=? AND expires>? RETURNING expires").bind(now+600000,b.id,me.id,now).first();
+    return row?reply(row):reply({error:'Invitation expired'},404);
    }
    if(path==='/v1/invites/transport'&&request.method==='POST'){const result=await exchange(db,me,b,now,mutual);const {status=200,...value}=result;return reply(value,status);}
    if(path==='/v1/invites/relay'&&request.method==='POST'){
@@ -106,7 +113,7 @@ export default {
     await db.prepare('UPDATE invites SET relay_requested=1 WHERE id=?').bind(b.id).run();return reply({ok:true});
    }
    if(path==='/v1/room'&&request.method==='POST'){
-    if(!b.room){await db.prepare('DELETE FROM invites WHERE sender=?').bind(me.id).run();return reply({ok:true})}const r=room(b.room);await db.prepare("UPDATE invites SET room=json_set(?, '$.transport',json_extract(room,'$.transport')) WHERE sender=? AND expires>? AND json_extract(room,'$.id')=?").bind(JSON.stringify(r),me.id,now,r.id).run();return reply({ok:true});
+    if(!b.room){await db.prepare('DELETE FROM invites WHERE sender=?').bind(me.id).run();return reply({ok:true})}const r=room(b.room);await db.prepare("UPDATE invites SET room=json_set(?, '$.transport',json_extract(room,'$.transport'),'$.grantUntil',json_extract(room,'$.grantUntil')) WHERE sender=? AND expires>? AND json_extract(room,'$.id')=?").bind(JSON.stringify(r),me.id,now,r.id).run();return reply({ok:true});
    }
    if(path==='/v1/invites/dismiss'&&request.method==='POST'){await db.prepare('DELETE FROM invites WHERE id=? AND receiver=?').bind(b.id,me.id).run();return reply({ok:true});}
    return reply({error:'Not found'},404);

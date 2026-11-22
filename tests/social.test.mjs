@@ -211,3 +211,22 @@ test('recreated invitations cannot outlive the host grant; legacy senders retain
   const i=(await send(db,guest,'invites')).invites[0];assert.ok(i.expires>=before+300000&&i.expires<=Date.now()+300000);
  }finally{db.sql.close()}
 });
+
+test('only the recipient can hold a live invite through relay setup, bounded by the host grant',async()=>{
+ const db=database(),host=player('Host'),guest=player('Guest'),other=player('Other');
+ try{
+  for(const p of [host,guest,other])await register(db,p);
+  await befriend(db,host,guest);
+  const grantExpires=Date.now()+450000,r=sampleRoom();
+  await send(db,host,'invites/send',{id:guest.id,room:r,joinSecret:'b'.repeat(64),grantExpires});
+  const old=(await send(db,guest,'invites')).invites[0];
+  assert.ok(old.expires<grantExpires);
+  assert.equal((await send(db,other,'invites/claim',{id:old.id})).status,404);
+  await send(db,host,'room',{room:{...r,relay:'local.e4mc.link'}});
+  assert.equal((await send(db,guest,'invites/claim',{id:old.id})).expires,grantExpires);
+  assert.equal((await send(db,guest,'invites/relay',{id:old.id})).status,200);
+  assert.equal((await send(db,guest,'invites/claim',{id:old.id})).expires,grantExpires);
+  db.sql.prepare('UPDATE invites SET expires=0 WHERE id=?').run(old.id);
+  assert.equal((await send(db,guest,'invites/claim',{id:old.id})).status,404);
+ }finally{db.sql.close()}
+});

@@ -236,3 +236,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .shell.reduced-motion .launch-modes:before{transition:none}
 @media(prefers-reduced-motion:reduce){.launch-modes:before{transition:none}}
 @media(prefers-reduced-transparency:reduce){.launch-modes{background:#eee9ef;backdrop-filter:none}}
+
+.invitation-stack .invitation-popup{
+  color:#2c2730;text-shadow:none;background:linear-gradient(135deg,#fffffff2,#f2eef5eb);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-radius:14px;
+  padding:8px 10px;gap:8px;grid-template-columns:26px minmax(0,1fr) auto;
+  box-shadow:inset 0 0 0 1px #ffffffa6,0 4px 18px #392e4524;
+}
+.invitation-popup .invitation-face{width:26px;height:26px;background:#e7e1eb;border-radius:7px;overflow:hidden}
+.invitation-popup .invitation-face img{width:100%;height:100%}
+.invitation-popup .invitation-copy span{color:#514c56}
+.invitation-popup .invitation-actions button{border-radius:8px;padding-inline:8px}
+.invitation-popup .invitation-actions .primary{background:#e2cbed;color:#382541}
+.invitation-popup .invitation-actions .secondary{background:#e8e6eb;color:#403c44}
+.opaque .invitation-stack .invitation-popup{background:#f7f5f8;backdrop-filter:none}

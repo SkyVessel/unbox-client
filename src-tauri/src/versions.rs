@@ -31,7 +31,7 @@ pub fn channel_namespace(loader:&str,version:&str,channel:&str)->String{
 /// Native shared-file preparation also supports the development Fabric backport.
 /// This does not expose unverified profile creation or other backport loaders.
 pub fn shared_supported(loader: &str, version: &str) -> bool {
-    (supported(version) && matches!(loader, "fabric" | "neoforge")) || (loader == "fabric" && version == "1.21.11")
+    (supported(version) && matches!(loader, "fabric" | "neoforge")) || (loader == "fabric" && matches!(version,"1.21.11"|"1.20.1"))
 }
 pub fn java_major(version: &str) -> Option<u32> {
     match version {
@@ -68,7 +68,8 @@ pub fn shared_namespace(loader: &str, version: &str) -> String {
     #[test]fn shared_fabric_backport_is_loader_scoped() {
         assert!(shared_supported("fabric","1.21.11"));
         assert!(!shared_supported("neoforge","1.21.11"));
-        assert!(!shared_supported("fabric","1.20.1"));
+        assert!(shared_supported("fabric","1.20.1"));
+        assert!(!shared_supported("forge","1.20.1"));
         assert!(!shared_supported("forge","26.3"));
     }
     #[test]fn backport_java_requirements_do_not_enable_unverified_profiles() {

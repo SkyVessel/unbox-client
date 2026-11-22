@@ -146,6 +146,11 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
                 }
                 download(&client,m["url"].as_str().ok_or("Missing mod URL")?,&path,Some(hash)).await?;
             }
+            if mode==crate::launch_modes::FPS {
+                let name=format!("unbox-friends-{version}-{loader}.jar");
+                let bytes=fs::read(rt.resources.join("resources").join(name)).map_err(|_|"Friend worlds module missing")?;
+                write_if_changed(&game.join("mods/unbox-friend-worlds.jar"),&bytes)?;
+            }
             if full_client {
                 let own=rt.resources.join(crate::versions::profile_resource(profile)?);
                 write_if_changed(&game.join("mods/unbox-client.jar"),&fs::read(own).map_err(|_|"Unbox in-game module is missing from this build")?)?;
@@ -174,6 +179,7 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
     if argv.iter().any(|s|s.contains("${")){return Err("Unresolved launch argument".into())}
     let log=fs::File::create(game.join("logs/unbox-launch.log")).map_err(|e|e.to_string())?;
     let mut child=crate::process::async_command(java).args(argv).current_dir(&game).stdout(log.try_clone().map_err(|e|e.to_string())?).stderr(log).spawn().map_err(|e|e.to_string())?;
+    rt.job.lock().unwrap()["launchMode"]=json!(mode);
     phase(rt,"Playing",100);
     let minimize=fs::read(rt.root.join("state.json")).ok().and_then(|b|serde_json::from_slice::<Value>(&b).ok()).is_none_or(|s|s["settings"]["minimize"]!=false);
     if minimize{if let Some(w)=app.and_then(|a|a.get_webview_window("main")){let _=w.minimize();}}

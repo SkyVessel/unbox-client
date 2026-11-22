@@ -9,6 +9,11 @@ for name,digest in manifest['beta'].items():
  assert hashlib.sha256((res/name).read_bytes()).hexdigest()==digest,name
  with zipfile.ZipFile(res/name) as z:
   assert not any('SilentAgent' in n or 'CustomerSync' in n for n in z.namelist()),name
+for name,digest in manifest.get('friendWorlds',{}).items():
+ assert hashlib.sha256((res/name).read_bytes()).hexdigest()==digest,name
+ with zipfile.ZipFile(res/name) as jar:
+  assert {n for n in jar.namelist() if n.endswith('.class')}=={
+   'dev/unbox/client/FpsFriendWorlds.class','dev/unbox/client/mixin/FpsFriendTabMixin.class'},name
 for lock in ['beta-mods-1.21.11.json','beta-mods-1.20.1.json']:
  for entry in json.loads((res/lock).read_text()):
   assert Path(entry['filename']).name==entry['filename']

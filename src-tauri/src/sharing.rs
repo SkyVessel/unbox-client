@@ -62,7 +62,7 @@ pub fn apply(rt:&Runtime,source:&Value,request:&Value)->Result<Value,String>{
   }else{let metadata=zip.by_name("fabric.mod.json").map_err(|_|"Downloaded mod is not for Fabric")?;if metadata.size()>262144{return Err("Mod metadata is too large".into())}let m:Value=crate::fabric_metadata::read(metadata)?;if m["id"]!=expected["id"]||m["environment"]=="client"||m["environment"]=="server"{return Err("Downloaded mod metadata does not match the shared list".into())}}
 
  }
- let loader=manifest["loader"].as_str().unwrap();let version=manifest["minecraft"].as_str().unwrap();let channel=if version=="1.21.11"{ "beta" }else{crate::versions::channel(source)};let namespace=crate::versions::channel_namespace(loader,version,channel);let id=uuid::Uuid::new_v3(&host_uuid,namespace.as_bytes()).to_string();let dir=profile_dir(rt,&id)?;let original=profile_dir(rt,source["id"].as_str().ok_or("Missing source profile")?)?;
+ let loader=manifest["loader"].as_str().unwrap();let version=manifest["minecraft"].as_str().unwrap();let channel=if matches!(version,"1.21.11"|"1.20.1"){ "beta" }else{crate::versions::channel(source)};let namespace=crate::versions::channel_namespace(loader,version,channel);let id=uuid::Uuid::new_v3(&host_uuid,namespace.as_bytes()).to_string();let dir=profile_dir(rt,&id)?;let original=profile_dir(rt,source["id"].as_str().ok_or("Missing source profile")?)?;
  fs::create_dir_all(&dir).map_err(|e|e.to_string())?;let stage=dir.join(format!(".mods-{}",uuid::Uuid::new_v4()));fs::create_dir(&stage).map_err(|e|e.to_string())?;
  let result=(||->Result<(),String>{
   // Keep only personal client-side mods. Gameplay is exactly the host manifest.
@@ -78,12 +78,15 @@ pub fn apply(rt:&Runtime,source:&Value,request:&Value)->Result<Value,String>{
   Ok(())})();if result.is_err(){let _=fs::remove_dir_all(&stage);}result?;
  if !dir.join("profile.json").exists(){for rel in ["options.txt","config/unbox.properties"]{let from=original.join(rel);let to=dir.join(rel);if from.is_file(){if let Some(p)=to.parent(){fs::create_dir_all(p).map_err(|e|e.to_string())?;}fs::copy(from,to).map_err(|e|e.to_string())?;}}}
  if manifest["schema"]==2{
-  for folder in ["resourcepacks","shaderpacks"]{let stage=dir.join(format!(".{folder}-{}",uuid::Uuid::new_v4()));fs::create_dir(&stage).map_err(|e|e.to_string())?;
+  for folder in ["resourcepacks","shaderpacks"]{
+   if request[if folder=="resourcepacks"{"syncPacks"}else{"syncShaders"}]==false{continue}
+   let stage=dir.join(format!(".{folder}-{}",uuid::Uuid::new_v4()));fs::create_dir(&stage).map_err(|e|e.to_string())?;
    let prepared=(||->Result<(),String>{for e in manifest["files"].as_array().unwrap().iter().filter(|e|kind(e)==folder){fs::copy(cache.join(format!("{}.jar",e["hash"].as_str().unwrap())),stage.join(e["name"].as_str().unwrap())).map_err(|e|e.to_string())?;}Ok(())})();if let Err(e)=prepared{let _=fs::remove_dir_all(&stage);return Err(e)}
    let target=dir.join(folder);let backup=dir.join(format!(".{folder}-previous"));if backup.exists(){return Err("Pending pack recovery; retry joining".into())}if target.exists(){fs::rename(&target,&backup).map_err(|e|e.to_string())?;}if let Err(e)=fs::rename(&stage,&target){if backup.exists(){let _=fs::rename(&backup,&target);}return Err(e.to_string())}if backup.exists(){fs::remove_dir_all(&backup).map_err(|e|e.to_string())?;}
   }
-  let options=dir.join("options.txt");let previous=fs::read_to_string(&options).unwrap_or_default();let mut lines:Vec<String>=previous.lines().filter(|l|!l.starts_with("resourcePacks:")&&!l.starts_with("incompatibleResourcePacks:")).map(str::to_owned).collect();let mut selected=vec![json!("vanilla")];selected.extend(manifest["resourcePacks"].as_array().unwrap().clone());lines.push(format!("resourcePacks:{}",json!(selected)));lines.push("incompatibleResourcePacks:[]".into());atomic(&options,(lines.join("\n")+"\n").as_bytes())?;
-  let iris=dir.join("config/iris.properties");let previous=fs::read_to_string(&iris).unwrap_or_default();let mut lines:Vec<String>=previous.lines().filter(|l|!l.starts_with("shaderPack=")&&!l.starts_with("enableShaders=")).map(str::to_owned).collect();lines.push(format!("shaderPack={}",manifest["shaderPack"].as_str().unwrap()));lines.push(format!("enableShaders={}",manifest["shadersEnabled"].as_bool().unwrap()));atomic(&iris,(lines.join("\n")+"\n").as_bytes())?;
+  if request["syncPacks"]!=false{let options=dir.join("options.txt");let previous=fs::read_to_string(&options).unwrap_or_default();let mut lines:Vec<String>=previous.lines().filter(|l|!l.starts_with("resourcePacks:")&&!l.starts_with("incompatibleResourcePacks:")).map(str::to_owned).collect();let mut selected=vec![json!("vanilla")];selected.extend(manifest["resourcePacks"].as_array().unwrap().clone());lines.push(format!("resourcePacks:{}",json!(selected)));lines.push("incompatibleResourcePacks:[]".into());atomic(&options,(lines.join("\n")+"\n").as_bytes())?;
+  }
+  if request["syncShaders"]!=false{let iris=dir.join("config/iris.properties");let previous=fs::read_to_string(&iris).unwrap_or_default();let mut lines:Vec<String>=previous.lines().filter(|l|!l.starts_with("shaderPack=")&&!l.starts_with("enableShaders=")).map(str::to_owned).collect();lines.push(format!("shaderPack={}",manifest["shaderPack"].as_str().unwrap()));lines.push(format!("enableShaders={}",manifest["shadersEnabled"].as_bool().unwrap()));atomic(&iris,(lines.join("\n")+"\n").as_bytes())?;}
  }
  let mut profile:Value=fs::read(dir.join("profile.json")).ok().and_then(|b|serde_json::from_slice(&b).ok()).filter(Value::is_object).unwrap_or_else(||json!({"name":format!("Friend · {}",&host[..8]),"icon":"grass_block"}));
  profile["id"]=json!(id);profile["version"]=json!(version);profile["loader"]=json!(loader);profile["sharedHost"]=json!(host);profile["channel"]=json!(channel);
@@ -99,7 +102,7 @@ pub fn invite_profile(rt:&Runtime,view:&Value,invite_id:&str,account_uuid:&str)-
  let invite=view["invites"].as_array().and_then(|list|list.iter().find(|i|i["id"]==invite_id&&i["receiver"]==view["self"]["id"]&&i["expires"].as_u64().is_some_and(|n|n>now))).ok_or("Invitation expired; ask your friend to invite again")?;
  let host=invite["sender"].as_str().ok_or("Missing host")?;let host_uuid=uuid::Uuid::parse_str(host).map_err(|_|"Invalid host")?;
  let loader=invite["room"]["loader"].as_str().ok_or("Ask your friend to update Unbox and send a new invitation")?;
- let channel=if invite["room"]["channel"]=="beta"||matches!(invite["room"]["minecraft"].as_str(),Some("1.21.11"|"1.8.9")){"beta"}else{"stable"};
+ let channel=if invite["room"]["channel"]=="beta"||matches!(invite["room"]["minecraft"].as_str(),Some("1.20.1"|"1.21.11"|"1.8.9")){"beta"}else{"stable"};
  if !crate::versions::profile_supported(invite["room"]["minecraft"].as_str().unwrap_or(""),loader,channel){return Err("Unsupported host game version or loader".into())}
  let version=invite["room"]["minecraft"].as_str().unwrap();let namespace=crate::versions::channel_namespace(loader,version,channel);
  let id=uuid::Uuid::new_v3(&host_uuid,namespace.as_bytes()).to_string();let dir=profile_dir(rt,&id)?;
@@ -123,15 +126,17 @@ pub fn invite_profile(rt:&Runtime,view:&Value,invite_id:&str,account_uuid:&str)-
  let mut bridge=view.clone();bridge["updated"]=json!(now);bridge["seenInvites"]=json!([invite_id]);crate::social::atomic(&game.join("unbox-social-view.json"),&serde_json::to_vec(&bridge).unwrap())?;Ok(profile)
 }
 pub async fn resume(rt:&Runtime,source:&Value)->Result<Option<Value>,String>{
- let dir=crate::game_dir(rt,source)?;
- let switch=dir.join("unbox-switch-request.json");if switch.exists(){let bytes=fs::read(&switch).map_err(|e|e.to_string())?;fs::remove_file(switch).map_err(|e|e.to_string())?;if bytes.len()>4096{return Err("Invalid invitation switch".into())}let r:Value=serde_json::from_slice(&bytes).map_err(|_|"Invalid invitation switch")?;let _guard=rt.auth.lock().await;let a=crate::auth::restore_account(rt,&Value::Null)?;let uuid=a["uuid"].as_str().unwrap_or("").replace('-',"");if uuid.is_empty()||r["accountUuid"].as_str().unwrap_or("").replace('-',"")!=uuid{return Err("Account changed before joining".into())}let view=rt.social.lock().await.view.clone();return invite_profile(rt,&view,r["id"].as_str().unwrap_or(""),&uuid).map(Some)}
+ let fps=crate::launch_modes::selected(source)==crate::launch_modes::FPS;
+ let dir=if fps{crate::launch_modes::directory(&profile_dir(rt,source["id"].as_str().ok_or("Missing profile")?)?,source)?}else{crate::game_dir(rt,source)?};
+ let switch=dir.join("unbox-switch-request.json");if switch.exists(){let bytes=fs::read(&switch).map_err(|e|e.to_string())?;fs::remove_file(switch).map_err(|e|e.to_string())?;if bytes.len()>4096{return Err("Invalid invitation switch".into())}let r:Value=serde_json::from_slice(&bytes).map_err(|_|"Invalid invitation switch")?;let _guard=rt.auth.lock().await;let a=crate::auth::restore_account(rt,&Value::Null)?;let uuid=a["uuid"].as_str().unwrap_or("").replace('-',"");if r["at"].as_u64().is_none_or(|at|std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis().saturating_sub(at as u128)>120000){return Err("World selection expired".into())}if uuid.is_empty()||r["accountUuid"].as_str().unwrap_or("").replace('-',"")!=uuid{return Err("Account changed before joining".into())}let id=r["id"].as_str().ok_or("Missing invitation")?;let view=crate::social::claim_for_launch(rt,&a,id).await?;return invite_profile(rt,&view,id,&uuid).map(Some)}
+ if fps{return Ok(None)}
  let path=dir.join("unbox-sync-request.json");if !path.exists(){return Ok(None)}let bytes=fs::read(&path).map_err(|e|e.to_string())?;fs::remove_file(path).map_err(|e|e.to_string())?;if bytes.len()>200000{return Err("Shared manifest is too large".into())}let request:Value=serde_json::from_slice(&bytes).map_err(|_|"Invalid sync completion")?;
  let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis()as u64;if request["at"].as_u64().is_none_or(|n|now.saturating_sub(n)>120000){return Err("Sync completion expired; join again".into())}
  let _guard=rt.auth.lock().await;let account=crate::auth::restore_account(rt,&Value::Null)?;let uuid=account["uuid"].as_str().unwrap_or("").replace('-',"");if request["accountUuid"].as_str().unwrap_or("").replace('-',"")!=uuid||uuid.is_empty(){return Err("Account changed during synchronization".into())}
  let view=rt.social.lock().await.view.clone();let invite=view["invites"].as_array().and_then(|list|list.iter().find(|i|i["id"]==request["inviteId"]&&i["sender"]==request["hostId"])).ok_or("Invitation is no longer available. Downloaded mods remain cached.")?;
  let copy=rt.clone();let source=source.clone();let r=request.clone();let mut profile=tauri::async_runtime::spawn_blocking(move||apply(&copy,&source,&r)).await.map_err(|_|"Could not prepare shared mods")??;
  let mut saved:Value=serde_json::from_slice(&fs::read(rt.root.join("state.json")).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;describe_friend(&mut profile,&view,invite,now);atomic(&profile_dir(rt,profile["id"].as_str().unwrap())?.join("profile.json"),&serde_json::to_vec(&profile).unwrap())?;select_shared(&mut saved,&profile)?;atomic(&rt.root.join("state.json"),&serde_json::to_vec(&saved).unwrap())?;
- let target=profile_dir(rt,profile["id"].as_str().unwrap())?;atomic(&target.join("unbox-rejoin.json"),&serde_json::to_vec(&json!({"id":request["inviteId"],"at":now,"accountUuid":uuid})).unwrap())?;Ok(Some(profile))
+ let target=profile_dir(rt,profile["id"].as_str().unwrap())?;atomic(&target.join("unbox-rejoin.json"),&serde_json::to_vec(&json!({"id":request["inviteId"],"at":now,"accountUuid":uuid,"reviewHash":request["reviewHash"],"syncPacks":request["syncPacks"],"syncShaders":request["syncShaders"]})).unwrap())?;Ok(Some(profile))
 }
 #[cfg(test)]mod tests{
  use super::*;use std::io::Write;
@@ -203,7 +208,17 @@ pub async fn resume(rt:&Runtime,source:&Value)->Result<Option<Value>,String>{
   let mut r=json!({"hostId":uuid::Uuid::new_v4().to_string(),"manifest":{"schema":2,"minecraft":"26.1.2","loader":"fabric","loaderVersion":"0.19.5","files":files,"resourcePacks":["file/Host.zip"],"shaderPack":"Light.zip","shadersEnabled":true}});
   let p=apply(&rt,&source,&r).unwrap();assert_eq!(p["version"],"26.1.2");let target=profile_dir(&rt,p["id"].as_str().unwrap()).unwrap();assert!(target.join("resourcepacks/Host.zip").is_file());assert!(target.join("shaderpacks/Light.zip").is_file());let opts=fs::read_to_string(target.join("options.txt")).unwrap();assert!(opts.contains("key.keyboard.i"));assert!(opts.contains("file/Host.zip"));assert!(fs::read_to_string(target.join("config/iris.properties")).unwrap().contains("enableShaders=true"));assert!(!dir.join("resourcepacks/Host.zip").exists());assert_eq!(apply(&rt,&source,&r).unwrap(),p);
   r["manifest"]["files"][0]["name"]=json!("../escape.zip");assert!(apply(&rt,&source,&r).is_err());assert!(target.join("resourcepacks/Host.zip").exists());
-  r["manifest"]["files"]=json!([]);r["manifest"]["resourcePacks"]=json!([]);r["manifest"]["shaderPack"]=json!("");r["manifest"]["shadersEnabled"]=json!(false);apply(&rt,&source,&r).unwrap();assert!(!target.join("resourcepacks/Host.zip").exists());assert!(!target.join("shaderpacks/Light.zip").exists());assert!(fs::read_to_string(target.join("options.txt")).unwrap().contains("key.keyboard.i"));fs::remove_dir_all(root).unwrap();
+  r["manifest"]["files"]=json!([]);r["manifest"]["resourcePacks"]=json!([]);r["manifest"]["shaderPack"]=json!("");r["manifest"]["shadersEnabled"]=json!(false);
+  for (packs,shaders) in [(false,false),(true,false),(false,true)]{
+   let mut choice=r.clone();choice["syncPacks"]=json!(packs);choice["syncShaders"]=json!(shaders);
+   fs::create_dir_all(target.join("resourcepacks")).unwrap();fs::create_dir_all(target.join("shaderpacks")).unwrap();
+   fs::write(target.join("resourcepacks/personal.zip"),b"resource").unwrap();fs::write(target.join("shaderpacks/personal.zip"),b"shader").unwrap();
+   fs::write(target.join("options.txt"),"key_key.inventory:key.keyboard.i\nresourcePacks:[\"file/personal.zip\"]\n").unwrap();fs::write(target.join("config/iris.properties"),"shaderPack=personal.zip\n").unwrap();
+   apply(&rt,&source,&choice).unwrap();
+   assert_eq!(target.join("resourcepacks/personal.zip").exists(),!packs);assert_eq!(target.join("shaderpacks/personal.zip").exists(),!shaders);
+   assert_eq!(fs::read_to_string(target.join("options.txt")).unwrap().contains("personal.zip"),!packs);assert_eq!(fs::read_to_string(target.join("config/iris.properties")).unwrap().contains("personal.zip"),!shaders);
+  }
+  apply(&rt,&source,&r).unwrap();assert!(!target.join("resourcepacks/Host.zip").exists());assert!(!target.join("shaderpacks/Light.zip").exists());assert!(fs::read_to_string(target.join("options.txt")).unwrap().contains("key.keyboard.i"));fs::remove_dir_all(root).unwrap();
  }
  #[test]fn cold_invites_choose_native_isolated_profiles_and_reject_stale_or_foreign_invites(){
  let root=std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());let rt=Runtime{root:root.clone(),resources:root.clone(),job:Default::default(),auth:Default::default(),social:Default::default()};fs::create_dir_all(&root).unwrap();atomic(&root.join("state.json"),br#"{"profiles":[],"selected":null}"#).unwrap();

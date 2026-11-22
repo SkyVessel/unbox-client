@@ -17,6 +17,7 @@ pub struct State {
     last_command: String,
     last_mailbox: String,
     last_room: String,
+    claimed_invite: String,
     account_key: String,
     seen_invites: std::collections::BTreeSet<String>,
     route_sent: std::collections::BTreeMap<String,String>,
@@ -185,7 +186,7 @@ fn key(a: &Value) -> String {
 }
 fn game(rt: &Runtime) -> Option<std::path::PathBuf> {
     let j = rt.job.lock().unwrap();
-    if j["stage"] != "Playing" || j["cleanTest"]==true {
+    if j["stage"] != "Playing" || j["cleanTest"]==true || j["launchMode"]=="fps" || j["launchMode"]=="own" {
         return None;
     }
     let dir=profile_dir(rt,j["profileId"].as_str()?).ok()?;
@@ -206,6 +207,29 @@ fn game_status_detail(rt: &Runtime, a: &Value) -> (Value,&'static str) {
             }world
         }).unwrap_or(Value::Null);
     (world,"fresh")
+}
+// A delayed game heartbeat says nothing about whether the host closed the room.
+fn publishable_room(world:&Value,status:&str)->Option<Value>{
+    match status {
+        "fresh" => Some(world["room"].clone()),
+        "not_playing" | "account_mismatch" => Some(Value::Null),
+        _ => None,
+    }
+}
+fn write_fps_worlds(rt:&Runtime,view:&Value,a:&Value) {
+    let id={
+        let job=rt.job.lock().unwrap();
+        if job["stage"]!="Playing"||job["launchMode"]!="fps"{return}
+        let Some(id)=job["profileId"].as_str() else{return};
+        id.to_owned()
+    };
+    let Ok(profile)=crate::catalog::profile(rt,&id) else{return};
+    let Ok(root)=profile_dir(rt,&id) else{return};
+    let Ok(dir)=crate::launch_modes::directory(&root,&profile) else{return};
+    let worlds:Vec<_>=view["invites"].as_array().into_iter().flatten()
+        .filter(|i|i["receiver"]==view["self"]["id"])
+        .map(|i|json!({"id":i["id"],"world":i["room"]["name"],"host":i["senderName"],"expires":i["expires"]})).collect();
+    let _=atomic(&dir.join("unbox-friend-worlds.json"),json!({"updated":now(),"uuid":a["uuid"].as_str().unwrap_or("").replace('-',""),"worlds":worlds}).to_string().as_bytes());
 }
 async fn log_mailbox(rt: &Runtime, result: &Value, a: &Value) {
     let (world,bridge)=game_status_detail(rt,a);
@@ -245,7 +269,7 @@ async fn sync_inner(rt: &Runtime) -> Result<Value, String> {
     let a = account(rt).await?;
     let i = account_identity(&a)?;
     let mut b = profile(&a);
-    let world = game_status(rt, &a);
+    let (world, room_status) = game_status_detail(rt, &a);
     b["state"] = json!(if !world["room"].is_null() {
         "Hosting"
     } else if game(rt).is_some() {
@@ -283,25 +307,25 @@ async fn sync_inner(rt: &Runtime) -> Result<Value, String> {
     if key(&account(rt).await?) != key(&a) {
         return Err("Account changed. Reconnecting friends…".into());
     }
-    let room = world["room"].to_string();
-    let changed = {
+    let room = publishable_room(&world, room_status);
+    if let Some(value) = &room {
         let state = rt.social.lock().await;
-        state.last_room != room || state.account_key != key(&a)
-    };
-    if changed {
-        request(rt, &url, &i, "room", json!({"room":world["room"]})).await?;
+        let changed = state.last_room != value.to_string() || state.account_key != key(&a);
+        drop(state);
+        if changed { request(rt, &url, &i, "room", json!({"room":value})).await?; }
     }
     if key(&account(rt).await?) != key(&a) {
         return Err("Account changed. Reconnecting friends…".into());
     }
     let mut state = rt.social.lock().await;
-    if state.account_key != key(&a) { state.seen_invites.clear();state.route_sent.clear(); }
+    if state.account_key != key(&a) { state.seen_invites.clear();state.route_sent.clear();state.claimed_invite.clear(); }
     merge_seen(&mut state, &world);
     result["seenInvites"] = json!(state.seen_invites);
-    state.last_room = room;
+    if let Some(value) = room { state.last_room = value.to_string(); }
     state.account_key = key(&a);
     state.view = result.clone();
     drop(state);
+    write_fps_worlds(rt,&result,&a);
     let path=cache_path(rt,&a);
     if fs::create_dir_all(path.parent().unwrap()).is_ok(){let _=atomic(&path,&serde_json::to_vec(&cached_view(&result)).unwrap());}
     if let Some(g) = game(rt) {
@@ -338,6 +362,15 @@ async fn poll_invites(rt:&Runtime)->Result<(),String> {
     let a=account(rt).await?;let identity=account_identity(&a)?;
     {let s=rt.social.lock().await;if s.account_key!=key(&a)||s.view["connected"]!=true{return Ok(())}}
     let world=game_status(rt,&a);
+    let joining=world["joiningInvite"].as_str().unwrap_or("");
+    let claim={
+        let mut s=rt.social.lock().await;
+        if world["joining"]==false{s.claimed_invite.clear();}
+        !joining.is_empty() && joining!=s.claimed_invite && s.view["inviteClaims"]==true
+    };
+    if claim && request(rt,&endpoint(rt)?,&identity,"invites/claim",json!({"id":joining})).await.is_ok(){
+        rt.social.lock().await.claimed_invite=joining.to_owned();
+    }
     if let Some(signals)=world["routeSignals"].as_array() {
         for signal in signals.iter().take(16) {
             let id=signal["id"].as_str().unwrap_or("");
@@ -354,16 +387,21 @@ async fn poll_invites(rt:&Runtime)->Result<(),String> {
     let result=request(rt, &endpoint(rt)?,&identity,"invites",json!({})).await?;
     log_mailbox(rt,&result,&a).await;
     if key(&account(rt).await?)!=key(&a){return Ok(())}
-    let world=game_status(rt,&a);
-    let room=world["room"].to_string();
-    let changed=rt.social.lock().await.last_room!=room;
-    if changed {request(rt, &endpoint(rt)?,&identity,"room",json!({"room":world["room"]})).await?;}
+    let (world,room_status)=game_status_detail(rt,&a);
+    let room=publishable_room(&world,room_status);
+    if let Some(value)=&room {
+        if rt.social.lock().await.last_room!=value.to_string() {
+            request(rt, &endpoint(rt)?,&identity,"room",json!({"room":value})).await?;
+        }
+    }
     let mut s=rt.social.lock().await;
     if s.account_key!=key(&a){return Ok(())}
-    s.last_room=room;s.view["invites"]=result["invites"].clone();s.view["transport"]=result["transport"].clone();
+    if let Some(value)=room{s.last_room=value.to_string();}
+    s.view["invites"]=result["invites"].clone();s.view["transport"]=result["transport"].clone();
     merge_seen(&mut s,&world);s.view["seenInvites"]=json!(s.seen_invites);
     s.view["joining"]=world["joining"].clone();s.view["gameError"]=world["error"].clone();s.view["updated"]=json!(now());
     let view=s.view.clone();drop(s);
+    write_fps_worlds(rt,&view,&a);
     if let Some(g)=game(rt){if !world.is_null(){atomic(&g.join("unbox-social-view.json"),&serde_json::to_vec(&view).unwrap())?;}}
     Ok(())
 }
@@ -447,6 +485,14 @@ pub async fn social_status(rt: tauri::State<'_, Runtime>) -> Result<Value, Strin
     let view=s.view.clone();
     Ok(public_view(view))
 }
+pub(crate) async fn claim_for_launch(rt:&Runtime, account:&Value, id:&str)->Result<Value,String>{
+    let mut view=rt.social.lock().await.view.clone();
+    if view["inviteClaims"]==true {
+        let lease=request(rt,&endpoint(rt)?,&account_identity(account)?,"invites/claim",json!({"id":id})).await?;
+        if let Some(invite)=view["invites"].as_array_mut().and_then(|rows|rows.iter_mut().find(|i|i["id"]==id)){invite["expires"]=lease["expires"].clone();}
+    }
+    Ok(view)
+}
 #[tauri::command]
 pub async fn social_action(
     rt: tauri::State<'_, Runtime>,
@@ -460,7 +506,7 @@ pub async fn social_action(
         let _guard=rt.auth.lock().await;
         let a=auth::restore_account(&rt,&Value::Null)?;
         let uuid=a["uuid"].as_str().filter(|s|!s.is_empty()).ok_or("Sign in before joining")?;
-        let view=rt.social.lock().await.view.clone();
+        let view=claim_for_launch(&rt,&a,&id).await?;
         let profile={let mut job=rt.job.lock().unwrap();if job["busy"]==true{return Err("A game started while preparing this invitation. Please try Join again.".into())}
             let profile=crate::sharing::invite_profile(&rt,&view,&id,uuid)?;
             *job=json!({"busy":true,"stage":"Preparing friend’s world","profileId":profile["id"]});profile};
@@ -470,6 +516,9 @@ pub async fn social_action(
         let mut result=public_view(view);result["seenInvites"]=json!(rt.social.lock().await.seen_invites);return Ok(result);
     }
     if op == "invite" || op == "join" {
+        if rt.job.lock().unwrap()["launchMode"]=="fps" {
+            return Err(if op=="join" {"In Minecraft, open Multiplayer → Friend worlds and select the invitation."} else {"Open the world in Client Mods to invite friends."}.into());
+        }
         let g = game(&rt).ok_or("Wait for the game to finish preparing")?;
         let a = account(&rt).await?;
         let world = game_status(&rt, &a);
@@ -587,6 +636,13 @@ pub fn start(rt: Runtime) {
   merge_seen(&mut s,&json!({"seenInvites":["one","one"]}));
   assert!(s.seen_invites.contains("launcher"));assert!(s.seen_invites.contains("one"));assert_eq!(s.seen_invites.len(),2);
   let public=public_view(s.view);assert_eq!(public["invites"][0]["id"],"one");assert!(public["invites"][0]["join_secret"].is_null());assert!(public["invites"][0]["room"]["transport"].is_null());assert_eq!(public["invites"][0]["room"]["name"],"World");
+ }
+ #[test] fn transient_host_bridge_reads_never_close_a_room(){
+  for reason in ["bridge_missing","bridge_invalid","bridge_stale"]{assert_eq!(publishable_room(&Value::Null,reason),None);}
+  assert_eq!(publishable_room(&json!({"inWorld":false}),"fresh"),Some(Value::Null));
+  assert_eq!(publishable_room(&Value::Null,"not_playing"),Some(Value::Null));
+  let room=json!({"id":"a","relay":"local.e4mc.link"});
+  assert_eq!(publishable_room(&json!({"room":room}),"fresh"),Some(room));
  }
  #[test] fn old_game_bridge_without_player_list_syncs_an_empty_batch(){
   assert_eq!(player_uuids(&Value::Null),json!([]));

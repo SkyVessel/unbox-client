@@ -41,11 +41,11 @@ public final class SocialNotifications {
   g.pose().pushMatrix();g.pose().scale(unit);
   try{for(int i=0;i<Math.min(2,notices.size());i++){var n=notices.get(i);int y=top-i*68;float e=mc.options.screenEffectScale().get()==0?1:entrance(System.currentTimeMillis()-arrivals.getOrDefault(n.key(),System.currentTimeMillis()));float scale=.86f+.14f*e;
    g.pose().pushMatrix();g.pose().translate(left+280,y+60);g.pose().scale(scale);g.pose().translate(-280,-60+(1-e)*20);
-   PanelStyle.round(g,0,0,280,60,7,0xef24262d);FriendsOverlay.drawFace(g,n.player(),12,18);
-   PanelStyle.label(g,shortText(n.name(),17),44,15,PanelStyle.TEXT);PanelStyle.label(g,shortText(n.detail(),22),44,31,PanelStyle.MUTED);
+   PanelStyle.round(g,0,0,280,60,11,0xeef5f3f6);FriendsOverlay.drawFace(g,n.player(),12,18);
+   PanelStyle.label(g,shortText(n.name(),17),44,15,0xff2e2930);PanelStyle.label(g,shortText(n.detail(),22),44,31,0xff56505a);
    boolean ready=SocialBridge.flag(SocialBridge.view,"connected")&&!SocialBridge.commandPending();
-   PanelStyle.round(g,174,19,42,23,4,ready?0xff4b6595:0xff34373f);PanelStyle.center(g,pending.equals(n.key())?"…":n.world()?"Join":"Accept",195,26,PanelStyle.TEXT);
-   PanelStyle.round(g,222,19,50,23,4,0xff34373f);PanelStyle.center(g,n.world()?"Hide":"Decline",247,26,ready?PanelStyle.TEXT:PanelStyle.MUTED);
+   PanelStyle.round(g,174,19,42,23,8,ready?0xffdfc6ed:0xffe3dfe5);PanelStyle.center(g,pending.equals(n.key())?"…":n.world()?"Join":"Accept",195,26,0xff3e2b48);
+   PanelStyle.round(g,222,19,50,23,8,0xffe2dfe4);PanelStyle.center(g,n.world()?"Hide":"Decline",247,26,ready?0xff39343d:0xff57505b);
    g.pose().popMatrix();}
   }finally{g.pose().popMatrix();}
  }

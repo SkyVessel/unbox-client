@@ -121,6 +121,8 @@ def adapt_api(name,text):
     text=call_args(text,'g.pose().rotate',lambda a:'g.pose().mulPose(new org.joml.Quaternionf().rotateZ('+a[0]+'))')
     text=text.replace('g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,','LegacyGui.blit(g,')
     text=re.sub(r'new DynamicTexture\(\(\)->"[^"]*",','new DynamicTexture(',text)
+    if name in ('FpsFriendTabMixin.java','FpsFriendWorlds.java'):
+        text=text.replace('extends dev.unbox.client.LegacyScreen','extends Screen')
     if name=='ItemPhysicGateMixin.java':text=text.replace('method="submit"','method="render"')
     if name=='GraveDeathInventoryMixin.java':text=text.replace('ServerLevel level, CallbackInfo ci','CallbackInfo ci')
     if name=='ScoreboardAppearance.java':text=text.replace('.withColor(text(title, score))','.withStyle(style->style.withColor(text(title, score)))')

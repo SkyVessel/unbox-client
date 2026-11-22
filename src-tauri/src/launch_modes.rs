@@ -156,6 +156,7 @@ pub fn performance(p: &Value) -> Result<Value, String> {
 pub fn reserved(p: &Value, id: &str) -> bool {
     match selected(p) {
         OWN => false,
+        FPS if id=="unbox_friend_worlds" => true,
         FPS if crate::game_catalog::own_profile(p) => matches!(id,"fabric-api"|"sodium"|"lithium"),
         FPS => {
             matches!(

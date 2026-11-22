@@ -38,30 +38,41 @@ public final class SocialLogin {
  public static byte[] proof(String secret,String side,String room,String person,String nonce,String key)throws Exception{Mac m=Mac.getInstance("HmacSHA256");m.init(new SecretKeySpec(HexFormat.of().parseHex(secret),"HmacSHA256"));return m.doFinal(("unbox-v2|"+side+"|"+room+"|"+person+"|"+nonce+"|"+key).getBytes(StandardCharsets.UTF_8));}
  public static void captureKey(ClientHandshakePacketListenerImpl handler,PublicKey key)throws Exception{KEYS.put(handler,keyHash(key));}
  public static boolean verified(ServerLoginPacketListenerImpl h){return VERIFIED.contains(h);}
+ // Only a live mailbox claim can extend the initial five-minute host authorization.
+ private static long authorizedUntil(Grant grant){
+  if(System.currentTimeMillis()<grant.expires)return grant.expires;
+  for(JsonObject invite:SocialBridge.rows("invites")){
+   if(grant.person.equals(SocialBridge.text(invite,"receiver")) && grant.secret.equals(SocialBridge.text(invite,"join_secret"))
+      && invite.has("room") && grant.room.equals(SocialBridge.text(invite.getAsJsonObject("room"),"id"))){
+    return Math.min(grant.expires+600000,invite.get("expires").getAsLong());
+   }
+  }
+  return grant.expires;
+ }
  public static String grant(String person,UUID uuid,String name,String room){
   if(!person.matches("[a-f0-9-]{36}")||!name.matches("[A-Za-z0-9_]{1,16}"))throw new IllegalArgumentException();
   long now=System.currentTimeMillis();
   // Keep the actual Grant instance: pending login queries verify its identity as well as its secret.
   return GRANTS.compute(person,(ignored,old)->{
-   if(old!=null&&old.expires>now&&old.uuid.equals(uuid)&&old.name.equals(name)&&old.room.equals(room))return old;
+   if(old!=null&&authorizedUntil(old)>now&&old.uuid.equals(uuid)&&old.name.equals(name)&&old.room.equals(room))return old;
    String secret=UUID.randomUUID().toString().replace("-","")+UUID.randomUUID().toString().replace("-","");
    return new Grant(person,uuid,name,secret,room,now+300000);
   }).secret;
  }
  public static JsonObject secrets(){JsonObject o=new JsonObject();for(var g:GRANTS.values())o.addProperty(g.person,g.secret);return o;}
- public static JsonObject expirations(){JsonObject o=new JsonObject();for(var g:GRANTS.values())o.addProperty(g.person,g.expires);return o;}
+ public static JsonObject expirations(){JsonObject o=new JsonObject();for(var g:GRANTS.values())o.addProperty(g.person,g.expires+600000);return o;}
  public static void retain(Set<UUID> ids){GRANTS.values().removeIf(g->!ids.contains(g.uuid));}
  public static void clearHost(){GRANTS.clear();QUERIES.clear();VERIFIED.clear();CLAIMS.clear();}
  public static void prepareJoin(JsonObject invite,UUID uuid,String name){JsonObject room=invite.getAsJsonObject("room");String secret=SocialBridge.text(invite,"join_secret");if(!secret.matches("[a-f0-9]{64}")||!room.has("protocol")||room.get("protocol").getAsInt()!=2)throw new IllegalArgumentException("Update Unbox on both computers");joining=new Grant(SocialBridge.text(invite,"receiver"),uuid,name,secret,SocialBridge.text(room,"id"),invite.get("expires").getAsLong());}
  public static void init(){
   LoginTransport.onStart((h,server,sender,sync)->{
    if(!SocialBridge.privateAuthentication()||((SocialLoginAccess)h).unboxConnection().isMemoryConnection())return;
-   try{UUID claimed=CLAIMS.remove(h);Grant g=GRANTS.values().stream().filter(x->x.uuid.equals(claimed)&&x.expires>System.currentTimeMillis()).findFirst().orElse(null);if(g==null){h.disconnect(Component.literal("Ask your friend for a new Unbox invitation."));return;}
+   try{UUID claimed=CLAIMS.remove(h);Grant g=GRANTS.values().stream().filter(x->x.uuid.equals(claimed)&&authorizedUntil(x)>System.currentTimeMillis()).findFirst().orElse(null);if(g==null){h.disconnect(Component.literal("Ask your friend for a new Unbox invitation."));return;}
     String nonce=UUID.randomUUID().toString(),key=keyHash(server.getKeyPair().getPublic());QUERIES.put(h,new Pending(g,nonce,key));FriendlyByteBuf out=new FriendlyByteBuf(Unpooled.buffer());out.writeUtf(g.room,40);out.writeUtf(g.person,40);out.writeUtf(nonce,40);out.writeByteArray(proof(g.secret,"host",g.room,g.person,nonce,key));sender.sendPacket(CHANNEL,out);
    }catch(Exception e){h.disconnect(Component.literal("Private world verification failed."));}
   });
   LoginTransport.server(CHANNEL,(server,h,understood,buf,sync,sender)->{
-   Pending q=QUERIES.remove(h);try{if(q==null||!understood||q.grant.expires<=System.currentTimeMillis()||GRANTS.get(q.grant.person)!=q.grant||!MessageDigest.isEqual(buf.readByteArray(32),proof(q.grant.secret,"guest",q.grant.room,q.grant.person,q.nonce,q.keyHash)) )throw new IllegalArgumentException();
+   Pending q=QUERIES.remove(h);try{if(q==null||!understood||authorizedUntil(q.grant)<=System.currentTimeMillis()||GRANTS.get(q.grant.person)!=q.grant||!MessageDigest.isEqual(buf.readByteArray(32),proof(q.grant.secret,"guest",q.grant.room,q.grant.person,q.nonce,q.keyHash)) )throw new IllegalArgumentException();
     String actualName=buf.isReadable()?buf.readUtf(16):q.grant.name;if(!actualName.matches("[A-Za-z0-9_]{1,16}")||(!q.grant.name.equals("OfflinePlayer")&&!q.grant.name.equals(actualName))||buf.isReadable())throw new IllegalArgumentException();
     ((SocialLoginAccess)h).unboxProfile(new GameProfile(q.grant.uuid,actualName));VERIFIED.add(h);
     if(q.grant.name.equals("OfflinePlayer")){EnvironmentSync.begin(h,sync);return;}

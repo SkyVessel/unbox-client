@@ -15,6 +15,7 @@ else
     sources=$(python3 scripts/prepare-version-sources.py "$version" fabric)
     javac --release 25 -proc:none -classpath ".cache/voxlink/classes:.cache/client-${version}.jar:.cache/fabric-loader.jar:.cache/freelook.jar:.cache/e4mc.jar:.cache/e4mc-deps/*:.cache/libs/*:.cache/fabric-api/*" -d client-mod/build/classes "$sources"/*.java
 fi
+python3 scripts/package-friend-worlds.py "$version" fabric client-mod/build/classes "src-tauri/resources/unbox-friends-$version-fabric.jar"
 cp -R .cache/voxlink/classes/. client-mod/build/classes/
 cp -R client-mod/src/main/resources/. client-mod/build/classes/
 if [ "$version" = "26.3" ]; then cp -R client-mod/src/26.3/resources/. client-mod/build/classes/; fi
