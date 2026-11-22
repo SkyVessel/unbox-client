@@ -114,7 +114,6 @@ progress::-webkit-progress-bar{background:#ffffff26;border-radius:4px}progress::
 .profile-wizard .primary:focus-visible{background:#f2d9a3;color:#332918}
 .version-card:focus-visible,.profile-wizard .loader-option:focus-visible{background:#716080}
 
-.catalog-switch{margin-bottom:12px}
 .catalog-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .catalog-toolbar button,.catalog-toolbar input{border:0;border-radius:8px;padding:7px 10px;font:inherit;color:inherit;background:rgba(128,128,128,.13)}
 .catalog-toolbar button[aria-pressed=true]{background:var(--purple,#bca0d3);color:#271e30}

@@ -25,7 +25,17 @@ test('a custom snapshot creates a personal Fabric profile through the wizard',as
     await button('Create profile').first().click();
     await page.getByLabel('Profile name').fill('Snapshot test');
     await button('Next').click();
-    await button('More Fabric versions').click();
+    const versions = page.getByRole('group', {name:'Version catalog'});
+    const more = versions.getByRole('button', {name:'More Fabric versions', exact:true});
+    const list = page.locator('.profile-step.step-1');
+    const top = async () => (await more.boundingBox()).y;
+    const before = await top();
+    await list.evaluate(el => {el.scrollTop = el.scrollHeight});
+    assert.ok(await list.evaluate(el => el.scrollTop > 0));
+    assert.equal(await top(), before);
+    await more.click();
+    assert.equal(await more.getAttribute('aria-pressed'), 'true');
+    assert.equal(await list.evaluate(el => el.scrollTop), 0);
     assert.ok(await button('Next').isDisabled());
     await button('Snapshots').click();
     await page.getByRole('searchbox').fill('snapshot-10');
