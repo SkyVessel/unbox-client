@@ -254,7 +254,22 @@ pub(crate) fn validate_local_skin(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 async fn refresh(api:&Api,s:&Stored)->Result<Stored,String>{
-    let r=api.c.post(&api.microsoft).form(&[("client_id",s.client_id.as_str()),("grant_type","refresh_token"),("refresh_token",s.refresh.as_str()),("scope",SCOPE)]).send().await.map_err(|_|"Could not refresh your account. Check your connection.")?;
+    let form=[("client_id",s.client_id.as_str()),("grant_type","refresh_token"),("refresh_token",s.refresh.as_str()),("scope",SCOPE)];
+    let send=|| api.c.post(&api.microsoft).form(&form).send();
+    let first=send().await;
+    // Only retry a connection failure. After delivery, Microsoft may have rotated the token.
+    let response=match first {
+        Err(e) if e.is_connect()=>{
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            send().await
+        }
+        other=>other,
+    };
+    let r=response.map_err(|e| {
+        if e.is_timeout() {"Microsoft account refresh timed out. Try Launch again."}
+        else if e.is_connect() {"Could not connect to Microsoft sign-in. Check your connection and try Launch again."}
+        else {"The connection ended before Microsoft account refresh completed. Try Launch again."}
+    })?;
     let mut oauth=checked(r,"Microsoft session refresh").await?;
     if oauth["refresh_token"].is_null(){oauth["refresh_token"]=json!(s.refresh)}
     Ok(Stored{refresh:field(&oauth,"refresh_token")?.into(),access:field(&oauth,"access_token")?.into(),..s.clone()})
@@ -403,6 +418,29 @@ mod lifecycle_tests {
         let result=upload_skin(&api,&saved(PLAYER,UNBOX_CLIENT_ID),bytes.clone(),"slim").await.unwrap();assert_eq!(result["skinModel"],"slim");assert_eq!(result["skin"],format!("data:image/png;base64,{}",STANDARD.encode(&bytes)));
         let req=request.await.unwrap().remove(0);let text=String::from_utf8_lossy(&req);assert!(text.starts_with("POST /minecraft/profile/skins"));assert!(text.contains("Bearer mc-private"));assert!(text.contains("name=\"variant\"\r\n\r\nslim"));assert!(text.contains("filename=\"skin.png\""));assert!(!text.contains("refresh-private"));assert!(req.windows(bytes.len()).any(|w|w==bytes));
         let(api,task)=mock(vec![(200,json!({"id":"00000000000040008000000000000002"}))]).await;assert!(upload_skin(&api,&saved(PLAYER,UNBOX_CLIENT_ID),bytes,"classic").await.unwrap_err().contains("different account"));task.await.unwrap();
+    }
+    #[tokio::test]
+    async fn refresh_recovers_when_the_first_connection_cannot_resolve() {
+        use reqwest::dns::{Addrs, Name, Resolve, Resolving};
+        use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+        struct Resolver(AtomicUsize);
+        impl Resolve for Resolver {
+            fn resolve(&self, _: Name) -> Resolving {
+                let first=self.0.fetch_add(1,Ordering::SeqCst)==0;
+                Box::pin(async move {
+                    if first {return Err(std::io::Error::other("Temporary DNS failure").into())}
+                    Ok(Box::new(std::iter::once("127.0.0.1:0".parse().unwrap())) as Addrs)
+                })
+            }
+        }
+        let (mut api,requests)=mock(vec![(200,json!({"access_token":"ms-new","refresh_token":"rotated"}))]).await;
+        let resolver=Arc::new(Resolver(AtomicUsize::new(0)));
+        api.c=reqwest::Client::builder().no_proxy().dns_resolver(resolver.clone()).build().unwrap();
+        api.microsoft=api.microsoft.replace("127.0.0.1","microsoft.test");
+        let result=refresh(&api,&saved(PLAYER,UNBOX_CLIENT_ID)).await.unwrap();
+        assert_eq!(result.refresh,"rotated");
+        assert_eq!(resolver.0.load(Ordering::SeqCst),2);
+        assert_eq!(requests.await.unwrap().len(),1);
     }
     #[tokio::test]
     async fn refresh_revocation_and_missing_entitlement_are_actionable(){
