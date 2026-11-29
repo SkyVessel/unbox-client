@@ -179,11 +179,7 @@ final class ModsScreen extends UiScreen {
     }
     boolean lightPanel(){return !editing;}
     private static void moduleIcon(String id,float x,float y,float size){
-        net.minecraftforge.fml.common.ModContainer source=net.minecraftforge.fml.common.Loader.instance().getIndexedModList().get(id);
-        if(source!=null && Painter.modIcon(source,x,y,size))return;
-        String bundled=bundledLogo(id);
-        if(bundled!=null)Painter.icon(bundled,x,y,size,0xffffffff);
-        else Painter.icon(Painter.moduleIcon(id),x,y,size,Painter.TEXT);
+        Painter.icon(Painter.moduleIcon(id),x,y,size,Painter.TEXT);
     }
     private static String bundledLogo(String id){
         switch(id){
@@ -215,10 +211,6 @@ final class ModsScreen extends UiScreen {
         void draw(float mx,float my){
             float size=Math.round(w*.42f),ly=y+Math.max(7,(h-size-27)/2);
             Painter.round(x,y,w,h,cardRadius,Painter.mix(0x85ffffff,0xecffffff,hover.to(hit(mx,my)||focus?1:0)));
-            if(Painter.modCover(net.minecraftforge.fml.common.Loader.instance().getIndexedModList().get(mod.id),bundledLogo(mod.id),x,y,w,cardRadius)){
-                coverTitle(mod.title,x,y,w,!mod.id.equals("performance"));
-                Painter.round(x+w-26,y+7,20,20,7,0xeaffffff);ring();return;
-            }
             moduleIcon(mod.id,x+(w-size)/2,ly,size);
             Painter.center(fit(mod.title,w-12),x+w/2,ly+size+8,Painter.TEXT);ring();
         }

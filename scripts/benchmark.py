@@ -104,7 +104,7 @@ for mod in lock:
 if mode in ('survival','features') or os.environ.get('UNBOX_SURVIVAL_MODS')=='1':
     subprocess.run([sys.executable,str(ROOT/'scripts/prepare-survival-mods.py'),loader,game_version,'--output-dir',str(game/'mods')],check=True)
 if mode=='ui' and (ROOT/'.cache/friend-face-fixture.json').exists():shutil.copy2(ROOT/'.cache/friend-face-fixture.json',game/'ui-friends-fixture.json')
-jar_source=pathlib.Path(sys.argv[4]).resolve() if len(sys.argv)>4 else ROOT/f'src-tauri/resources/unbox-client{"-neoforge" if loader=="neoforge" else ""}{suffix}.jar'
+jar_source=pathlib.Path(sys.argv[4]).resolve() if len(sys.argv)>4 else pathlib.Path(os.environ['UNBOX_BENCH_CLIENT_JAR']) if 'UNBOX_BENCH_CLIENT_JAR' in os.environ else ROOT/f'src-tauri/resources/unbox-client{"-neoforge" if loader=="neoforge" else ""}{suffix}.jar'
 shutil.copy2(jar_source,game/'mods/unbox-client.jar')
 for extra in filter(None,os.environ.get('UNBOX_BENCH_EXTRA_JARS','').split(os.pathsep)):
     shutil.copy2(extra,game/'mods'/pathlib.Path(extra).name)

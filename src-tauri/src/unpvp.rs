@@ -1,7 +1,7 @@
 //! Independent Forge 1.8.9 client, HUD and pinned performance pack. No expvp runtime.
 use crate::{Runtime,atomic,launcher::{download,phase,safe_path}};
 use serde_json::{Value,json};
-use sha2::{Digest,Sha256};
+use sha1::Digest;
 use std::{fs,path::{Path,PathBuf},time::Duration};
 use tauri::Manager;
 pub fn clean_test(profile:&Value)->bool{profile["cleanTest"]==true&&profile["version"]=="1.8.9"&&profile["loader"]=="forge"}
@@ -9,7 +9,7 @@ pub fn clean_active(rt:&Runtime)->bool{let job=rt.job.lock().unwrap();job["busy"
 fn text<'a>(v:&'a Value,k:&str)->Result<&'a str,String>{v[k].as_str().ok_or_else(||format!("Missing UI runtime field: {k}"))}
 fn copy_changed(source:&Path,target:&Path)->Result<(),String>{let bytes=fs::read(source).map_err(|e|format!("{}: {e}",source.display()))?;if fs::read(target).ok().as_deref()!=Some(bytes.as_slice()){atomic(target,&bytes)?;}Ok(())}
 fn default_file(path:&Path,bytes:&[u8])->Result<(),String>{if !path.exists(){atomic(path,bytes)?;}Ok(())}
-fn file_stamp(path:&Path)->Option<Value>{let m=fs::metadata(path).ok()?;if !m.is_file(){return None}let mut stamp=json!({"bytes":m.len(),"modified":m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos().to_string()});
+pub(crate) fn file_stamp(path:&Path)->Option<Value>{let m=fs::metadata(path).ok()?;if !m.is_file(){return None}let mut stamp=json!({"bytes":m.len(),"modified":m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos().to_string()});
     #[cfg(unix)]{use std::os::unix::fs::MetadataExt;stamp["inode"]=json!(m.ino());stamp["changed"]=json!([m.ctime(),m.ctime_nsec()]);}
     #[cfg(not(unix))]{stamp["created"]=json!(m.created().ok().and_then(|t|t.duration_since(std::time::UNIX_EPOCH).ok()).map(|t|t.as_nanos().to_string()));}
     Some(stamp)
@@ -39,7 +39,7 @@ fn optifine_link(page:&str)->Result<String,String>{
     for quote in ['\'', '"']{let marker=format!("href={quote}downloadx?");if let Some(rest)=page.split_once(&marker).map(|p|p.1){if let Some(query)=rest.split(quote).next(){return Ok(format!("https://optifine.net/downloadx?{}",query.replace("&amp;","&")))}}}
     Err("The official OptiFine download link is unavailable. Retry later.".into())
 }
-fn performance_entries() -> Result<Vec<Value>, String> {
+pub(crate) fn performance_entries() -> Result<Vec<Value>, String> {
     let lock: Value = serde_json::from_str(include_str!("../resources/unpvp-performance.json")).map_err(|e| e.to_string())?;
     lock["mods"].as_array().cloned().ok_or_else(|| "Missing performance manifest".into())
 }
@@ -70,9 +70,10 @@ pub(crate) fn installed_pack(rt: &Runtime, profile: &Value) -> Result<Vec<Value>
     }
     Ok(rows)
 }
-async fn performance_pack(client:&reqwest::Client,rt:&Runtime,shared:&Path,game:&Path,receipts:&RuntimeCache,clean:bool)->Result<(),String>{
+async fn performance_pack(client:&reqwest::Client,rt:&Runtime,shared:&Path,game:&Path,receipts:&RuntimeCache,clean:bool,excluded:&crate::official_mods::Removed)->Result<(),String>{
     use futures_util::{stream,StreamExt,TryStreamExt};
-    let entries = performance_entries()?;
+    let mut entries = performance_entries()?;
+    entries.retain(|e|crate::official_mods::keep(e,excluded));
     let cache=shared.join("performance");let mods=game.join("mods");
     stream::iter(entries.clone().into_iter().map(|entry|{let cache=&cache;let mods=&mods;async move{
         let name=text(&entry,"path")?;let path=safe_path(cache,name)?;let hash=text(&entry,"sha1")?;
@@ -104,7 +105,7 @@ fn native_once(archive:&Path,dest:&Path,hash:&str)->Result<(),String>{
     for i in 0..zip.len(){let f=zip.by_index(i).map_err(|e|e.to_string())?;if matches!(Path::new(f.name()).extension().and_then(|s|s.to_str()),Some("dll"|"so"|"dylib"|"jnilib")){names.push(f.name().to_owned());}}
     atomic(&stamp,&serde_json::to_vec(&names).map_err(|e|e.to_string())?)
 }
-fn unzip(path:&Path,dest:&Path,natives:bool)->Result<(),String>{
+pub(crate) fn unzip(path:&Path,dest:&Path,natives:bool)->Result<(),String>{
     let mut zip=zip::ZipArchive::new(fs::File::open(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
     for i in 0..zip.len(){let mut f=zip.by_index(i).map_err(|e|e.to_string())?;let Some(name)=f.enclosed_name() else{return Err("Unsafe runtime archive entry".into())};
         if f.is_dir()||name.starts_with("META-INF"){continue}
@@ -112,34 +113,26 @@ fn unzip(path:&Path,dest:&Path,natives:bool)->Result<(),String>{
         let out=dest.join(name);fs::create_dir_all(out.parent().ok_or("Invalid runtime path")?).map_err(|e|e.to_string())?;let mut target=fs::File::create(out).map_err(|e|e.to_string())?;std::io::copy(&mut f,&mut target).map_err(|e|e.to_string())?;
     }Ok(())
 }
-fn find_java(root:&Path,depth:u8)->Option<PathBuf>{if depth==0{return None}let candidate=root.join(if cfg!(windows){"bin/java.exe"}else{"bin/java"});if candidate.is_file(){return Some(candidate)}for e in fs::read_dir(root).ok()?.flatten(){if e.file_type().ok()?.is_dir(){if let Some(p)=find_java(&e.path(),depth-1){return Some(p)}}}None}
-pub(crate) async fn java(client:&reqwest::Client,shared:&Path,entry:&Value)->Result<PathBuf,String>{
-    let home=shared.join(entry["directory"].as_str().unwrap_or("java8"));if let Some(p)=find_java(&home,6){return Ok(p)}
-    let archive=safe_path(shared,text(entry,"name")?)?;let expected=text(entry,"sha256")?;
-    if !fs::read(&archive).is_ok_and(|b|format!("{:x}",Sha256::digest(b))==expected){download(client,text(entry,"url")?,&archive,None).await?;}
-    if format!("{:x}",Sha256::digest(fs::read(&archive).map_err(|e|e.to_string())?))!=expected{return Err("Java 8 checksum mismatch".into())}
-    fs::create_dir_all(&home).map_err(|e|e.to_string())?;
-    if cfg!(windows){unzip(&archive,&home,false)?;}else{let s=crate::process::async_command("tar").arg("-xzf").arg(&archive).arg("-C").arg(&home).status().await.map_err(|e|e.to_string())?;if !s.success(){return Err("Java 8 extraction failed".into())}}
-    find_java(&home,6).ok_or("Java 8 executable missing".into())
-}
 async fn artifact(client:&reqwest::Client,root:&Path,v:&Value,receipts:&RuntimeCache)->Result<PathBuf,String>{let p=safe_path(root,text(v,"path")?)?;receipts.download(client,text(v,"url")?,&p,text(v,"sha1")?).await?;Ok(p)}
 
 pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_only:bool,verification:bool,app:Option<&tauri::AppHandle>)->Result<(),String>{
     let preparing=std::time::Instant::now();
     let clean=clean_test(profile);rt.job.lock().unwrap()["cleanTest"]=json!(clean);
-    if profile["version"]!="1.8.9"||profile["loader"]!="forge"{return Err("unpvp requires Forge 1.8.9".into())}
+    let vanilla=profile["loader"]=="vanilla";
+    if profile["version"]!="1.8.9"||(!vanilla && profile["loader"]!="forge"){return Err("unpvp requires Forge 1.8.9".into())}
     if cfg!(all(target_arch="aarch64",not(target_os="macos"))){return Err("The 1.8.9 preview currently requires x64 on Windows/Linux".into())}
     let lock:Value=serde_json::from_str(include_str!("../resources/unpvp-runtime.json")).map_err(|e|e.to_string())?;
     let apple=cfg!(all(target_os="macos",target_arch="aarch64"));
     let arm:Value=serde_json::from_str(include_str!("../resources/unpvp-apple-silicon.json")).map_err(|e|e.to_string())?;
-    let meta=&lock["minecraft"];let os=if cfg!(target_os="macos"){"osx"}else if cfg!(windows){"windows"}else{"linux"};let java_os=if os=="osx"{"mac"}else{os};
+    let meta=&lock["minecraft"];let os=if cfg!(target_os="macos"){"osx"}else if cfg!(windows){"windows"}else{"linux"};
     let (session,local)=if prepare_only||(verification&&cfg!(debug_assertions)){(None,username.to_owned())}else{crate::auth::launch_account(rt).await?};
+    if vanilla&&!prepare_only&&!(verification&&cfg!(debug_assertions))&&!session.as_ref().is_some_and(|s|s.token!="0"){return Err("Sign in with Microsoft to launch Vanilla".into())}
     // Keep existing unpvp profiles and worlds isolated from expvp.
     let game=crate::game_dir(rt,profile)?;let shared=rt.root.join("runtime/unpvp");
     for p in [game.join("mods"),game.join("logs"),shared.clone()]{fs::create_dir_all(p).map_err(|e|e.to_string())?;}
     let receipts=RuntimeCache::open(&shared);
     let client=reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(180)).build().map_err(|e|e.to_string())?;
-    phase(rt,"Preparing unpvp · Java 8",3);let java=java(&client,&shared,if apple{&arm["java"]}else{&lock["java"][java_os]}).await?;
+    let java=crate::java_runtime::resolve(rt,&client,8).await?;
     phase(rt,"Preparing Minecraft 1.8.9",9);let jar=shared.join("minecraft.jar");receipts.download(&client,text(&meta["downloads"]["client"],"url")?,&jar,text(&meta["downloads"]["client"],"sha1")?).await?;
     let libs=shared.join("libraries");let natives=shared.join(if apple{text(&arm,"nativeDirectory")?.to_owned()}else{format!("natives-{os}-x64")});fs::create_dir_all(&natives).map_err(|e|e.to_string())?;let mut cp=Vec::new();
     use futures_util::{stream,StreamExt,TryStreamExt};
@@ -151,7 +144,7 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
         if let Some(classifier)=lib["natives"][os].as_str().filter(|_|!apple){let classifier=classifier.replace("${arch}","64");libraries.push((lib["downloads"]["classifiers"][&classifier].clone(),true));}
     }
     if apple{for lib in arm["libraries"].as_array().ok_or("Missing Apple Silicon libraries")?{libraries.push((lib.clone(),false));}libraries.push((arm["natives"].clone(),true));}
-    for lib in lock["forge"]["libraries"].as_array().ok_or("Missing Forge libraries")?{libraries.push((lib.clone(),false));}
+    if !vanilla {for lib in lock["forge"]["libraries"].as_array().ok_or("Missing Forge libraries")?{libraries.push((lib.clone(),false));}}
     let prepared=stream::iter(libraries.into_iter().map(|(entry,native)|{let client=&client;let libs=&libs;let receipts=&receipts;async move{let path=artifact(client,libs,&entry,receipts).await?;Ok::<_,String>((path,native,text(&entry,"sha1")?.to_owned()))}})).buffered(8).try_collect::<Vec<_>>().await?;
     for (path,native,hash) in prepared{if native{native_once(&path,&natives,&hash)?;}else{cp.push(path);}}cp.push(jar);
     phase(rt,"Preparing game assets",25);let assets=rt.root.join("runtime/assets");let index_id=text(&meta["assetIndex"],"id")?;let index=assets.join(format!("indexes/{index_id}.json"));receipts.download(&client,text(&meta["assetIndex"],"url")?,&index,text(&meta["assetIndex"],"sha1")?).await?;
@@ -164,24 +157,28 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
         Ok::<_,String>((h,file_stamp(&path).ok_or("Verified asset disappeared")?))
     }})).buffer_unordered(12).try_collect::<Vec<_>>().await?;
     let receipt_data=Value::Object(checked.into_iter().collect());if receipt_data!=prior{atomic(&receipt,&serde_json::to_vec(&receipt_data).map_err(|e|e.to_string())?)?;}
-    phase(rt,if clean{"Preparing Clean Test"}else{"Preparing Unbox vector UI"},85);
+    if !vanilla {phase(rt,if clean{"Preparing Clean Test"}else{"Preparing Unbox vector UI"},85);
     let (source,target)=if clean{("resources/unbox-clean-test-1.8.9.jar","mods/unbox-clean-test.jar")}else{("resources/unpvp-forge-1.8.9.jar","mods/unpvp.jar")};receipts.copy(&rt.resources.join(source),&game.join(target))?;
-    phase(rt,"Preparing six performance components",90);performance_pack(&client,rt,&shared,&game,&receipts,clean).await?;
+    phase(rt,"Preparing six performance components",90);performance_pack(&client,rt,&shared,&game,&receipts,clean,&crate::official_mods::prepare(&game,profile)?).await?;}
     let logging=&meta["logging"]["client"]["file"];let logcfg=shared.join(text(logging,"id")?);receipts.download(&client,text(logging,"url")?,&logcfg,text(logging,"sha1")?).await?;
     let options=game.join("options.txt");if verification&&cfg!(debug_assertions){atomic(&options,b"guiScale:2\nmaxFps:120\nenableVsync:false\npauseOnLostFocus:false\nsoundCategory_master:0.0\nrenderDistance:6\n")?;}else if !options.exists(){atomic(&options,b"guiScale:2\nmaxFps:260\nenableVsync:false\nrenderDistance:8\nuseVbo:true\nmipmapLevels:4\n")?;}
-    if !verification&&!game.join("config/unpvp-performance-v1").exists(){
+    if !vanilla&&!verification&&!game.join("config/unpvp-performance-v1").exists(){
         let current=fs::read_to_string(&options).map_err(|e|e.to_string())?;let mut lines:Vec<&str>=current.lines().filter(|l|!l.starts_with("maxFps:")&&!l.starts_with("enableVsync:")).collect();lines.extend(["maxFps:260","enableVsync:false"]);atomic(&options,format!("{}\n",lines.join("\n")).as_bytes())?;atomic(&game.join("config/unpvp-performance-v1"),b"1\n")?;
     }
-    atomic(&game.join("unbox-ready.json"),&serde_json::to_vec(&json!({"version":"1.8.9","stage":if clean{"Clean Test"}else{"Vector UI + PvP"},"gameplay":true})).unwrap())?;
+    atomic(&game.join("unbox-ready.json"),&serde_json::to_vec(&json!({"version":"1.8.9","stage":if vanilla{"Vanilla"}else if clean{"Clean Test"}else{"Vector UI + PvP"},"gameplay":true})).unwrap())?;
     receipts.save()?;
     if prepare_only{return Ok(())}
     let microsoft=session.as_ref().is_some_and(|s|s.token!="0");let player=session.as_ref().map(|s|s.name.as_str()).unwrap_or(&local);let uuid=session.as_ref().map(|s|s.uuid.clone()).unwrap_or_else(||crate::launcher::md5_offline(player));
-    let feedback_session=uuid::Uuid::new_v4().to_string();if !clean{crate::feedback::prepare(&game)?;}let feedback_account=if verification||clean{None}else{crate::social::feedback_account(&uuid,microsoft).ok()};
+    let feedback_session=uuid::Uuid::new_v4().to_string();if !clean&&!vanilla{crate::feedback::prepare(&game)?;}let feedback_account=if verification||clean||vanilla{None}else{crate::social::feedback_account(&uuid,microsoft).ok()};
     let cp=std::env::join_paths(cp).map_err(|e|e.to_string())?;
-    let mut command=crate::process::async_command(java);if verification&&!clean&&cfg!(debug_assertions){command.args(["-Dunpvp.test=true","-Dunpvp.test.world=true"]);}if !clean{command.arg(format!("-Dunbox.feedbackSession={feedback_session}")).arg(format!("-Dunbox.clientVersion={}",env!("CARGO_PKG_VERSION")));}command.current_dir(&game).args([format!("-Xmx{}M",memory.clamp(512,8192)),"-Xms256M".into(),"-Dfml.disableVersionCheck=true".into(),format!("-Djava.library.path={}",natives.display()),format!("-Dlog4j.configurationFile={}",logcfg.display()),format!("-Dunbox.accountKind={}",if microsoft{"microsoft"}else{"local"})]).arg("-cp").arg(cp).arg(text(&lock["forge"],"mainClass")?).args(["--tweakClass","net.minecraftforge.fml.common.launcher.FMLTweaker","--username",player,"--uuid",&uuid,"--accessToken",session.as_ref().map(|s|s.token.as_str()).unwrap_or("0"),"--userType",if microsoft{"mojang"}else{"legacy"},"--version","1.8.9","--assetIndex",index_id,"--width","1280","--height","800"]).arg("--gameDir").arg(&game).arg("--assetsDir").arg(&assets);
+    let artwork=crate::mod_art::for_game(rt,&game).await;
+    let mut command=crate::process::async_command(java);
+    if !vanilla&&!clean {if let Some(arg)=crate::official_mods::feature_argument(profile,&crate::official_mods::removed(&game,profile)?)?{command.arg(arg);}}
+    if let Some(dir)=&artwork{command.arg(format!("-Dunbox.artwork={}",dir.path().display()));}if verification&&!vanilla&&!clean&&cfg!(debug_assertions){command.args(["-Dunpvp.test=true","-Dunpvp.test.world=true"]);}if !clean&&!vanilla{command.arg(format!("-Dunbox.feedbackSession={feedback_session}")).arg(format!("-Dunbox.clientVersion={}",env!("CARGO_PKG_VERSION")));}command.current_dir(&game).args([format!("-Xmx{}M",memory.clamp(512,8192)),"-Xms256M".into(),"-Dfml.disableVersionCheck=true".into(),format!("-Djava.library.path={}",natives.display()),format!("-Dlog4j.configurationFile={}",logcfg.display()),format!("-Dunbox.accountKind={}",if microsoft{"microsoft"}else{"local"})]).arg("-cp").arg(cp);if vanilla {command.arg(text(meta,"mainClass")?);}else{command.arg(text(&lock["forge"],"mainClass")?).args(["--tweakClass","net.minecraftforge.fml.common.launcher.FMLTweaker"]);}command.args(["--username",player,"--uuid",&uuid,"--accessToken",session.as_ref().map(|s|s.token.as_str()).unwrap_or("0"),"--userType",if microsoft{"mojang"}else{"legacy"},"--version","1.8.9","--assetIndex",index_id,"--width","1280","--height","800"]).arg("--gameDir").arg(&game).arg("--assetsDir").arg(&assets);
     println!("[unpvp-startup] preparation-ms={}",preparing.elapsed().as_millis());
     let log=fs::File::create(game.join("logs/unbox-launch.log")).map_err(|e|e.to_string())?;let mut child=command.stdout(log.try_clone().map_err(|e|e.to_string())?).stderr(log).spawn().map_err(|e|format!("Cannot start the prepared Java 8 runtime: {e}. See the profile launch log."))?;phase(rt,"Playing",100);
     let minimize=fs::read(rt.root.join("state.json")).ok().and_then(|b|serde_json::from_slice::<Value>(&b).ok()).is_none_or(|s|s["settings"]["minimize"]!=false);if minimize{if let Some(w)=app.and_then(|a|a.get_webview_window("main")){let _=w.minimize();}}
+    let _party_lan=child.id().map(|pid|crate::party_rtc::lan::monitor(&game.join("logs/unbox-launch.log"),pid));
     let result=child.wait().await;if !clean{crate::feedback::on_exit(rt,&game,&feedback_session,&uuid,feedback_account.as_ref()).await;} if minimize{if let Some(w)=app.and_then(|a|a.get_webview_window("main")){let _=w.unminimize();}}
     if !result.map_err(|e|e.to_string())?.success(){return Err("Minecraft 1.8.9 exited unexpectedly. See the profile game folder → logs/unbox-launch.log".into())}Ok(())
 }

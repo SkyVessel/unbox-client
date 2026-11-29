@@ -12,7 +12,7 @@ async function fixture(page){
   window.__files=[
    {name:'a'.repeat(64)+'.jar',title:'Iris Shaders',icon:'https://cdn.modrinth.com/data/iris/icon.png',projectId:'iris',origin:'host',size:1000000},
    {name:'b'.repeat(64)+'.jar',title:'A very long installed mod name that must stay on one line without pushing either action off the card',icon:'https://cdn.modrinth.com/data/demo/icon.png',origin:'host',size:1500000},
-   {name:'appleskin.jar',title:'AppleSkin',modId:'appleskin',managed:true,size:5000},
+   {name:'appleskin.jar',title:'AppleSkin',modId:'appleskin',officialKey:'appleskin',managed:true,size:5000},
    {name:'sodium.jar',title:'Sodium',icon:'https://cdn.modrinth.com/data/sodium/icon.png',projectId:'sodium',size:2000000},
    {name:'local-unknown-'+'c'.repeat(64)+'.jar',icon:'/missing-mod-icon.png',size:2000},
   ];
@@ -24,6 +24,10 @@ async function fixture(page){
    if(cmd==='read_modules')return{};
    if(cmd==='save_state'){Object.assign(state,args.state);return args.state}
    if(cmd==='social_status')return{connected:false,friends:[],invites:[]};
+   if(cmd==='launch_modes')return {modes:['client','fps','own'],selected:'client'};
+   if(cmd==='edit_official_mods'){if(args.action==='remove'){window.__official=window.__files.find(f=>f.officialKey===args.slug);window.__files=window.__files.filter(f=>f!==window.__official)}else if(window.__official){window.__files.push(window.__official)}return}
+   if(cmd==='list_content'&&args.kind==='Shaders')return structuredClone(window.__shaders);
+   if(cmd==='remove_content'&&args.kind==='Shaders'){window.__shaders=window.__shaders.filter(f=>f.name!==args.name);return {token:'undo-shader'};}
    if(cmd==='list_content')return structuredClone(window.__files);
    if(cmd==='remove_content'){window.__removed=window.__files.find(f=>f.name===args.name);window.__files=window.__files.filter(f=>f.name!==args.name);return{token:'undo-mod'}};
    if(cmd==='restore_removed'){window.__files.push(window.__removed);return{}};
@@ -40,6 +44,26 @@ async function fixture(page){
 }
 
 for(const [engineName,engine] of Object.entries({chromium,webkit})){
+ test(`${engineName}: long shader filenames leave the remove button visible and clickable`,async()=>{
+  const browser=await engine.launch();
+  try{
+   const page=await browser.newPage({viewport:{width:1000,height:700}});
+   await fixture(page);
+   const filename='ComplementaryUnbound-'+ 'LongShaderPackName'.repeat(5) +'.zip';
+   await page.evaluate(name=>window.__shaders=[{name,title:'Complementary Unbound',size:123456}],filename);
+   await page.getByRole('tab',{name:'Shaders',exact:true}).click();
+   const card=page.locator('.pack-file-row').filter({hasText:filename});
+   await card.waitFor();
+   const layout=await card.evaluate(el=>{
+    const text=el.querySelector('.pack-file-info'),button=el.querySelector('button');
+    const t=text.getBoundingClientRect(),b=button.getBoundingClientRect(),r=el.getBoundingClientRect();
+    return {gap:b.left-t.right,inside:b.right<=r.right,overflow:text.scrollWidth>text.clientWidth+1};
+   });
+   assert.ok(layout.gap>=8 && layout.inside && !layout.overflow,JSON.stringify(layout));
+   await card.getByRole('button',{name:'Remove '+filename,exact:true}).click();
+   await card.waitFor({state:'detached'});
+  }finally{await browser.close()}
+ });
  test(`${engineName}: installed mods keep icons, one-line names and fixed actions at three window sizes`,async()=>{
   const browser=await engine.launch();try{const page=await browser.newPage();await fixture(page);
    await page.waitForFunction(()=>document.querySelectorAll('.installed-mod-icon>svg').length===1);
@@ -57,6 +81,11 @@ for(const [engineName,engine] of Object.entries({chromium,webkit})){
    }
    const client=page.getByRole('region',{name:'Client Mods list'}), yours=page.getByRole('region',{name:'Your Mods list'});
    assert.equal(await client.locator('.installed-mod-name').allTextContents().then(names=>names.join()),'AppleSkin');
+   await page.getByRole('button',{name:'Remove appleskin.jar'}).click();
+   await page.getByText('Official mod removed',{exact:true}).waitFor();
+   assert.equal(await client.getByText('AppleSkin').count(),0);
+   await page.getByRole('button',{name:'Reset official mods'}).click();
+   await client.getByText('AppleSkin').waitFor();
    assert.ok(await client.locator('img').evaluate(image=>image.complete && image.naturalWidth>0));
    assert.equal(await yours.getByText('Iris Shaders',{exact:true}).count(),1);
    await page.evaluate(()=>{
@@ -94,6 +123,15 @@ for(const [engineName,engine] of Object.entries({chromium,webkit})){
    await page.evaluate(()=>window.__busy=true);
    await page.waitForFunction(()=>document.querySelector('button[aria-label="Remove sodium.jar"]')?.disabled);
    await page.getByRole('button',{name:'Discover',exact:true}).click();
+   const search=page.getByRole('textbox',{name:'Search Modrinth'});
+   const appearance=()=>search.evaluate(input=>[input,input.parentElement].map(node=>{
+    const css=getComputedStyle(node);return [css.backgroundColor,css.color,css.boxShadow,css.outlineStyle];
+   }));
+   const idle=await appearance();
+   await search.click();
+   assert.deepEqual(await appearance(),idle);
+   await search.pressSequentially('sodium');assert.equal(await search.inputValue(),'sodium');
+   await search.fill('');
    const brand=page.locator('.market-provider img');await brand.waitFor();
    assert.equal(await brand.getAttribute('src'),'/assets/modrinth.svg');
    await page.waitForFunction(()=>{const i=document.querySelector('.market-provider img');return i?.complete&&i.naturalWidth>0});

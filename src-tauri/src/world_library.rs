@@ -288,7 +288,7 @@ fn personal_profile(path: &Path) -> bool {
     fs::read(path.join("profile.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        .is_some_and(|p| !p["sharedHost"].is_string())
+        .is_some_and(|p| !p["sharedHost"].is_string() && p["partyGuest"]!=true)
 }
 
 pub fn ensure(rt: &Runtime, id: &str) -> Result<(), String> {

@@ -122,7 +122,8 @@ public class UnboxScreen extends Screen {
             card.favorite.icon="favorite";
             card.favorite.selected=ClientHud.flag("favorite."+mod.id(),false);
             if(!mod.id().equals("performance")){
-                card.toggle=body(new Action(x+size-42,y+size-25,38,22,"Toggle "+mod.title(),()->toggleModule(mod.id())));
+                int toggleWidth=Math.min(38,size/2-6);
+                card.toggle=body(new Action(x+size-toggleWidth-4,y+size-25,toggleWidth,22,"Toggle "+mod.title(),()->toggleModule(mod.id())));
                 card.toggle.module=mod.id();
                 card.toggle.compact=true;
             }
@@ -130,13 +131,14 @@ public class UnboxScreen extends Screen {
         updateVisibility();
     }
 
+    private static final boolean INSTALLED_ICON_PREVIEW=false;
     private static void modIcon(GuiGraphicsExtractor g,String id,int x,int y,int size){
         boolean installed=id.startsWith("installed:");
         String module=installed?id.substring(10):id;
-        if(ModLibrary.find(module)!=null){
+        if(installed){
             if(!ModLibrary.draw(g,module,x,y,size))PanelStyle.icon(g,"mods",x,y,size,MUTED);
         }else{
-            PanelStyle.icon(g,installed?"mods":ClassicIcons.iconFor(module),x,y,size,INK);
+            PanelStyle.icon(g,ClassicIcons.iconFor(module),x,y,size,INK);
         }
     }
     private static String fit(String text,int pixels){while(text.length()>2&&PanelStyle.width(text)>pixels)text=text.substring(0,text.length()-2)+"…";return text;}
@@ -463,7 +465,7 @@ public class UnboxScreen extends Screen {
         @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float d){
             PanelStyle.round(g,getX(),getY(),width,height,cardRadius,PanelStyle.mix(CARD,CARD_HOVER,hover.to(isHoveredOrFocused()?1:0)));
             String id=mod.id().startsWith("installed:")?mod.id().substring(10):mod.id();
-            if(ModLibrary.cover(g,id,getX(),getY(),width,cardRadius)){
+            if(mod.id().startsWith("installed:") && !INSTALLED_ICON_PREVIEW && ModLibrary.cover(g,id,getX(),getY(),width,cardRadius)){
                 int labelWidth=width-(toggle==null?14:49);
                 String title=fit(mod.title(),labelWidth-12);
                 PanelStyle.round(g,getX()+7,getY()+height-25,PanelStyle.width(title)+12,18,6,0xeaffffff);
@@ -471,9 +473,15 @@ public class UnboxScreen extends Screen {
                 if(favorite!=null)PanelStyle.round(g,favorite.getX(),favorite.getY(),20,20,7,0xeaffffff);
             }else{
                 int logo=Math.max(20,Math.round(width*.42f));
+                if(INSTALLED_ICON_PREVIEW && mod.id().startsWith("installed:"))logo=Math.min(logo,48);
                 int logoY=getY()+Math.max(7,(height-logo-27)/2);
                 modIcon(g,mod.id(),getX()+(width-logo)/2,logoY,logo);
-                PanelStyle.center(g,fit(mod.title(),width-12),getX()+width/2,logoY+logo+8,INK);
+                if(INSTALLED_ICON_PREVIEW && mod.id().startsWith("installed:")){
+                    float labelScale=1.35f;
+                    g.pose().pushMatrix();g.pose().translate(getX()+width/2,logoY+logo+8);g.pose().scale(labelScale,labelScale);
+                    PanelStyle.center(g,fit(mod.title(),(int)((width-12)/labelScale)),0,0,INK);
+                    g.pose().popMatrix();
+                }else PanelStyle.center(g,fit(mod.title(),width-12),getX()+width/2,logoY+logo+8,INK);
             }
             if(isFocused())PanelStyle.outline(g,getX(),getY(),width,height,FOCUS);
         }

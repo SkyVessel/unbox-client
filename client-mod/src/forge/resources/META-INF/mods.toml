@@ -9,7 +9,7 @@ description="Personal HUD, controls, maps and private worlds."
 [[dependencies.unbox]]
 modId="forge"
 mandatory=true
-versionRange="[47.4.28,48)"
+versionRange="[47.1.106,48)"
 ordering="NONE"
 side="CLIENT"
 [[dependencies.unbox]]

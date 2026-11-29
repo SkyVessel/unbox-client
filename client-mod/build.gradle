@@ -73,7 +73,7 @@ tasks.processResources {
         def config = new File(destinationDir, 'unbox.mixins.json')
         def mixins = new JsonSlurper().parse(config)
         mixins.compatibilityLevel = 'JAVA_' + target.java
-        if (mc == '1.21.11') mixins.client.addAll(['OpaqueSolidMenuMixin','UiTransitionMixin','UiTransitionMixin$Frame','ViewmodelMixin','DaytimeMixin','PvpHudBackgroundMixin'])
+        if (mc == '1.21.11') mixins.client.addAll(['OpaqueSolidMenuMixin','UiTransitionMixin','UiTransitionMixin$Frame','DaytimeMixin','PvpHudBackgroundMixin'])
         mixins.refmap = 'unbox.refmap.json'
         if (mc == '1.21.11') mixins.client.addAll(['PerformanceRenderMixin$LevelExtraction','ShulkerTooltipGateMixin','ShulkerTooltipGateMixin$Counts','SpatialBlurMixin','SpatialBlurMixin$BeforePanel'])
         if (mc == '1.20.1') { mixins.client.removeAll(['HappyGhastRecallMixin','GraphicsMixin']); mixins.client.addAll(['LegacyEditBoxMixin','LegacyZoomKeyMixin','SpatialBlurMixin']) }

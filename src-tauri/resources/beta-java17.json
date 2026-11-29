@@ -1,0 +1,16 @@
+{
+  "mac-aarch64": {
+    "name": "OpenJDK17U-jre_aarch64_mac_hotspot_17.0.21.1_2.tar.gz",
+    "url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jre_aarch64_mac_hotspot_17.0.21.1_2.tar.gz",
+    "sha256": "398046289ca1acef2d3800d74c55a31f08b2fee32a17ee7c1c4e4ad7489f8311",
+    "directory": "java17-mac-aarch64",
+    "release": "jdk-17.0.21.1+2"
+  },
+  "windows-x64": {
+    "name": "OpenJDK17U-jre_x64_windows_hotspot_17.0.21.1_2.zip",
+    "url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jre_x64_windows_hotspot_17.0.21.1_2.zip",
+    "sha256": "739d8f2fd286dc2736d55cc8c9260980baefd275ad48cda242335bb0f08e0795",
+    "directory": "java17-windows-x64",
+    "release": "jdk-17.0.21.1+2"
+  }
+}

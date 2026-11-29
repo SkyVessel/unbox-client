@@ -13,7 +13,19 @@ import com.mojang.blaze3d.platform.NativeImage;
 /** Installed metadata is local. Icons are decoded once, bounded, and never fetched over the network. */
 public final class ModLibrary {
  public interface IconSource {byte[] read() throws java.io.IOException;}
- public record Entry(String id,String name,String version,String description,IconSource icon) {}
+ public record Entry(String id,String name,String version,String description,IconSource icon) {
+  public Entry {
+   IconSource fromLoader=icon;
+   icon=()->{
+    String folder=System.getProperty("unbox.artwork");
+    if(folder!=null&&id.matches("[A-Za-z0-9_.-]{1,128}")){
+     Path cached=java.nio.file.Paths.get(folder,id+".png");
+     if(Files.isRegularFile(cached)&&Files.size(cached)<=2097152)return Files.readAllBytes(cached);
+    }
+    return fromLoader.read();
+   };
+  }
+ }
  public static byte[] readIcon(Path path) throws java.io.IOException {if(path==null)return null;try(var in=Files.newInputStream(path)){return in.readNBytes(2097153);}}
  private record Image(Identifier texture,int width,int height) {}
  private static List<Entry> entries;

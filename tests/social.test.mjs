@@ -54,10 +54,10 @@ test('world invitations preserve the native loader and reject unknown versions',
 });
 
 test('backport invitations preserve exact native pairs without cross-loader substitution',()=>{
- for(const [minecraft,loaders] of [['1.21.11',['fabric','neoforge']],['1.20.1',['fabric','forge']]]){
+ for(const [minecraft,loaders] of [['1.21.11',['fabric','neoforge']],['1.20.1',['fabric','forge','neoforge']]]){
   for(const loader of loaders){const result=room({...sampleRoom(),loader,minecraft});assert.equal(result.loader,loader);assert.equal(result.minecraft,minecraft);}
  }
- for(const [minecraft,loader] of [['1.20.1','neoforge'],['1.21.11','forge'],['26.3','forge'],['1.20.2','fabric'],['1.21.10','neoforge']]){
+ for(const [minecraft,loader] of [['1.16.5','neoforge'],['1.21.11','forge'],['26.3','forge'],['1.20.2','fabric'],['1.21.10','neoforge']]){
   assert.throws(()=>room({...sampleRoom(),loader,minecraft}),/Unsupported world environment/);
  }
 });
@@ -228,5 +228,42 @@ test('only the recipient can hold a live invite through relay setup, bounded by 
   assert.equal((await send(db,guest,'invites/claim',{id:old.id})).expires,grantExpires);
   db.sql.prepare('UPDATE invites SET expires=0 WHERE id=?').run(old.id);
   assert.equal((await send(db,guest,'invites/claim',{id:old.id})).status,404);
+ }finally{db.sql.close()}
+});
+
+test('active long transfers retain the same invite across successive host grants and guest claims',async()=>{
+ const db=database(),host=player('Host'),guest=player('Guest'),realNow=Date.now;
+ try{
+  await register(db,host);await register(db,guest);await befriend(db,host,guest);
+  const start=realNow();let clock=start;Date.now=()=>clock;
+  const body={id:guest.id,room:sampleRoom(),joinSecret:'f'.repeat(64)};
+  let cap=start+900000;
+  await send(db,host,'invites/send',{...body,grantExpires:cap});
+  const invite=(await send(db,guest,'invites')).invites[0];
+  for(let minutes=0;minutes<=46;minutes+=2){
+   clock=start+minutes*60000;
+   if(clock+600000>cap+120000){
+    cap=clock+600000;
+    assert.equal((await send(db,host,'invites/send',{...body,grantExpires:cap})).status,200);
+   }
+   assert.ok((await send(db,guest,'invites/claim',{id:invite.id})).expires>clock);
+   assert.equal((await send(db,guest,'invites')).invites[0].id,invite.id);
+  }
+  clock+=11*60000;
+  assert.equal((await send(db,guest,'invites/claim',{id:invite.id})).status,404);
+ }finally{Date.now=realNow;db.sql.close();}
+});
+
+test('launcher party signals go only to the host and the intended guest and expire',async()=>{
+ const db=database(),host=player('Host'),guest=player('Guest'),other=player('Other');
+ try{
+  for(const p of [host,guest,other])await register(db,p);
+  const {code}=await send(db,host,'party/host');assert.match(code,/^[0-9A-F]{16}$/);
+  assert.equal((await send(db,other,'party/poll',{code})).status,403);
+  const offer='v=0\r\no=guest';await send(db,guest,'party/join',{code,offer});
+  const snapshot=await send(db,host,'party/poll',{code});assert.equal(snapshot.peers[0].offer,offer);
+  const answer='v=0\r\no=host';await send(db,host,'party/answer',{code,guest:guest.id,offer,answer});
+  const reply=await send(db,guest,'party/poll',{code});assert.equal(reply.answer,answer);assert.deepEqual(reply.peers,[]);
+  await send(db,host,'party/leave',{code});assert.equal((await send(db,guest,'party/poll',{code})).status,404);
  }finally{db.sql.close()}
 });

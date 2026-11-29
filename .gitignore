@@ -63,6 +63,9 @@ ports/**/logs/
 
 # Native engines are pinned Release resources, not Git source.
 src-tauri/resources/*-beta.jar
+!src-tauri/resources/unbox-client-1.16.5-beta.jar
+!src-tauri/resources/unbox-client-neoforge-1.20.1-beta.jar
+!src-tauri/resources/unbox-client-neoforge-1.21.11-beta.jar
 src-tauri/resources/beta-12111-*.jar
 src-tauri/resources/unpvp-*.jar
 

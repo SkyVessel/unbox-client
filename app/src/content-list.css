@@ -1,7 +1,7 @@
 .content-drop.installed-mods{display:flex;flex-direction:column;min-height:0}
 .installed-mods .installed-mod-groups{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2vw,28px)}
 .installed-mod-groups>section{min-width:0;min-height:0;display:flex;flex-direction:column}
-.installed-mods .origin-title{flex:none;margin-bottom:5px}
+.installed-mods .origin-title{display:flex;align-items:center;min-height:28px;flex:none;margin-bottom:5px}
 .content-drop.installed-mods .file-grid{flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;gap:2px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .installed-mods .file-card.installed-mod-row{display:flex;min-width:0;min-height:42px;padding:4px 5px;gap:7px;border-radius:7px}
 .installed-mod-icon{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:6px;overflow:hidden}
@@ -14,3 +14,12 @@
 .installed-mod-actions [aria-disabled=true]:hover{background:none;color:inherit}
 .mod-list-empty{color:var(--muted);padding:10px 5px;font-size:13px}
 .installed-mods .import-errors{max-height:35%;overflow:auto}
+
+.installed-mods .reset-official{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:3px 6px;color:var(--text);font:inherit;text-transform:none;letter-spacing:normal;border-radius:6px;background:transparent}
+.installed-mods .reset-official:hover{background:rgba(128,128,128,.16)}
+
+.content-drop .file-card.pack-file-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:12px;min-width:0;align-items:center}
+.pack-file-info{min-width:0;overflow-wrap:anywhere}
+.pack-file-row .file-remove{position:static;justify-self:end}
+
+.pack-file-groups{min-width:0;min-height:0;overflow:auto}

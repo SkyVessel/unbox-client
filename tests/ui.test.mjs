@@ -14,7 +14,7 @@ test('profile wizard validates input, retains draft on Back, and persists only o
  assert.equal(await p.getByRole('button',{name:'Next',exact:true}).isDisabled(),true);
  await p.getByRole('textbox',{name:'Profile name'}).fill('  Spruce Valley  ');
  await p.getByRole('button',{name:'Next',exact:true}).click();
- assert.deepEqual(await p.locator('.version-card strong').allTextContents(),['26.3','26.3','1.21.11','1.20.1','1.8.9','26.1.2','26.1.2','26.1','26.1']);
+ assert.deepEqual(await p.locator('.version-card strong').allTextContents(),['26.3','26.3','26.2','1.21.11','1.20.1','1.16.5','1.8.9','26.1.2','26.1.2','26.1','26.1']);
  assert.equal(await p.getByRole('button',{name:/Clean Test/}).count(),0);
  await p.getByRole('button',{name:'Back',exact:true}).click();
  assert.equal(await p.getByRole('textbox',{name:'Profile name'}).inputValue(),'  Spruce Valley  ');
@@ -235,9 +235,9 @@ test('launcher removes personal mod settings and selects an existing isolated pr
  await p.goto((process.env.UNBOX_UI_TEST_URL||'http://127.0.0.1:1420'));assert.equal(await p.getByRole('button',{name:'Client Mods',exact:true}).count(),0);assert.equal(await p.getByLabel('Minecraft version').count(),0);await p.getByLabel('Switch profile').click();await p.getByRole('button',{name:'Fabric 26.1.2 · fabric 26.1.2'}).click();assert.equal(await p.evaluate(()=>window.__saved.selected),'fabric-2612');await p.close();
 });
 
-test('home keeps the original tabs while content origins remain interactive',async()=>{
+test('home includes Worlds while content origins remain interactive',async()=>{
  const p=await browser.newPage();await p.addInitScript(()=>{window.__calls=[];window.__TAURI_INTERNALS__={transformCallback:()=>0,invoke:async(cmd,args)=>{window.__calls.push({cmd,args});if(cmd==='bootstrap')return {state:{profiles:[{id:'fixture',name:'Fabric',version:'26.1.2',loader:'fabric',icon:'stone'}],selected:'fixture',settings:{memory:4096},account:null},dataDirectory:'/fixture'};if(cmd==='status')return {busy:false,stage:'Idle'};if(cmd==='read_modules')return {};if(cmd==='social_status')return {connected:false,friends:[],invites:[]};if(cmd==='list_content')return [{name:'host.jar',title:'Host Mod',size:1048576,origin:'host',source:'Room manifest'},{name:'mine.jar',title:'My Mod',size:2097152,origin:'yours',source:'Your library'}];if(cmd==='plugin:event|listen')return 1;return []}}});
- await p.goto((process.env.UNBOX_UI_TEST_URL||'http://127.0.0.1:1420'));await p.locator('.home-modes').getByText('Mods',{exact:true}).click();assert.deepEqual(await p.getByRole('tab').allTextContents(),['News','Mods','Packs','Shaders']);assert.equal(await p.evaluate(()=>window.__calls.some(c=>c.cmd==='list_worlds'||c.cmd==='preflight_world')),false);await p.locator('.home-modes').getByText('Mods',{exact:true}).click();await p.getByRole('region',{name:'Client Mods list'}).waitFor();await p.getByRole('region',{name:'Your Mods list'}).getByText('Host Mod',{exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:'Remove host.jar'}).isDisabled(),true);assert.equal(await p.getByRole('button',{name:'Remove mine.jar'}).count(),1);await p.close();
+ await p.goto((process.env.UNBOX_UI_TEST_URL||'http://127.0.0.1:1420'));await p.locator('.home-modes').getByText('Mods',{exact:true}).click();assert.deepEqual(await p.getByRole('tab').allTextContents(),['News','Mods','Packs','Shaders','Worlds']);assert.equal(await p.evaluate(()=>window.__calls.some(c=>c.cmd==='list_worlds'||c.cmd==='preflight_world')),false);await p.locator('.home-modes').getByText('Mods',{exact:true}).click();await p.getByRole('region',{name:'Client Mods list'}).waitFor();await p.getByRole('region',{name:'Your Mods list'}).getByText('Host Mod',{exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:'Remove host.jar'}).isDisabled(),true);assert.equal(await p.getByRole('button',{name:'Remove mine.jar'}).count(),1);await p.close();
 });
 
 test('Skins applies a saved skin from the Glass navigation and reports completion',async()=>{
@@ -370,11 +370,11 @@ test('beta profiles are explicit, isolated from classic and retain their channel
  const p=await browser.newPage();await p.goto((process.env.UNBOX_UI_TEST_URL||'http://127.0.0.1:1420'));
  const old={id:'00000000-0000-4000-8000-000000000111',name:'Classic world',version:'26.3',loader:'fabric',icon:'stone'};
  await p.evaluate(old=>localStorage.setItem('unbox-preview',JSON.stringify({profiles:[old],selected:old.id,settings:{memory:4096},account:null})),old);await p.reload();
- for(const [version,loader,note] of [['26.3','fabric','Client UI'],['1.21.11','fabric','PvP'],['1.20.1','fabric','Mod Panel Test'],['26.1.2','fabric','Mod Panel Test'],['26.1','fabric','Mod Panel Test'],['1.8.9','forge','unpvp']]){
+ for(const [version,loader,note] of [['26.3','fabric','Client UI'],['1.21.11','neoforge','PvP'],['1.20.1','neoforge','Mod Panel Test'],['26.1.2','fabric','Mod Panel Test'],['26.1','fabric','Mod Panel Test'],['1.8.9','forge','unpvp']]){
   await p.getByRole('button',{name:'Create profile',exact:true}).first().click();await p.getByLabel('Profile name').fill('Beta '+version);await p.getByRole('button',{name:'Next',exact:true}).click();
   await p.getByRole('button',{name:`${version} Beta · ${note}`,exact:true}).click();await p.getByRole('button',{name:'Next',exact:true}).click();
   if(version==='1.8.9')assert.equal(await p.getByRole('button',{name:'Fabric Recommended',exact:true}).isDisabled(),true);
-  if(['1.21.11','1.20.1'].includes(version))assert.equal(await p.getByRole('button',{name:'NeoForge Native client modules',exact:true}).isDisabled(),true);
+  if(loader==='neoforge')await p.getByRole('button',{name:'NeoForge Native client modules',exact:true}).click();
   await p.getByRole('button',{name:'Next',exact:true}).click();await p.getByRole('button',{name:'Next',exact:true}).click();await p.getByRole('button',{name:'Confirm',exact:true}).click();
   await p.getByRole('dialog').waitFor({state:'hidden'});await p.reload();await p.locator('.version-details').getByText('Beta '+version,{exact:true}).waitFor();
   const profiles=await p.evaluate(()=>JSON.parse(localStorage.getItem('unbox-preview')).profiles);assert.deepEqual(profiles[0],old);assert.equal(profiles.at(-1).channel,'beta');assert.equal(profiles.at(-1).loader,loader);assert.notEqual(profiles.at(-1).id,old.id);
@@ -389,4 +389,68 @@ test('retired Clean Test is absent while legacy profiles retain their mode',asyn
  await p.getByLabel('Switch profile').click();await p.getByRole('button',{name:'Legacy · forge 1.8.9 · Clean Test'}).waitFor();await p.keyboard.press('Escape');
  await p.getByRole('button',{name:'Create profile',exact:true}).click();await p.getByLabel('Profile name').fill('Normal');await p.getByRole('button',{name:'Next',exact:true}).click();
  assert.equal(await p.getByRole('button',{name:/Clean Test/}).count(),0);await p.getByRole('button',{name:'1.8.9 Beta · unpvp'}).waitFor();await p.close();
+});
+
+test('Worlds shows the selected save and exports it to Downloads or the selected profile', async () => {
+ const p=await browser.newPage({viewport:{width:1000,height:700}});
+ await p.addInitScript(()=>{
+  const profiles=['home','other'].map(id=>({id,name:id,loader:'fabric',version:'26.3',icon:'stone'}));
+  window.__exports=[];
+  window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+   if(cmd==='bootstrap')return {state:{profiles,selected:'home',settings:{memory:4096},account:null}};
+   if(cmd==='status')return {busy:false};
+   if(cmd==='social_status')return {friends:[],invites:[]};
+   if(cmd==='profile_worlds')return [{name:'Valley',folder:'seed1',seed:'23'},{name:'Coast',folder:'seed2',seed:'-9007199254740995'}];
+   if(cmd==='export_profile_world'){window.__exports.push(args);return args.target?'World copied.':'Saved to Downloads'}
+   return [];
+  }};
+ });
+ try {
+  await p.goto(process.env.UNBOX_UI_TEST_URL||'http://127.0.0.1:1420');
+  await p.locator('.home-modes').getByText('Mods',{exact:true}).click();
+  await p.getByRole('tab',{name:'Worlds'}).click();
+  await p.getByRole('button',{name:'Coast'}).click();
+  await p.getByText('-9007199254740995',{exact:true}).waitFor();
+  await p.getByRole('button',{name:'Download ZIP'}).click();
+  await p.getByText('Saved to Downloads',{exact:true}).waitFor();
+  await p.emulateMedia({colorScheme:'dark'});
+  const select=p.getByLabel('Copy to profile');
+  assert.deepEqual(await select.evaluate(s=>[getComputedStyle(s).colorScheme,...[s,s.options[1]].map(e=>[getComputedStyle(e).backgroundColor,getComputedStyle(e).color])]),
+   ['light',['rgb(246, 245, 247)','rgb(49, 45, 54)'],['rgb(246, 245, 247)','rgb(49, 45, 54)']]);
+  await select.selectOption('other');
+  await p.getByRole('button',{name:'Copy world'}).click();
+  await p.getByText('World copied.',{exact:true}).waitFor();
+  assert.deepEqual(await p.evaluate(()=>window.__exports),[{id:'home',folder:'seed2',target:null},{id:'home',folder:'seed2',target:'other'}]);
+  const left=await p.locator('.world-list').boundingBox(),right=await p.locator('.world-info').boundingBox();
+  assert.ok(left.x+left.width<=right.x+1);
+ } finally {await p.close()}
+});
+
+test('Manage selects multiple inactive profiles and Undo restores the selection',async()=>{
+ const p=await browser.newPage();
+ await p.addInitScript(()=>{
+  const profiles=['Running','Forest','Coast'].map(name=>({id:name,name,version:'26.3',loader:'fabric',icon:'stone'}));
+  let visible=[...profiles];
+  window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+   if(cmd==='bootstrap')return {state:{profiles:visible,selected:'Running',settings:{memory:4096},account:null}};
+   if(cmd==='status')return {busy:true,profileId:'Running',stage:'Playing'};
+   if(cmd==='social_status')return {friends:[],invites:[]};
+   if(cmd==='remove_profile'){visible=visible.filter(p=>p.id!==args.id);return {token:args.id}}
+   if(cmd==='restore_removed'){visible.push(profiles.find(p=>p.id===args.token));return}
+   return [];
+  }};
+ });
+ try{
+  await p.goto(process.env.UNBOX_UI_TEST_URL||'http://127.0.0.1:1420');
+  const picker=p.getByRole('button',{name:'Switch profile'});
+  await picker.click();await p.getByRole('button',{name:'Manage',exact:true}).click();
+  await p.waitForFunction(()=>document.querySelector('button[aria-label^="Running ·"]')?.disabled);
+  await p.getByRole('button',{name:/Forest · fabric/}).click();await p.getByRole('button',{name:/Coast · fabric/}).click();
+  await p.getByRole('button',{name:'Delete selected (2)'}).click();
+  await p.getByRole('dialog').getByRole('button',{name:'Delete 2 profiles'}).click();
+  await p.getByText('2 profiles removed').waitFor();await picker.click();
+  assert.equal(await p.getByRole('button',{name:/Forest · fabric/}).count(),0);
+  await picker.click();await p.getByRole('button',{name:'Undo',exact:true}).click();await p.getByRole('button',{name:'Undo',exact:true}).waitFor({state:'detached'});
+  await picker.click();await p.getByRole('button',{name:/Forest · fabric/}).waitFor();await p.getByRole('button',{name:/Coast · fabric/}).waitFor();
+ }finally{await p.close()}
 });

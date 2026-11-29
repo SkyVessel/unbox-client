@@ -28,13 +28,16 @@ public final class EnvironmentManifest {
   for(String kind:List.of("mods","resourcepacks","shaderpacks")){var dir=root.resolve(kind);if(Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS))try(var list=Files.list(dir)){for(Path p:list.sorted().toList()){
    boolean mod=kind.equals("mods");String name=p.getFileName().toString();try{if(mod?!gameplay(p):!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||!safeName(name))continue;
    if(kind.equals("resourcepacks")&&!selectedFiles.contains(name)||kind.equals("shaderpacks")&&!name.equals(shader))continue;
-   long size=Files.size(p);if(size>MAX_FILE)throw new IOException("Shared file exceeds the transfer limit");String hash=hash(p);
+   long size=Files.size(p);if(size>MAX_FILE)throw new IOException("Shared file exceeds the transfer limit");var sha256=MessageDigest.getInstance("SHA-256");
+   var sha1=mod?MessageDigest.getInstance("SHA-1"):null;
+   try(var input=Files.newInputStream(p)){byte[] buf=new byte[65536];int count;while((count=input.read(buf))!=-1){sha256.update(buf,0,count);if(mod)sha1.update(buf,0,count);}}
+   String hash=HexFormat.of().formatHex(sha256.digest());
    var descriptor=mod?ModMetadata.read(p).getFirst():null;
    // Fabric can load an identical JAR under two names (for example a shared-cache hash
    // and a managed dependency name). Advertise those bytes once, retaining conflict checks.
    if(mod){String previous=modHashes.putIfAbsent(descriptor.id(),hash);if(hash.equals(previous))continue;if(previous!=null)throw new IOException("Conflicting copies of mod "+descriptor.id());}
    if((total+=size)>MAX_TOTAL||entries.size()>=512)throw new IOException("Shared files exceed the transfer limit");files.putIfAbsent(hash,p);JsonObject e=new JsonObject();e.addProperty("hash",hash);e.addProperty("size",size);e.addProperty("kind",kind);e.addProperty("name",name);
-   if(mod){e.addProperty("id",descriptor.id());e.addProperty("version",descriptor.version());}else{e.addProperty("id","pack_"+hash.substring(0,24));e.addProperty("version","1");}entries.add(e);
+   if(mod){e.addProperty("modrinthSha1",HexFormat.of().formatHex(sha1.digest()));e.addProperty("id",descriptor.id());e.addProperty("version",descriptor.version());}else{e.addProperty("id","pack_"+hash.substring(0,24));e.addProperty("version","1");}entries.add(e);
    }catch(Exception error){throw new PreparationException("Cannot prepare "+kind+"/"+displayName(name)+". Check this file on the host.",error);}
   }}}
   JsonObject m=new JsonObject();m.addProperty("schema",2);m.addProperty("minecraft",net.minecraft.SharedConstants.getCurrentVersion().id());m.addProperty("loader",Platform.loader());m.addProperty("loaderVersion",Platform.loaderVersion());m.add("files",entries);

@@ -1,0 +1,122 @@
+[
+  {
+    "slug": "embeddium",
+    "projectId": "sk9rgfiA",
+    "id": "UTbfe5d1",
+    "version": "0.3.31+mc1.20.1",
+    "filename": "embeddium-0.3.31+mc1.20.1.jar",
+    "url": "https://cdn.modrinth.com/data/sk9rgfiA/versions/UTbfe5d1/embeddium-0.3.31%2Bmc1.20.1.jar",
+    "sha1": "bb2fa8f3e493af16af9160d049f96c614a1faf2f",
+    "sha512": "ffbf2da4685260a4d5c14c621708bd20722563f084f042d3dfb0a7b87f048e39299648c854a93939129da0d23a15a91ec628560d601e76074b08e275f6e132e9"
+  },
+  {
+    "slug": "ferrite-core",
+    "projectId": "uXXizFIs",
+    "id": "DG5Fn9Sz",
+    "version": "6.0.1",
+    "filename": "ferritecore-6.0.1-forge.jar",
+    "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/DG5Fn9Sz/ferritecore-6.0.1-forge.jar",
+    "sha512": "a1960a7c03dc32d4ccaccaf28afdd9b078758bbd62d15a91d4039a83fa9397a098e89b69591f6bd5190254d9ee97e502504154b9aec764adb8c65f000b75ba2c",
+    "sha1": "417fb6ce8f52abf40bd9d0390371790f9576f8ba"
+  },
+  {
+    "slug": "e4mc",
+    "projectId": "qANg5Jrr",
+    "id": "VYizGDdc",
+    "version": "6.2.3-forge",
+    "filename": "e4mc-forge-6.2.3.jar",
+    "url": "https://cdn.modrinth.com/data/qANg5Jrr/versions/VYizGDdc/e4mc-forge-6.2.3.jar",
+    "sha512": "fef5b5a489a26410d51aa8ffa07b7e24b164797c91a33565603cfc16b61f68d7dae071c147c3aa3260108543a35b812f2c636e79b56e5b1339e72950a874c621",
+    "sha1": "64beea3eefd083e7b2b90e8c295cdd2071a40e84"
+  },
+  {
+    "slug": "mouse-tweaks",
+    "projectId": "aC3cM3Vq",
+    "id": "7JVXOe3K",
+    "version": "1.20.1-2.25.1-forge",
+    "filename": "MouseTweaks-forge-mc1.20.1-2.25.1.jar",
+    "url": "https://cdn.modrinth.com/data/aC3cM3Vq/versions/7JVXOe3K/MouseTweaks-forge-mc1.20.1-2.25.1.jar",
+    "sha1": "d751153e722a4e014691c83f39f5b07c6ec5333c",
+    "sha512": "a3bb0272c0a1a3be9250dfee030bb8f86217fa6a32bd534be8c940fdd8c466c800c2df85874877983ced36ecfc28c8ced6c0d42107c1ab621385b4be9a7c65eb"
+  },
+  {
+    "slug": "modernfix",
+    "projectId": "nmDcB62a",
+    "id": "WGwPXD1c",
+    "version": "5.28.0+mc1.20.1",
+    "filename": "modernfix-forge-5.28.0+mc1.20.1.jar",
+    "url": "https://cdn.modrinth.com/data/nmDcB62a/versions/WGwPXD1c/modernfix-forge-5.28.0%2Bmc1.20.1.jar",
+    "sha512": "0d02b6e457743a06db3108465dda14fe0b6f49f92fec42b325b442726c5466c87cd6a1db1eab63de3da2ac213a126939cc5d6b9c22a8c3e49b9a6a8af867397b",
+    "sha1": "252d5cd8ce7f96cfdf26585ef532c7a5a8b7bdc2"
+  },
+  {
+    "slug": "itemphysic-lite",
+    "projectId": "OuyCgP8t",
+    "id": "frnHNN8n",
+    "version": "1.6.13",
+    "filename": "ItemPhysicLite_FORGE_v1.6.13_mc1.20.1.jar",
+    "url": "https://cdn.modrinth.com/data/OuyCgP8t/versions/frnHNN8n/ItemPhysicLite_FORGE_v1.6.13_mc1.20.1.jar",
+    "sha1": "cd2e5d5f7406dc4a6bfa28873308a9f9d6a7e5a1",
+    "sha512": "6bc97b6f856a973125a8b7054cbe2d3cab119ab1392bf7cdf703312d7c7b9b331d94a6ef039835a0054b2f5c8d27040514f68ef9fdb5f31324072193cc9c1f64"
+  },
+  {
+    "slug": "fallingtree",
+    "projectId": "Fb4jn8m6",
+    "id": "SLGqTNx5",
+    "version": "1.20.1-4.3.6",
+    "filename": "FallingTree-1.20.1-4.3.6.jar",
+    "url": "https://cdn.modrinth.com/data/Fb4jn8m6/versions/SLGqTNx5/FallingTree-1.20.1-4.3.6.jar",
+    "sha1": "0d02a649a1a7713ae5d88a4408e3f389d40a6031",
+    "sha512": "5379f6161037d94190b040639f077314f151035b804f432a0f9082271a9fddd630eeee4a599ce4ff26a1a6fa57eedfc7b25c551d2d68cd130823f18bd2145ad9"
+  },
+  {
+    "slug": "creativecore",
+    "projectId": "OsZiaDHq",
+    "id": "HGkNDl47",
+    "version": "2.12.42",
+    "filename": "CreativeCore_FORGE_v2.12.42_mc1.20.1.jar",
+    "url": "https://cdn.modrinth.com/data/OsZiaDHq/versions/HGkNDl47/CreativeCore_FORGE_v2.12.42_mc1.20.1.jar",
+    "sha512": "92581a7ffb9cda8a2080c7da1bdf35cb650c3061082bf6cc43b952004e0a669dd8efd8cb3d6de3444b1466a19a4f8f8704923db33d75939010c77b58012ca6ac",
+    "sha1": "1df289c0ac3ffb4b924eb73dc3d673af961479a8"
+  },
+  {
+    "slug": "freecam",
+    "projectId": "XeEZ3fK2",
+    "id": "bvoDmWip",
+    "version": "1.2.1+mc1.20.1",
+    "filename": "freecam-forge-1.2.1+1.20.jar",
+    "url": "https://cdn.modrinth.com/data/XeEZ3fK2/versions/bvoDmWip/freecam-forge-1.2.1%2B1.20.jar",
+    "sha512": "14d5194c02d6281094efdc857e608b412cdb84ffbf94a06401c8509daa74914273e18224f05d9fe9bcea23fa70d5350c6edaf8bf657e58787f08a4553169c0d2",
+    "sha1": "e4224b56750a1fe3956ae73a65f4470be3e0df3b"
+  },
+  {
+    "slug": "immediatelyfast",
+    "projectId": "5ZwdcRci",
+    "id": "rvsLEEZU",
+    "version": "1.5.5+1.20.4-forge",
+    "filename": "ImmediatelyFast-Forge-1.5.5+1.20.4.jar",
+    "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/rvsLEEZU/ImmediatelyFast-Forge-1.5.5%2B1.20.4.jar",
+    "sha1": "9eacd407b7dea636d375dc47335d92f616484ea2",
+    "sha512": "8fab0605880f6b3875dc6d9d7bc8d69612a3e61a0bfc5adeac3240248715042f04885a09bc4d29383ab809cfc536dff84c6150af56ebd8f08128a1c42909c323"
+  },
+  {
+    "slug": "entityculling",
+    "projectId": "NNAgCjsB",
+    "id": "Udu5Sovd",
+    "version": "1.12.1",
+    "filename": "entityculling-forge-1.12.1-mc1.20.1.jar",
+    "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/Udu5Sovd/entityculling-forge-1.12.1-mc1.20.1.jar",
+    "sha512": "661be0316c0722a40066d3b61f15f4cf75289d96f6ab1ae3594bb8babb5622f55a645b2fd8f79154e68a6a67e3e61fa8361736c65dc8779c66390616ce2b806d",
+    "sha1": "571a91dc42a266a70e44b6b459f996a0f7876c29"
+  },
+  {
+    "slug": "dynamic-fps",
+    "projectId": "LQ3K71Q1",
+    "id": "EjdIWWqG",
+    "version": "3.11.4",
+    "filename": "dynamic-fps-3.11.4+minecraft-1.20.0-forge.jar",
+    "url": "https://cdn.modrinth.com/data/LQ3K71Q1/versions/EjdIWWqG/dynamic-fps-3.11.4%2Bminecraft-1.20.0-forge.jar",
+    "sha512": "a8234d0c1b4c7a75c7b05b280a5a120dc090be2c252bf4235e34f53751aa74ea2c23614913f1fd7b43d4a841e96e178c8fd935a7630634316821139a056b3237",
+    "sha1": "43b3e0766a9e7a30651cc01756476657b865b7a2"
+  }
+]

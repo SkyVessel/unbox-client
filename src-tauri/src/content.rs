@@ -139,26 +139,39 @@ pub(crate) fn metadata(path: &Path, kind: &str) -> Result<Value, String> {
         icons.extend(["icon.png".to_owned(), "logo.png".to_owned()]);
     }
     icons.push("pack.png".to_owned());
+    // Some ports omit logoFile or retain the original Fabric namespace.
+    // Only inspect package-level artwork, never item textures or GUI sprites.
+    if kind=="Mods"{
+        let id=result["modId"].as_str().unwrap_or("").to_ascii_lowercase().replace('_',"-");
+        let mut candidates=Vec::new();
+        for n in &names{
+            let lower=n.to_ascii_lowercase();let parts:Vec<_>=lower.split('/').collect();
+            if !(parts.len()==1||(parts.len()==3&&parts[0]=="assets"&&parts[1].replace('_',"-")==id)){continue}
+            let Some((stem,ext))=parts.last().and_then(|s|s.rsplit_once('.'))else{continue};
+            if !matches!(ext,"png"|"jpg"|"jpeg"|"webp"|"gif"){continue}
+            let priority=if stem=="icon"||stem=="logo"{0}else if stem.contains("logo")||stem.contains("icon"){1}else{continue};
+            candidates.push((priority,n));
+        }
+        candidates.sort();icons.extend(candidates.into_iter().map(|(_,p)|p.clone()));
+    }
+    let mut tried=std::collections::HashSet::new();
     for path in icons {
-        let normalized = path.trim_start_matches('/').trim_start_matches("./");
-        let Ok(mut file) = zip.by_name(normalized) else { continue };
-        if file.size() >= 131072 { continue; }
-        let mut bytes = Vec::new();
-        if file.read_to_end(&mut bytes).is_err() { continue; }
-        if bytes.len() >= 24 && bytes.starts_with(b"\x89PNG\r\n\x1a\n")
-            && (1..=1024).contains(&u32::from_be_bytes(bytes[16..20].try_into().unwrap()))
-            && (1..=1024).contains(&u32::from_be_bytes(bytes[20..24].try_into().unwrap()))
-        {
-            use base64::Engine;
-            result["icon"] = json!(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)));
-            break;
+        let clean=path.trim_start_matches('/').trim_start_matches("./");
+        let Some(actual)=names.iter().find(|n|*n==clean).or_else(||names.iter().find(|n|n.eq_ignore_ascii_case(clean))) else{continue};
+        if !tried.insert(actual){continue}
+        let Ok(file)=zip.by_name(actual) else{continue};
+        if file.size()>crate::mod_art::MAX as u64{continue}
+        let mut bytes=Vec::new();
+        if file.take(crate::mod_art::MAX as u64+1).read_to_end(&mut bytes).is_ok(){
+            if let Some(png)=crate::mod_art::png(&bytes){result["icon"]=crate::mod_art::icon_uri(&png);break}
         }
     }
     Ok(result)
 }
 pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
     let root = profile_dir(rt,id)?;
-    let game = if kind == "Mods" {crate::launch_modes::directory(&root,&crate::catalog::profile(rt,id)?)?} else {root};
+    let profile=if kind=="Mods"{Some(crate::catalog::profile(rt,id)?)}else{None};
+    let game=if let Some(p)=&profile{crate::launch_modes::directory(&root,p)?}else{root};
     let dir = game.join(folder(kind)?);
     let mut files = Vec::new();
     if kind == "Mods" {
@@ -169,6 +182,7 @@ pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
         }
     }
     if !dir.exists() {
+        if let Some(p)=&profile {crate::official_mods::list(rt,p,&mut files)?;}
         files.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
         return Ok(json!(files));
     }
@@ -208,6 +222,9 @@ pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
         let embedded_icon = v.get("icon").cloned();
         crate::catalog::decorate(&catalog,&e.path(),&name,&mut v);
         if kind == "Mods" {
+            if embedded_icon.is_none(){
+                if let Some(bytes)=v["icon"].as_str().and_then(|url|crate::mod_art::cached(rt,url)){v["embeddedIcon"]=crate::mod_art::icon_uri(&bytes);}
+            }
             if let Some(icon) = embedded_icon.filter(|icon| icon != &v["icon"]) {
                 v["embeddedIcon"] = icon;
             }
@@ -216,6 +233,7 @@ pub fn list(rt: &Runtime, id: &str, kind: &str) -> Result<Value, String> {
         if host { v["source"] = json!("Required by host"); }
         files.push(v)
     }
+    if let Some(p)=&profile {crate::official_mods::list(rt,p,&mut files)?;}
     files.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
     Ok(json!(files))
 }
@@ -299,6 +317,19 @@ pub fn import(rt: &Runtime, id: &str, kind: &str, paths: Vec<String>) -> Result<
     }
     Ok(json!({"imported":imported,"rejected":rejected}))
 }
+#[tauri::command]
+pub fn install_viewmodel(rt: tauri::State<Runtime>, id: String) -> Result<(), String> {
+    let profile = crate::catalog::writable(&rt, &id)?;
+    let loader = profile["loader"].as_str().unwrap_or("");
+    if profile["version"] != "26.2" || !matches!(loader, "fabric" | "neoforge") {
+        return Err("Choose a 26.2 Fabric or NeoForge profile".into());
+    }
+    let jar = rt.resources.join("resources").join(format!("unbox-viewmodel-26.2-{loader}.jar"));
+    let result = import(&rt, &id, "Mods", vec![jar.to_string_lossy().into_owned()])?;
+    if let Some(reason) = result["rejected"][0]["reason"].as_str() { return Err(reason.into()); }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn import_content(
     rt: tauri::State<'_, Runtime>,
@@ -435,7 +466,7 @@ mod tests {
             fs::write(root.join("launch-mode.txt"),mode).unwrap();
             modes::read(&root,&mut p).unwrap();
             let game=modes::prepare_directory(&root,&p).unwrap();
-            assert!(list(&f.rt,&f.id,"Mods").unwrap().as_array().unwrap().is_empty());
+            assert!(list(&f.rt,&f.id,"Mods").unwrap().as_array().unwrap().iter().all(|r|r["managed"]==true));
             let imported=import(&f.rt,&f.id,"Mods",vec![source.clone()]).unwrap();
             assert_eq!(imported["imported"].as_array().unwrap().len(),if mode=="own"{1}else{0});
             for folder in ["resourcepacks","shaderpacks"] {
@@ -446,7 +477,7 @@ mod tests {
         let undo=crate::removal::remove_file(&f.rt,&f.id,"Mods","extra.jar").unwrap();
         fs::write(root.join("launch-mode.txt"),"client").unwrap();
         crate::removal::restore_inner(&f.rt,undo["token"].as_str().unwrap()).unwrap();
-        assert_eq!(list(&f.rt,&f.id,"Mods").unwrap()[0]["name"],"client-only.jar");
+        assert!(list(&f.rt,&f.id,"Mods").unwrap().as_array().unwrap().iter().any(|r|r["name"]=="client-only.jar" && r["managed"]==false));
         assert!(!root.join("mods/extra.jar").exists());
         fs::write(root.join("launch-mode.txt"),"own").unwrap();
         assert_eq!(list(&f.rt,&f.id,"Mods").unwrap()[0]["name"],"extra.jar");
@@ -464,14 +495,15 @@ mod tests {
         fs::create_dir_all(root.join("mods")).unwrap();
         fs::write(root.join("mods/personal.jar"), b"fixture").unwrap();
         let rows = list(&f.rt, &f.id, "Mods").unwrap();
-        assert_eq!(rows.as_array().unwrap().len(), 2);
-        assert_eq!(rows[1]["managed"], false);
+        assert!(rows.as_array().unwrap().iter().any(|r|r["name"]=="personal.jar" && r["managed"]==false));
+        assert!(rows.as_array().unwrap().iter().any(|r|r["officialKey"]=="phosphorlegacyforge"));
     }
     #[test]
     fn reads_mod_names_and_icons_from_modern_and_legacy_manifests() {
         let f = Fixture::new();
-        use base64::Engine;
-        let icon = base64::engine::general_purpose::STANDARD.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGNcAAAAASUVORK5CYII=").unwrap();
+        let mut image=std::io::Cursor::new(Vec::new());
+        image::DynamicImage::new_rgba8(2,2).write_to(&mut image,image::ImageFormat::Png).unwrap();
+        let icon=image.into_inner();
         for (manifest, data, expected) in [
             ("META-INF/mods.toml", "logoFile='icon.png'\n[[mods]]\nmodId='forge_demo'\ndisplayName='Forge Demo'", "Forge Demo"),
             ("META-INF/neoforge.mods.toml", "[[mods]]\nmodId='neo_demo'\ndisplayName='NeoForge Demo'\nlogoFile='icon.png'", "NeoForge Demo"),

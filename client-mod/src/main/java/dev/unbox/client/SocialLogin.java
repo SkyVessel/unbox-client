@@ -23,7 +23,23 @@ public final class SocialLogin {
  private record Pending(Grant grant,String nonce,String keyHash){}
  private static final Map<String,Grant> GRANTS=new ConcurrentHashMap<>();
  private static final Map<ServerLoginPacketListenerImpl,Pending> QUERIES=Collections.synchronizedMap(new WeakHashMap<>());
- private static final Set<ServerLoginPacketListenerImpl> VERIFIED=Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
+ private static final Map<ServerLoginPacketListenerImpl,Grant> VERIFIED=Collections.synchronizedMap(new WeakHashMap<>());
+ private record Lease(String invite,long until){}
+ private static final Map<Grant,Lease> leases=new ConcurrentHashMap<>();
+ static void syncProgress(ServerLoginPacketListenerImpl h){
+  Grant g=VERIFIED.get(h);long now=System.currentTimeMillis();
+  if(g==null||GRANTS.get(g.person)!=g)return;
+  Lease current=leases.get(g);
+  if(current!=null && current.until>now+570000)return;
+  for(JsonObject invite:SocialBridge.rows("invites")){
+   String id=SocialBridge.text(invite,"id");
+   if((current==null||current.invite.equals(id)) && g.person.equals(SocialBridge.text(invite,"receiver"))
+      && g.secret.equals(SocialBridge.text(invite,"join_secret")) && invite.has("room")
+      && g.room.equals(SocialBridge.text(invite.getAsJsonObject("room"),"id")) && invite.get("expires").getAsLong()>now){
+    leases.put(g,new Lease(id,now+600000));return;
+   }
+  }
+ }
  private static final Map<ServerLoginPacketListenerImpl,UUID> CLAIMS=Collections.synchronizedMap(new WeakHashMap<>());
  public static void claim(ServerLoginPacketListenerImpl h,UUID id){CLAIMS.put(h,id);}
  private static final Map<ClientHandshakePacketListenerImpl,String> KEYS=Collections.synchronizedMap(new WeakHashMap<>());
@@ -37,14 +53,16 @@ public final class SocialLogin {
  public static String keyHash(PublicKey key)throws Exception{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getEncoded()));}
  public static byte[] proof(String secret,String side,String room,String person,String nonce,String key)throws Exception{Mac m=Mac.getInstance("HmacSHA256");m.init(new SecretKeySpec(HexFormat.of().parseHex(secret),"HmacSHA256"));return m.doFinal(("unbox-v2|"+side+"|"+room+"|"+person+"|"+nonce+"|"+key).getBytes(StandardCharsets.UTF_8));}
  public static void captureKey(ClientHandshakePacketListenerImpl handler,PublicKey key)throws Exception{KEYS.put(handler,keyHash(key));}
- public static boolean verified(ServerLoginPacketListenerImpl h){return VERIFIED.contains(h);}
+ public static boolean verified(ServerLoginPacketListenerImpl h){return VERIFIED.containsKey(h);}
  // Only a live mailbox claim can extend the initial five-minute host authorization.
  private static long authorizedUntil(Grant grant){
   if(System.currentTimeMillis()<grant.expires)return grant.expires;
   for(JsonObject invite:SocialBridge.rows("invites")){
    if(grant.person.equals(SocialBridge.text(invite,"receiver")) && grant.secret.equals(SocialBridge.text(invite,"join_secret"))
       && invite.has("room") && grant.room.equals(SocialBridge.text(invite.getAsJsonObject("room"),"id"))){
-    return Math.min(grant.expires+600000,invite.get("expires").getAsLong());
+    Lease lease=leases.get(grant);
+    if(lease!=null&&!lease.invite.equals(SocialBridge.text(invite,"id")))continue;
+    return Math.min(Math.max(grant.expires+600000,lease==null?0:lease.until),invite.get("expires").getAsLong());
    }
   }
   return grant.expires;
@@ -60,9 +78,9 @@ public final class SocialLogin {
   }).secret;
  }
  public static JsonObject secrets(){JsonObject o=new JsonObject();for(var g:GRANTS.values())o.addProperty(g.person,g.secret);return o;}
- public static JsonObject expirations(){JsonObject o=new JsonObject();for(var g:GRANTS.values())o.addProperty(g.person,g.expires+600000);return o;}
- public static void retain(Set<UUID> ids){GRANTS.values().removeIf(g->!ids.contains(g.uuid));}
- public static void clearHost(){GRANTS.clear();QUERIES.clear();VERIFIED.clear();CLAIMS.clear();}
+ public static JsonObject expirations(){JsonObject o=new JsonObject();for(var g:GRANTS.values()){Lease lease=leases.get(g);o.addProperty(g.person,Math.max(g.expires+600000,lease==null?0:lease.until));}return o;}
+ public static void retain(Set<UUID> ids){GRANTS.values().removeIf(g->!ids.contains(g.uuid));leases.keySet().removeIf(g->GRANTS.get(g.person)!=g);}
+ public static void clearHost(){GRANTS.clear();leases.clear();QUERIES.clear();VERIFIED.clear();CLAIMS.clear();}
  public static void prepareJoin(JsonObject invite,UUID uuid,String name){JsonObject room=invite.getAsJsonObject("room");String secret=SocialBridge.text(invite,"join_secret");if(!secret.matches("[a-f0-9]{64}")||!room.has("protocol")||room.get("protocol").getAsInt()!=2)throw new IllegalArgumentException("Update Unbox on both computers");joining=new Grant(SocialBridge.text(invite,"receiver"),uuid,name,secret,SocialBridge.text(room,"id"),invite.get("expires").getAsLong());}
  public static void init(){
   LoginTransport.onStart((h,server,sender,sync)->{
@@ -74,7 +92,7 @@ public final class SocialLogin {
   LoginTransport.server(CHANNEL,(server,h,understood,buf,sync,sender)->{
    Pending q=QUERIES.remove(h);try{if(q==null||!understood||authorizedUntil(q.grant)<=System.currentTimeMillis()||GRANTS.get(q.grant.person)!=q.grant||!MessageDigest.isEqual(buf.readByteArray(32),proof(q.grant.secret,"guest",q.grant.room,q.grant.person,q.nonce,q.keyHash)) )throw new IllegalArgumentException();
     String actualName=buf.isReadable()?buf.readUtf(16):q.grant.name;if(!actualName.matches("[A-Za-z0-9_]{1,16}")||(!q.grant.name.equals("OfflinePlayer")&&!q.grant.name.equals(actualName))||buf.isReadable())throw new IllegalArgumentException();
-    ((SocialLoginAccess)h).unboxProfile(new GameProfile(q.grant.uuid,actualName));VERIFIED.add(h);
+    ((SocialLoginAccess)h).unboxProfile(new GameProfile(q.grant.uuid,actualName));VERIFIED.put(h,q.grant);
     if(q.grant.name.equals("OfflinePlayer")){EnvironmentSync.begin(h,sync);return;}
     // Invitation proves identity; retrieve signed textures for that exact UUID separately.
     // This runs outside the render/server tick and is awaited before login completes.

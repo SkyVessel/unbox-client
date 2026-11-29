@@ -1,5 +1,5 @@
 {
-  "sourceSha256": "4a1b7df4c37c494eb0a9f8ce528002cdb5a4bcf49d8aced891de8043766e234a",
+  "sourceSha256": "11692cee369c527b67d4e37f95243f581c3e7e9e96931077053b9e4153fa5eef",
   "modules": {
     "minimap": {
       "General": [
@@ -1960,6 +1960,194 @@
           "fallback": "false",
           "min": 0,
           "max": 0
+        }
+      ]
+    },
+    "viewmodel": {
+      "General": [
+        {
+          "key": "viewmodel.separateHand",
+          "label": "Separate empty hand",
+          "kind": "toggle",
+          "fallback": "false",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "key": "viewmodel.separateOffhand",
+          "label": "Separate offhand",
+          "kind": "toggle",
+          "fallback": "false",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "key": "viewmodel.item.x",
+          "label": "Main hand X",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -100,
+          "max": 100
+        },
+        {
+          "key": "viewmodel.item.y",
+          "label": "Main hand Y",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -100,
+          "max": 100
+        },
+        {
+          "key": "viewmodel.item.z",
+          "label": "Main hand Z",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -100,
+          "max": 100
+        },
+        {
+          "key": "viewmodel.item.scale",
+          "label": "Main hand size %",
+          "kind": "slider",
+          "fallback": "100",
+          "min": 25,
+          "max": 150
+        },
+        {
+          "key": "viewmodel.item.pitch",
+          "label": "Main hand pitch",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -180,
+          "max": 180
+        },
+        {
+          "key": "viewmodel.item.yaw",
+          "label": "Main hand yaw",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -180,
+          "max": 180
+        },
+        {
+          "key": "viewmodel.item.roll",
+          "label": "Main hand roll",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -180,
+          "max": 180
+        },
+        {
+          "key": "viewmodel.empty.x",
+          "label": "Empty hand X",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -100,
+          "max": 100
+        },
+        {
+          "key": "viewmodel.empty.y",
+          "label": "Empty hand Y",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -100,
+          "max": 100
+        },
+        {
+          "key": "viewmodel.empty.z",
+          "label": "Empty hand Z",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -100,
+          "max": 100
+        },
+        {
+          "key": "viewmodel.empty.scale",
+          "label": "Empty hand size %",
+          "kind": "slider",
+          "fallback": "100",
+          "min": 25,
+          "max": 150
+        },
+        {
+          "key": "viewmodel.empty.pitch",
+          "label": "Empty hand pitch",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -180,
+          "max": 180
+        },
+        {
+          "key": "viewmodel.empty.yaw",
+          "label": "Empty hand yaw",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -180,
+          "max": 180
+        },
+        {
+          "key": "viewmodel.empty.roll",
+          "label": "Empty hand roll",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -180,
+          "max": 180
+        },
+        {
+          "key": "viewmodel.off.x",
+          "label": "Offhand X",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -100,
+          "max": 100
+        },
+        {
+          "key": "viewmodel.off.y",
+          "label": "Offhand Y",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -100,
+          "max": 100
+        },
+        {
+          "key": "viewmodel.off.z",
+          "label": "Offhand Z",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -100,
+          "max": 100
+        },
+        {
+          "key": "viewmodel.off.scale",
+          "label": "Offhand size %",
+          "kind": "slider",
+          "fallback": "100",
+          "min": 25,
+          "max": 150
+        },
+        {
+          "key": "viewmodel.off.pitch",
+          "label": "Offhand pitch",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -180,
+          "max": 180
+        },
+        {
+          "key": "viewmodel.off.yaw",
+          "label": "Offhand yaw",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -180,
+          "max": 180
+        },
+        {
+          "key": "viewmodel.off.roll",
+          "label": "Offhand roll",
+          "kind": "slider",
+          "fallback": "0",
+          "min": -180,
+          "max": 180
         }
       ]
     },

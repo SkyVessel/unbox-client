@@ -1,3 +1,4 @@
+import {partyRoute} from './party.mjs';
 import {profileBlobs} from './profile-blobs.mjs';
 import {messaging} from './messaging.mjs';
 import {connectionFeedback} from './connection-feedback.mjs';
@@ -17,10 +18,10 @@ async function activeBadges(db,players,now){
  for(let offset=0;offset<ids.length;offset+=80){const chunk=ids.slice(offset,offset+80),marks=chunk.map(()=>'?').join(',');const rows=await db.prepare(`SELECT uuid FROM people WHERE kind='microsoft' AND seen>? AND state IN ('Playing','Hosting') AND uuid IN (${marks})`).bind(now-90000,...chunk).all();for(const row of rows.results)found.push(row.uuid)}
  return [...new Set(found)].sort();
 }
-export function room(b){if(!b||!uuid(b.id)||typeof b.name!=='string'||b.name.length>80||!Number.isInteger(b.port)||b.port<1||b.port>65535||!Number.isInteger(b.probePort)||b.probePort<1||b.probePort>65535||!/^[a-f0-9]{64}$/.test(b.probeToken||''))throw Error('Invalid world invitation');if(!Array.isArray(b.lan)||b.lan.length>8||!b.lan.every(ip=>/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)&&ip.split('.').every(x=>+x<256)&&(ip.startsWith('10.')||ip.startsWith('192.168.')||(/^172\.(1[6-9]|2\d|3[01])\./.test(ip)))))throw Error('Invalid LAN addresses');if(b.relay&&!/^[a-z0-9.-]{1,200}\.e4mc\.link$/.test(b.relay))throw Error('Invalid relay');if(b.loader!==undefined&&!(b.minecraft==='1.8.9'?['forge']:b.minecraft==='1.20.1'?['fabric','forge']:['26.1','26.1.2','26.3','1.21.11'].includes(b.minecraft)?['fabric','neoforge']:[]).includes(b.loader))throw Error('Unsupported world environment');return {...(b.channel==='beta'?{channel:'beta'}:{}),...(b.network===transportVersion?{network:transportVersion}:{}),...(b.loader?{loader:b.loader,minecraft:b.minecraft}:{}),id:b.id,name:b.name,port:b.port,probePort:b.probePort,probeToken:b.probeToken,lan:b.lan,relay:b.relay||null,protocol:b.protocol===2?2:1}}
+export function room(b){if(!b||!uuid(b.id)||typeof b.name!=='string'||b.name.length>80||!Number.isInteger(b.port)||b.port<1||b.port>65535||!Number.isInteger(b.probePort)||b.probePort<1||b.probePort>65535||!/^[a-f0-9]{64}$/.test(b.probeToken||''))throw Error('Invalid world invitation');if(!Array.isArray(b.lan)||b.lan.length>8||!b.lan.every(ip=>/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)&&ip.split('.').every(x=>+x<256)&&(ip.startsWith('10.')||ip.startsWith('192.168.')||(/^172\.(1[6-9]|2\d|3[01])\./.test(ip)))))throw Error('Invalid LAN addresses');if(b.relay&&!/^[a-z0-9.-]{1,200}\.e4mc\.link$/.test(b.relay))throw Error('Invalid relay');if(b.loader!==undefined&&!(b.minecraft==='1.8.9'?['forge']:b.minecraft==='1.20.1'?['fabric','forge','neoforge']:['26.1','26.1.2','26.3','1.21.11'].includes(b.minecraft)?['fabric','neoforge']:[]).includes(b.loader))throw Error('Unsupported world environment');return {...(b.channel==='beta'?{channel:'beta'}:{}),...(b.network===transportVersion?{network:transportVersion}:{}),...(b.loader?{loader:b.loader,minecraft:b.minecraft}:{}),id:b.id,name:b.name,port:b.port,probePort:b.probePort,probeToken:b.probeToken,lan:b.lan,relay:b.relay||null,protocol:b.protocol===2?2:1}}
 export default {
  async fetch(request,env){
-  if(new URL(request.url).pathname==='/health')return reply({service:'unbox-friends',configured:!!env.DB,version:2,accountAuth:"minecraft",emailVerification:false});
+  if(new URL(request.url).pathname==='/health')return reply({service:'unbox-friends',launcherParty:1,messaging:1,profileSharing:1,configured:!!env.DB,version:2,accountAuth:"minecraft",emailVerification:false});
   if(!env.DB)return reply({error:'Friends service is not connected'},503);
   try{
    const path=new URL(request.url).pathname;const b=path.startsWith('/v1/profile-blobs/')&&request.method==='PUT'?{}:await body(request);if(path.startsWith('/v1/accounts/'))return reply({error:'Unbox email accounts have retired. Update Unbox to migrate this identity to local play.'},410);if(path==='/admin'||path==='/v1/news'||path.startsWith('/v1/admin/')){const response=await platformRoute(request,env,path,b);if(response)return response;}const token=request.headers.get('Authorization')?.replace(/^Bearer /,'')||'';if(!/^[a-f0-9]{64}$/.test(token))return reply({error:'Unauthorized'},401);
@@ -58,6 +59,7 @@ export default {
    if(path.startsWith('/v1/assets'))return await platformRoute(request,env,path,b,me);
    const blob=await profileBlobs(request,env,db,me,b);if(blob)return blob;
    const mutual=async id=>!!await db.prepare('SELECT 1 FROM friendships WHERE accepted=1 AND ((sender=? AND receiver=?) OR (sender=? AND receiver=?))').bind(me.id,id,id,me.id).first();
+   if(path.startsWith('/v1/party/') && request.method==='POST')return await partyRoute(path,db,me,b,now);
    const mail=await messaging(request,db,me,b,now,mutual);if(mail)return mail;
    if(path==='/v1/invites'&&request.method==='POST'){
     const invites=await db.prepare('SELECT i.*,p.name AS senderName FROM invites i JOIN people p ON p.id=i.sender WHERE (i.receiver=? OR i.sender=?) AND i.expires>? ORDER BY i.expires DESC LIMIT 100').bind(me.id,me.id,now).all();

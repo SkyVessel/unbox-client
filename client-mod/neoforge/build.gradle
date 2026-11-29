@@ -33,7 +33,7 @@ dependencies {
 }
 def generated = file('../build/sources-neoforge-' + mc)
 tasks.register('compatibleSources', Exec) {
-    inputs.files(fileTree('../src/classic/java'))
+    inputs.files(fileTree('../src/classic/java'),fileTree('../src/1.21.11/fabric/java'))
     workingDir '../..'
     commandLine 'python3', 'scripts/prepare-version-sources.py', mc, 'neoforge'
     inputs.files(fileTree('../src/main/java'), fileTree('../src/neoforge/java'), fileTree('../src/' + mc + '/java'), file('../../scripts/prepare-version-sources.py'))
@@ -53,11 +53,21 @@ tasks.processResources {
     if (mc == '1.21.11') from('../src/26.3/resources') { include 'assets/**' }
     exclude 'fabric.mod.json'
     inputs.property('minecraft', mc)
+    def pack = file('../../src-tauri/resources/neoforge-mods-1.21.11.json')
+    def pvp = file('../pvp-lock-1.21.11-fabric.json')
+    inputs.files(pack, pvp)
     doLast {
+        def nativeMods = new JsonSlurper().parse(pack).collectEntries { [(it.slug): it] }
+        def entries = new JsonSlurper().parse(pvp).mods.findAll { it.primary && nativeMods.containsKey(it.slug) }.collect {
+            def port = nativeMods[it.slug]
+            [id:it.id, title:it.title, filename:port.filename, sha512:port.sha512, defaultEnabled:it.defaultEnabled, primary:true]
+        }
+        new File(destinationDir, 'unbox-pvp.json').text = JsonOutput.toJson([mods: entries])
+
         def config = new File(destinationDir, 'unbox.mixins.json')
         def mixins = new JsonSlurper().parse(config)
         mixins.compatibilityLevel = 'JAVA_' + target.java
-        if (mc == '1.21.11') mixins.client.addAll(['OpaqueSolidMenuMixin','UiTransitionMixin','UiTransitionMixin$Frame'])
+        if (mc == '1.21.11') mixins.client.addAll(['OpaqueSolidMenuMixin','UiTransitionMixin','UiTransitionMixin$Frame','DaytimeMixin','PvpHudBackgroundMixin'])
         mixins.client.remove('FreelookMixin')
         mixins.client.addAll(['NeoFreelookCameraMixin','NeoLoginQueryMixin','NeoLoginAnswerMixin','NeoLoginClientMixin','NeoLoginServerMixin','PerformanceRenderMixin$LevelExtraction'])
         mixins.client.addAll(['ShulkerTooltipGateMixin','ShulkerTooltipGateMixin$Counts','SpatialBlurMixin','SpatialBlurMixin$BeforePanel'])

@@ -32,7 +32,10 @@ with ZipFile(args.output, "w", ZIP_DEFLATED) as dest:
                 raise ValueError("Missing multiplayer mixin mapping")
             dest.writestr(config["refmap"], json.dumps(mapping))
     dest.writestr("unbox-friends.mixins.json", json.dumps(config))
-    if args.loader == "fabric":
+    if args.loader == "neoforge" and args.version == "1.20.1":
+        dest.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nMixinConfigs: unbox-friends.mixins.json\r\n\r\n")
+        dest.writestr("META-INF/mods.toml", 'modLoader="lowcodefml"\nloaderVersion="[47,)"\nlicense="All Rights Reserved"\n[[mods]]\nmodId="unbox_friend_worlds"\nversion="1.0.0"\ndisplayName="Unbox Friend Worlds"\n')
+    elif args.loader == "fabric":
         dest.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": "unbox_friend_worlds",
             "version": "1.0.0", "name": "Unbox Friend Worlds", "environment": "client",
             "mixins": ["unbox-friends.mixins.json"], "depends": {"minecraft": args.version}}))

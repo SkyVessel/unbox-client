@@ -25,6 +25,8 @@ def prepare(version,loader):
         sources += [p for p in classic.glob('*.java') if p.name not in names and (version not in ('26.1','26.1.2') or p.name in ('ClassicLayout.java','ClassicIcons.java'))]
         if version in ('1.20.1','26.1','26.1.2'):
             sources += [ROOT/'client-mod/src/26.3/java'/name for name in ('PvpModules.java','PvpSettings.java')]
+    if version=='1.20.1' and loader=='forge':
+        sources.extend(ROOT/'client-mod/src/neoforge/java/dev/unbox/client'/name for name in ('Freelook.java','ModMetadata.java'))
     names={p.name for p in sources}
     if version=='1.21.11':
         sources += [p for p in (ROOT/'client-mod/src/1.21.11/java').glob('NativeMods*.java')]
@@ -38,7 +40,12 @@ def prepare(version,loader):
             override=classic/source.name
         if native_override.exists():override=native_override
         text=(override if override.exists() else source).read_text()
+        if version=='26.3' and loader=='fabric' and source.name=='UnboxScreen.java':
+            text=text.replace('INSTALLED_ICON_PREVIEW=false','INSTALLED_ICON_PREVIEW=true')
         if version=='1.21.11':
+            if loader=='neoforge' and source.name=='UnboxClient.java':
+                # Inventory Profiles Next initializes its settings during client startup.
+                text=text.replace('SurvivalClientMods.sync();','if(client.level!=null)SurvivalClientMods.sync();')
             if source.name=='UnboxClient.java':
                 text=text.replace('TestStartupDiagnostics.tick(client);','NativeModsChecks.tick(client);TestStartupDiagnostics.tick(client);')
         if version=='1.20.1' and source.name=='UnboxScreen.java':
@@ -56,25 +63,17 @@ def prepare(version,loader):
             if source.name=='KeystrokesHud.java':text=text.replace('"keystrokes.opacity",40','"keystrokes.opacity",0').replace('"keystrokes.border",true','"keystrokes.border",false')
             if source.name=='ChatMixin.java':text=text.replace('"chat.opacity",50','"chat.opacity",0')
             if source.name=='ScoreboardAppearance.java':text=text.replace('title ? 50 : 35','0')
-            if version=='1.21.11' and loader=='fabric':
+            if version=='1.21.11':
                 if source.name=='ClientFeaturePolicy.java':
                     text=text.replace('if(!ClientIntegrations.available(module(key)))return false;', 'if(module(key).equals("viewmodel")&&Platform.loaded("handtweaks"))return false;if(!ClientIntegrations.available(module(key)))return false;')
                     text=text.replace('if (allowed(key)) return "";', 'if (allowed(key)) return "";if(module(key).equals("viewmodel")&&Platform.loaded("handtweaks"))return "Disable TweakHands and restart to use Viewmodel";')
                 if source.name=='ModOptions.java':
-                    text=text.replace('new Mod("performance",', 'new Mod("viewmodel","Viewmodel","Visuals","First-person hand position, rotation and size"),new Mod("daytime","Daytime","Visuals","Local sky time; server time is unchanged"),new Mod("performance",')
-                    text=text.replace('        List<Option> o=new ArrayList<>();','''        List<Option> o=new ArrayList<>();
-        if(id.equals("daytime"))return List.of(slider("daytime.ticks","Time of day (ticks)",6000,0,23999));
-        if(id.equals("viewmodel")){
-            o.add(toggle("viewmodel.separateHand","Separate empty hand",false));o.add(toggle("viewmodel.separateOffhand","Separate offhand",false));
-            for(String section:List.of("item","empty","off")){String p="viewmodel."+section+".";String label=section.equals("item")?"Main hand":section.equals("empty")?"Empty hand":"Offhand";
-                o.add(slider(p+"x",label+" X",0,-100,100));o.add(slider(p+"y",label+" Y",0,-100,100));o.add(slider(p+"z",label+" Z",0,-100,100));o.add(slider(p+"scale",label+" size %",100,25,150));
-                o.add(slider(p+"pitch",label+" pitch",0,-180,180));o.add(slider(p+"yaw",label+" yaw",0,-180,180));o.add(slider(p+"roll",label+" roll",0,-180,180));
-            }return o;
-        }''')
+                    text=text.replace('new Mod("performance",', 'new Mod("daytime","Daytime","Visuals","Local sky time; server time is unchanged"),new Mod("performance",')
+                    text=text.replace('        List<Option> o=new ArrayList<>();','        List<Option> o=new ArrayList<>();\n        if(id.equals("daytime"))return List.of(slider("daytime.ticks","Time of day (ticks)",6000,0,23999));')
                 if source.name=='UnboxClient.java':
                     text=text.replace('case "fps","coordinates","armor","zoom"', 'case "fps","coordinates","armor","zoom","cps","ping","keystrokes","sprint","viewmodel","daytime","chat","scoreboard"')
             if source.name=='ClientIntegrations.java':text=text.replace('"effectbars.opacity",50','"effectbars.opacity",0')
-        if version=='1.21.11' and loader=='fabric':
+        if version=='1.21.11':
             if source.name=='ModOptions.java':
                 text=text.replace('public static Mod mod(String id){','public static Mod mod(String id){if(PvpSettings.supports(id))return PvpModules.entries().stream().filter(m->m.id().equals(id)).findFirst().orElseThrow();')
                 text=text.replace('public static List<Option> options(String id,String tab){','public static List<Option> options(String id,String tab){if(PvpSettings.supports(id))return PvpSettings.options(id,tab);')
@@ -91,6 +90,14 @@ def prepare(version,loader):
                 text=text.replace('public static boolean enabled(String key){','public static boolean enabled(String key){if(PvpSettings.supports(key))return PvpModules.enabled(key);')
         if version=='1.20.1':
             text=adapt_api(source.name,java17(without_happy_ghast(source.name,text)))
+            if loader=='forge' and source.name=='EnvironmentManifest.java':text=text.replace('Set.of("wick",','Set.of("embeddium","modernfix","wick",')
+            if loader=='forge' and source.name=='FreecamEntryGateMixin.java':
+                # Forge subscribes to its tick event in a separate class.
+                start=text.index('    @Inject(method="lambda$onInitializeClient$0"')
+                text=text[:start]+text[text.index('    @Inject(method={"toggle"',start):]
+            if loader=='forge' and source.name=='ModMetadata.java':text=text.replace('META-INF/neoforge.mods.toml','META-INF/mods.toml')
+            if loader=='forge' and source.name=='SocialLoginMixin.java':
+                text=text.replace('if(SocialBridge.privateAuthentication()&&!connection.isMemoryConnection()&&!SocialLogin.verified(', 'if(!LoginTransport.ready((ServerLoginPacketListenerImpl)(Object)this,server)){ci.cancel();return;}if(SocialBridge.privateAuthentication()&&!connection.isMemoryConnection()&&!SocialLogin.verified(')
             if source.name=='ClassicIcons.java':text=re.sub(r'\s*case \"ghast\"\s*->\s*\"module-ghast\";', '', text)
         if version=='1.21.11':
             if source.stem in solid_backport.FILES:text=solid_backport.adapt(source.name,text)
@@ -228,6 +235,17 @@ def prepare(version,loader):
                                   'private static void unbox$protectStoredGraves(net.minecraft.server.level.ServerPlayer player,BlockPos pos,CallbackInfoReturnable<Boolean> ci)')
                 text=text.replace('GraveKeeper.isGrave(level,pos))ci.cancel()','GraveKeeper.isGrave(player.level(),pos))ci.setReturnValue(false)')
         (target/source.name).write_text(text)
+    if version=='1.21.11' and loader=='neoforge':
+        # These controls use Minecraft APIs. Only Walksy modules use Fabric entrypoints.
+        common=ROOT/'client-mod/src/1.21.11/fabric/java'
+        for name in ('PvpModules','PvpSettings','PvpIconScreen','PvpModuleScreen','ViewmodelMixin','DaytimeMixin','PvpHudBackgroundMixin'):
+            source=(common/(name+'.java')).read_text()
+            if name=='PvpSettings':
+                source=source.replace('case "crosshairaddons","shieldfixes"->walksy(id);','')
+                start=source.index('    private static void walksy(')
+                end=source.index('    private static ',start+10)
+                source=source[:start]+source[end:]
+            (target/(name+'.java')).write_text(source)
     for extra in [*(ROOT/'client-mod/src'/version/'java').glob('*.java'),*(ROOT/'client-mod/src'/version/loader/'java').glob('*.java')]:
         if not (target/extra.name).exists():(target/extra.name).write_text(extra.read_text())
     return target

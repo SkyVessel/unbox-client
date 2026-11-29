@@ -10,7 +10,7 @@ test('a custom snapshot creates a personal Fabric profile through the wizard',as
       const state={profiles:[],selected:null,settings:{memory:4096,minimize:false},modules:{},account:null};
       window.__TAURI_INTERNALS__={transformCallback:()=>0,invoke:async(cmd,args)=>{
         if(cmd==='bootstrap')return {state,dataDirectory:'/fixture'};
-        if(cmd==='game_versions')return {versions:[{id:'1.20.6',kind:'release'},{id:'26.4-snapshot-10',kind:'snapshot'}],cached:false};
+        if(cmd==='game_versions')return {versions:[{id:'1.20.6',kind:'release',fabric:true,neoforge:'20.6.139'},{id:'26.4-snapshot-10',kind:'snapshot',fabric:true,neoforge:null},{id:'fixture-preview',kind:'snapshot',fabric:false,neoforge:null}],cached:false};
         if(cmd==='create_profile'){window.created=args;return {...args,id:'fixture',loaderVersion:'0.20.1'}}
         if(cmd==='graphics_api'){if(args.choice)window.graphicsChoice=args;return args.choice||'default'}
         if(cmd==='save_state')return args.state;
@@ -26,7 +26,7 @@ test('a custom snapshot creates a personal Fabric profile through the wizard',as
     await page.getByLabel('Profile name').fill('Snapshot test');
     await button('Next').click();
     const versions = page.getByRole('group', {name:'Version catalog'});
-    const more = versions.getByRole('button', {name:'More Fabric versions', exact:true});
+    const more = versions.getByRole('button', {name:'More versions', exact:true});
     const list = page.locator('.profile-step.step-1');
     const top = async () => (await more.boundingBox()).y;
     const before = await top();
@@ -37,9 +37,24 @@ test('a custom snapshot creates a personal Fabric profile through the wizard',as
     assert.equal(await more.getAttribute('aria-pressed'), 'true');
     assert.equal(await list.evaluate(el => el.scrollTop), 0);
     assert.ok(await button('Next').isDisabled());
+    await button('1.20.6 Release').click();
+    await button('Next').click();
+    const loader = name => page.locator('.loader-option').filter({has:page.getByText(name,{exact:true})});
+    await loader('NeoForge').click();
+    assert.equal(await loader('NeoForge').getAttribute('aria-pressed'),'true');
+    await loader('Vanilla').click();
+    assert.equal(await loader('Vanilla').getAttribute('aria-pressed'),'true');
+    await button('Back').click();
+    await button('Snapshots').click();
+    await button('fixture-preview Snapshot').click();
+    await button('Next').click();
+    assert.ok(await loader('Fabric').isDisabled());
+    assert.ok(await loader('NeoForge').isDisabled());
+    assert.equal(await loader('Vanilla').getAttribute('aria-pressed'),'true');
+    await button('Back').click();
     await button('Snapshots').click();
     await page.getByRole('searchbox').fill('snapshot-10');
-    await button('26.4-snapshot-10 Fabric').click();
+    await button('26.4-snapshot-10 Snapshot').click();
     await button('Next').click();
     assert.ok(await page.getByRole('button',{name:/NeoForge/}).isDisabled());
     await button('Next').click();await button('Confirm').click();

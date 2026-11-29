@@ -1,6 +1,7 @@
 package dev.unbox.unpvp;
 
 import com.google.gson.*;
+import dev.unbox.client.OfficialFeatures;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -12,14 +13,18 @@ final class UiState {
     private static final Map<String,Parsed> NUMBERS=new HashMap<>(),COLORS=new HashMap<>();
     private static final class Parsed{final String raw;final int value;Parsed(String raw,int value){this.raw=raw;this.value=value;}}
     static final List<Module> MODULES=new ArrayList<>();
-    static final List<String> HUD=Arrays.asList("fps","cps","coordinates","armor","keystrokes","ping","potions","scoreboard");
+    static final List<String> HUD=OfficialFeatures.visibleIds(Arrays.asList("fps","cps","coordinates","armor","keystrokes","ping","potions","scoreboard"));
     static final String PREVIEW="Personal PvP settings";
     static String message="";
     static void load(){
         Path file=file();
         try{if(Files.isRegularFile(file))try(InputStream in=Files.newInputStream(file)){VALUES.load(in);}}catch(IOException e){message="Could not load UI preferences";}
         try(Reader r=new InputStreamReader(UiState.class.getResourceAsStream("/assets/unbox/ui/catalog.json"),"UTF-8")){
-            for(JsonElement e:new JsonParser().parse(r).getAsJsonArray())MODULES.add(new Module(e.getAsJsonObject()));
+            MODULES.clear();
+            for(JsonElement e:new JsonParser().parse(r).getAsJsonArray()){
+                Module module=new Module(e.getAsJsonObject());
+                if(!OfficialFeatures.removed(module.id))MODULES.add(module);
+            }
         }catch(IOException e){throw new IllegalStateException(e);}
         PvpSettings.refresh();
     }
@@ -33,7 +38,7 @@ final class UiState {
     static int clamp(int n,int a,int b){return Math.max(a,Math.min(b,n));}
     static float clamp(float n,float a,float b){return Math.max(a,Math.min(b,n));}
     static Module module(String id){for(Module m:MODULES)if(m.id.equals(id))return m;throw new IllegalArgumentException(id);}
-    static boolean on(String id){return flag(id,LiveHud.IDS.contains(id));}
+    static boolean on(String id){return !OfficialFeatures.removed(id)&&flag(id,LiveHud.IDS.contains(id));}
     static void reset(String id){for(Object k:new ArrayList<Object>(VALUES.keySet()))if(k.toString().startsWith(id+".")&&!k.equals(id+".x")&&!k.equals(id+".y"))VALUES.remove(k);save();}
     static final class Module {
         final String id,title,group,hint;final LinkedHashMap<String,List<Option>> tabs=new LinkedHashMap<>();

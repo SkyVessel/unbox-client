@@ -69,7 +69,7 @@ test('Glass Home, background import, reduced transparency and persisted appearan
     await imported.getByRole('button',{name:'Remove original.png'}).click();
     await page.reload();await appearance();
     await page.waitForFunction(()=>!document.querySelector('#background-source').disabled);
-    assert.equal(await selected(),'Use Alpine evening');
+    assert.equal(await selected(),'Use Distant Lights');
     assert.equal(await imported.getByRole('button',{name:/^Use /}).count(),0);
     await page.getByRole('switch',{name:'Reduced transparency'}).click();
     assert.equal(await page.locator('.picture-backdrop').count(),0);

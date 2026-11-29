@@ -18,6 +18,7 @@ pub struct State {
     last_mailbox: String,
     last_room: String,
     claimed_invite: String,
+    claimed_at: u64,
     account_key: String,
     seen_invites: std::collections::BTreeSet<String>,
     route_sent: std::collections::BTreeMap<String,String>,
@@ -366,10 +367,10 @@ async fn poll_invites(rt:&Runtime)->Result<(),String> {
     let claim={
         let mut s=rt.social.lock().await;
         if world["joining"]==false{s.claimed_invite.clear();}
-        !joining.is_empty() && joining!=s.claimed_invite && s.view["inviteClaims"]==true
+        !joining.is_empty() && (joining!=s.claimed_invite || now().saturating_sub(s.claimed_at)>=120000) && s.view["inviteClaims"]==true
     };
     if claim && request(rt,&endpoint(rt)?,&identity,"invites/claim",json!({"id":joining})).await.is_ok(){
-        rt.social.lock().await.claimed_invite=joining.to_owned();
+        let mut s=rt.social.lock().await;s.claimed_invite=joining.to_owned();s.claimed_at=now();
     }
     if let Some(signals)=world["routeSignals"].as_array() {
         for signal in signals.iter().take(16) {
@@ -392,6 +393,22 @@ async fn poll_invites(rt:&Runtime)->Result<(),String> {
     if let Some(value)=&room {
         if rt.social.lock().await.last_room!=value.to_string() {
             request(rt, &endpoint(rt)?,&identity,"room",json!({"room":value})).await?;
+        }
+    }
+    if let Some(live_room)=room.as_ref().filter(|r|r.is_object()){
+        let me={rt.social.lock().await.view["self"]["id"].clone()};
+        for invite in result["invites"].as_array().into_iter().flatten(){
+            let peer=invite["receiver"].as_str().unwrap_or("");
+            let cap=invite["room"]["grantUntil"].as_u64().unwrap_or(0);
+            let until=world["grantExpirations"][peer].as_u64().unwrap_or(0);
+            if !peer.is_empty() && invite["sender"]==me && invite["room"]["id"]==live_room["id"]
+                && world["grants"][peer].is_string() && invite["join_secret"]==world["grants"][peer]
+                && cap>0 && until>cap.saturating_add(120000)
+                && invite["expires"].as_u64().unwrap_or(0)>now()+30000 {
+                let _=request(rt,&endpoint(rt)?,&identity,"invites/send",json!({
+                    "id":peer,"room":live_room,"joinSecret":world["grants"][peer],"grantExpires":until
+                })).await;
+            }
         }
     }
     let mut s=rt.social.lock().await;

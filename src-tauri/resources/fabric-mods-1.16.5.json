@@ -1,0 +1,72 @@
+[
+  {
+    "slug": "fabric-api",
+    "projectId": "P7dR8mSH",
+    "id": "IQ3UGSc2",
+    "version": "0.42.0+1.16",
+    "filename": "fabric-api-0.42.0+1.16.jar",
+    "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/0.42.0%2B1.16/fabric-api-0.42.0%2B1.16.jar",
+    "sha512": "20defa796ea605fbad3285a7216c3bf8ac88bffbd0eee997c77e49dd6fbcf86631ef4ab75ab571d3d402181d1aa5c2bd945985a5119b411ef014b31c4ee1a5fb",
+    "sha1": "54970c87bc1cf0bb93df57ec3a0b3bbb67c7ab0c"
+  },
+  {
+    "slug": "sodium",
+    "projectId": "AANobbMI",
+    "id": "YAGZ1cCS",
+    "version": "mc1.16.5-0.2.0",
+    "filename": "sodium-fabric-mc1.16.5-0.2.0+build.4.jar",
+    "url": "https://cdn.modrinth.com/data/AANobbMI/versions/mc1.16.5-0.2.0/sodium-fabric-mc1.16.5-0.2.0%2Bbuild.4.jar",
+    "sha512": "de0ec6cc85a9b90a4a2dc43ca81db962691cb95362bde8db54115c8fadf257d97fc05267832b14f2e576af4743dfde9d79e3deeea0b46b2685085fa1e21d50ee",
+    "sha1": "bf03460f1f82f355d1fe23a27ee81c3ed24e54dc"
+  },
+  {
+    "slug": "lithium",
+    "projectId": "gvQqBUqZ",
+    "id": "rvsW1zhb",
+    "version": "mc1.16.5-0.6.6",
+    "filename": "lithium-fabric-mc1.16.5-0.6.6.jar",
+    "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/mc1.16.5-0.6.6/lithium-fabric-mc1.16.5-0.6.6.jar",
+    "sha512": "bb2dd085a6c5fcf86ba9a63d680fb5144a5788efe9c00a9417d978722dbb84163e47bb545c310869647924dad89bcfe2bbe04cd64476b304eada914083e5c094",
+    "sha1": "ff9416b228333b481cdc98ec50c5f9944225d16b"
+  },
+  {
+    "slug": "ferrite-core",
+    "projectId": "uXXizFIs",
+    "id": "3UkWIj4a",
+    "version": "2.1.1-fabric",
+    "filename": "ferritecore-2.1.1-fabric.jar",
+    "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/3UkWIj4a/ferritecore-2.1.1-fabric.jar",
+    "sha512": "77881a04bc28fc409da30dd469fb59d2aae56baad667fe7a811d9b14ce0c255f6a1e5d67d26fb9c0527ba0e28522f073f12a0102f4ea9490bf80492311046422",
+    "sha1": "d099bf16b03666705173120d933facd0c0f33e44"
+  },
+  {
+    "slug": "modmenu",
+    "projectId": "mOgUt4GM",
+    "id": "aShj7736",
+    "version": "1.16.23",
+    "filename": "modmenu-1.16.23.jar",
+    "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/1.16.23/modmenu-1.16.23.jar",
+    "sha512": "c7d28a070319e0019e85fd4fe69cf90eab9ad8350204e4723a00870aba9b98f487113102b10769129abdcffa1c0b796e63719a29137dd642a0ebef42860049f7",
+    "sha1": "62f87d6d548da07c46687baa09fb29daf0510870"
+  },
+  {
+    "slug": "sodium-extra",
+    "projectId": "PtjYWJkn",
+    "id": "Et3PybAh",
+    "version": "mc1.16.5-0.4.18",
+    "filename": "sodium-extra-0.4.18+mc1.16.5-build.96.jar",
+    "url": "https://cdn.modrinth.com/data/PtjYWJkn/versions/Et3PybAh/sodium-extra-0.4.18%2Bmc1.16.5-build.96.jar",
+    "sha512": "914d52bf1516f41d42b99f6f9296c3cb266703c36b1aa1a5d9fc2ad4f69cfecfe6c43de1f271ef75ddd26bfdfb317a1b3db7b58acc8464da48e3b4273856a7fc",
+    "sha1": "7e0f25e88a516e5438779ef506b11b88f2aa1739"
+  },
+  {
+    "slug": "ok-zoomer",
+    "projectId": "aXf2OSFU",
+    "id": "L7TmfftT",
+    "version": "4.0.1+1.16.2",
+    "filename": "okzoomer-4.0.1+1.16.2.jar",
+    "url": "https://cdn.modrinth.com/data/aXf2OSFU/versions/4.0.1%2B1.16.2/okzoomer-4.0.1%2B1.16.2.jar",
+    "sha1": "60ee683e6a75da17ab105ea65f89871352711af6",
+    "sha512": "13bf69c9103ba640a402b907fe775ddfd8ab6ec30e53f2a00cda5d8f3d6c9b99be89ce86ffb384f0caeb62c755e286e7ae45747d69c605047d7492f93300a540"
+  }
+]

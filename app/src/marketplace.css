@@ -1,6 +1,6 @@
 .market-browser.market.page-content{--market-side:270px;--market-gap:24px;padding:28px 28px 18px;background:#ececed}
 .market-browser .market-search{display:grid;grid-template-columns:minmax(0,1fr) var(--market-side);gap:var(--market-gap);margin-bottom:20px;align-items:stretch}
-.market-browser .market-search-main>label{min-width:0;background:#e5e5e7;border-radius:14px}.market-browser .market-search label:focus-within{box-shadow:none;background:#e0dbe5}.market-browser .market-search label>svg{flex-shrink:0}
+.market-browser .market-search-main>label{min-width:0;background:#e5e5e7;border-radius:14px}.market-browser .market-search-main>label:focus-within{background:#e5e5e7;box-shadow:none}.market-browser .market-search-main input,.market-browser .market-search-main input:focus-visible{background:transparent;color:var(--ink);caret-color:currentColor;outline:0;box-shadow:none}.market-browser .market-search label>svg{flex-shrink:0}
 .market-search-main{display:flex;align-items:stretch;gap:24px;min-width:0}.market-browser .market-search-main .tabs{flex:none;gap:22px;height:auto;margin:0;align-items:stretch}.market-browser .market-search-main .tabs>button{white-space:nowrap;padding:0 0 3px;font-size:22px}.market-browser .market-search-main .tabs>button.active:after{bottom:1px}
 .market-search-actions{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;min-width:0}.market-browser .market-search select{width:100%;max-width:none;background:#e3e3e5;border:0;border-radius:13px;padding:12px;font-size:13px}.market-browser .market-filter-toggle{padding:12px 14px;border:0;background:#e5e2e5;color:#391a56;white-space:nowrap}
 .market-columns{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) var(--market-side);gap:var(--market-gap)}.market-main{min-width:0;min-height:0;display:flex;flex-direction:column}.market-browser .market-results{container:market-list / inline-size;padding:0;scrollbar-gutter:auto}.market-list{display:flex;flex-direction:column;gap:12px;padding-bottom:4px}
@@ -33,3 +33,8 @@
   .market-list[data-kind=Mods] .market-icon{width:36px;height:36px}
   .market-list[data-kind=Mods] .market-row-actions .secondary span{display:none}
 }
+
+.market-browser .market-pagination{position:relative;justify-content:center;gap:16px;min-height:52px;font-size:16px}
+.market-browser .market-pagination>span:first-child{position:absolute;left:0;font-size:12px}
+.market-browser .market-pagination button{width:42px;height:42px;border-radius:14px}
+@media(max-width:760px){.market-browser .market-pagination>span:first-child{display:none}}

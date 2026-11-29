@@ -13,6 +13,7 @@ java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
 repositories { mavenCentral() }
 legacyForge {
     enable { forgeVersion = mc + '-' + target.forge; disableRecompilation = true }
+    accessTransformers.from(file('../src/forge/resources/META-INF/accesstransformer.cfg'))
     runs {
         client {
             client()
@@ -26,7 +27,7 @@ legacyForge {
 }
 dependencies {
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-    target.forgeDependencies.each { dep -> modImplementation files("../../.cache/${mc}/forge/${dep.filename}") }
+    target.forgeDependencies.each { dep -> implementation files("../../.cache/${mc}/forge/${dep.filename}") }
     implementation fileTree("../../.cache/${mc}/forge/compile-libs") { include '*.jar' }
 }
 def generated = file('../build/sources-forge-' + mc)
@@ -34,16 +35,17 @@ tasks.register('compatibleSources', Exec) {
     inputs.files(fileTree('../src/classic/java'))
     workingDir '../..'
     commandLine 'python3', 'scripts/prepare-version-sources.py', mc, 'forge'
-    inputs.files(fileTree('../src/main/java'), fileTree('../src/forge/java'), fileTree('../src/' + mc + '/java'), file('../../scripts/prepare-version-sources.py'))
+    inputs.files(fileTree('../src/1.20.1/forge/java'), fileTree('../src/main/java'), fileTree('../src/forge/java'), fileTree('../src/' + mc + '/java'), file('../../scripts/prepare-version-sources.py'))
     inputs.file('../../scripts/port1201.py')
     outputs.dir(generated)
 }
 sourceSets.main.java.setSrcDirs([generated, '../../ports/voxlink/src'])
+sourceSets.main.java.exclude('**/*SmokeTest.java', '**/*Checks.java', '**/GraphicsAccess.java', '**/GraphicsMixin.java')
 sourceSets.main.resources.setSrcDirs(['../src/main/resources','../src/forge/resources'])
 tasks.compileJava {
     dependsOn 'compatibleSources'
     options.release = 17
-    options.compilerArgs += ['-Xmaxerrs', '1000']
+    options.compilerArgs += ['-Xmaxerrs', '1000', '-AMSG_INJECTOR_IN_INTERFACE=warning']
 }
 mixin { add sourceSets.main, 'unbox.refmap.json'; config 'unbox.mixins.json' }
 tasks.processResources {
@@ -53,7 +55,8 @@ tasks.processResources {
         def mixins = new JsonSlurper().parse(config)
         mixins.compatibilityLevel = 'JAVA_17'
         mixins.refmap = 'unbox.refmap.json'
-        mixins.client.remove('HappyGhastRecallMixin')
+        mixins.client.removeAll(['HappyGhastRecallMixin','GraphicsMixin','FreelookMixin'])
+        mixins.client.addAll(['LegacyEditBoxMixin','LegacyZoomKeyMixin','SpatialBlurMixin','LegacyQueryClient','LegacyQueryServer','LegacyCamera','LegacyFreecamKeys'])
         config.text = JsonOutput.prettyPrint(JsonOutput.toJson(mixins))
     }
     from('../../ports/voxlink') {

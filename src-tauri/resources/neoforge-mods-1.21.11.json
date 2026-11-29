@@ -1,0 +1,262 @@
+[
+  {
+    "slug": "itemphysic-lite",
+    "projectId": "OuyCgP8t",
+    "id": "hhZ6dq3B",
+    "version": "1.6.10",
+    "filename": "ItemPhysicLite_NEOFORGE_v1.6.10_mc1.21.11.jar",
+    "url": "https://cdn.modrinth.com/data/OuyCgP8t/versions/hhZ6dq3B/ItemPhysicLite_NEOFORGE_v1.6.10_mc1.21.11.jar",
+    "sha512": "edc3aad4ed7e8bef6972801d42ef230196054e512dbec90de2c34b83edf0d5ea50b18e44b4288e4061be8d407bdd027b148efae22bd9933f02f20f2fede8cf1a",
+    "sha1": "b2bc5797d71076d9501a9758da8c2a6d9b454543"
+  },
+  {
+    "slug": "inventory-profiles-next",
+    "projectId": "O7RBXm3n",
+    "id": "B5nuMg3K",
+    "version": "neoforge-1.21.11-2.2.5",
+    "filename": "InventoryProfilesNext-neoforge-1.21.11-2.2.5.jar",
+    "url": "https://cdn.modrinth.com/data/O7RBXm3n/versions/B5nuMg3K/InventoryProfilesNext-neoforge-1.21.11-2.2.5.jar",
+    "sha1": "b704791ae35f77a33a77e644defd4c9e5ae704bc",
+    "sha512": "f7297cf27afb5accb4b87d77798a69b45991d1cbea8e13b9da245cfde59211cb12fec11a508c98976e65bf5cfcda30c5558ec847c065b56cfa03257cb69250c1"
+  },
+  {
+    "slug": "fallingtree",
+    "projectId": "Fb4jn8m6",
+    "id": "Hnj3s9Ez",
+    "version": "1.21.11-1.21.11.3",
+    "filename": "FallingTree-1.21.11-1.21.11.3.jar",
+    "url": "https://cdn.modrinth.com/data/Fb4jn8m6/versions/Hnj3s9Ez/FallingTree-1.21.11-1.21.11.3.jar",
+    "sha1": "9daded812605231a5e1e9461a6e04258d0424761",
+    "sha512": "56b8b86846e65f9e070ee08af1baf0b8871ea5eb233a43961d0f937a6147f039eed44794a6b3661b4748e4da037e40aa48b903936960585b626bc9f5e9e308d9"
+  },
+  {
+    "slug": "creativecore",
+    "projectId": "OsZiaDHq",
+    "id": "yT7wW5Kc",
+    "version": "2.14.10",
+    "filename": "CreativeCore_NEOFORGE_v2.14.10_mc1.21.11.jar",
+    "url": "https://cdn.modrinth.com/data/OsZiaDHq/versions/yT7wW5Kc/CreativeCore_NEOFORGE_v2.14.10_mc1.21.11.jar",
+    "sha1": "0cea022698535b30a4d7d98bd8920b900e3b8f02",
+    "sha512": "19ef8b2966156164bff4babadcc23704851e1d87a8923ddd2ef3eb1205607c2f91162d4b21130a2066967fba0c3dd17ca9ec3685e151ac85ce8a5afe11a700f0"
+  },
+  {
+    "slug": "libipn",
+    "projectId": "onSQdWhM",
+    "id": "BLotWDvZ",
+    "version": "neoforge-1.21.11-6.6.3",
+    "filename": "libIPN-neoforge-1.21.11-6.6.3.jar",
+    "url": "https://cdn.modrinth.com/data/onSQdWhM/versions/BLotWDvZ/libIPN-neoforge-1.21.11-6.6.3.jar",
+    "sha1": "aa46790470a0999e8b73fdb19becf3cd79a9861a",
+    "sha512": "54c3ec6c9c0819c29e9f7d0134d2aa48faca050756ec66f0680159e0d665a58cdfeb657fad5d045c392db094fbd08e4c13c22c99eb1c7b10eb23586c89bf6e75"
+  },
+  {
+    "slug": "mouse-tweaks",
+    "projectId": "aC3cM3Vq",
+    "id": "bSiQNj2W",
+    "version": "1.21.11-2.30-neoforge",
+    "filename": "MouseTweaks-neoforge-mc1.21.11-2.30.jar",
+    "url": "https://cdn.modrinth.com/data/aC3cM3Vq/versions/bSiQNj2W/MouseTweaks-neoforge-mc1.21.11-2.30.jar",
+    "sha1": "5688476d4825989327967dd1d785d7898f577d62",
+    "sha512": "2e0d026ecaac091f1f14e582ab604432e35f4fc246bb62b71605a69650d05a88f95450656123db5d6124639060b1bba68c8db7ec434e25ffde29ce931d6b8328"
+  },
+  {
+    "slug": "easy-shulker-boxes",
+    "projectId": "gA5euN8S",
+    "id": "shtTIuPR",
+    "version": "21.11.0",
+    "filename": "EasyShulkerBoxes-v21.11.0-mc1.21.11-NeoForge.jar",
+    "url": "https://cdn.modrinth.com/data/gA5euN8S/versions/shtTIuPR/EasyShulkerBoxes-v21.11.0-mc1.21.11-NeoForge.jar",
+    "sha1": "0e6d8637896a57f0aa3e6e98a203c1e21ce8bafc",
+    "sha512": "7c5ab594abcac3fb6e58c62b7a93c800e9b7b00da5c1a0e7283bb090bc770576f085f613791e222887b74f8d0a73abbdaff091cc6c07502230be425610154317"
+  },
+  {
+    "slug": "puzzles-lib",
+    "projectId": "QAGBst4M",
+    "id": "HOkyIMYP",
+    "version": "21.11.13",
+    "filename": "PuzzlesLib-v21.11.13-mc1.21.11-NeoForge.jar",
+    "url": "https://cdn.modrinth.com/data/QAGBst4M/versions/HOkyIMYP/PuzzlesLib-v21.11.13-mc1.21.11-NeoForge.jar",
+    "sha512": "18d48d678df9e2d8f8523fe96dcd06075d9b787c268934e2fdc4d3c29634f82ca41a1c29209684aa431bfb3b5a45cee73ec914ef6e92a0e2144bccb048c81bf5",
+    "sha1": "bda44b0f4a90898aedbda73923a013bda0f30eea"
+  },
+  {
+    "slug": "anvians-lib",
+    "projectId": "PuTjrq4T",
+    "id": "jQfOCUGg",
+    "version": "1.4",
+    "filename": "anvianslib-neoforge-1.21.10-1.4.jar",
+    "url": "https://cdn.modrinth.com/data/PuTjrq4T/versions/jQfOCUGg/anvianslib-neoforge-1.21.10-1.4.jar",
+    "sha1": "ed0def610f4e1882313c84be031ae49c7d5ee73b",
+    "sha512": "9f2558fa9221334e3d7b1cee8a281c2140cc52cc411ad89244034213742240829d5c532d8f665c1d8b2644fc1b215bee84aa654880831cbd53049d5538df38b6"
+  },
+  {
+    "slug": "resourcify",
+    "projectId": "RLzHAoZe",
+    "id": "mprQOWRk",
+    "version": "1.8.7",
+    "filename": "Resourcify (1.21.11-neoforge)-1.8.7.jar",
+    "url": "https://cdn.modrinth.com/data/RLzHAoZe/versions/mprQOWRk/Resourcify%20%281.21.11-neoforge%29-1.8.7.jar",
+    "sha512": "3a3a2007bf34c6e4d6dc995ac9f0089a8726b7b624cac338277d877de2fe4a85f9abb7f1c5e57c7731dc6aea32fb6398a6478e194e7967b3023b361f2f9269c0",
+    "sha1": "e37b0745f7dfeeb2dc5a1ed35ce755a1d926a14b"
+  },
+  {
+    "slug": "spatial-gui",
+    "projectId": "zLBn2IE4",
+    "id": "RjxQjW3m",
+    "version": "1.12.0-neoforge+1.21.11",
+    "filename": "spatial-gui-1.12.0+1.21.11-neoforge.jar",
+    "url": "https://cdn.modrinth.com/data/zLBn2IE4/versions/RjxQjW3m/spatial-gui-1.12.0%2B1.21.11-neoforge.jar",
+    "sha1": "7e4e78041ca543a5df7ef343ec9bc34cfc0eac19",
+    "sha512": "a50bb1ae45c04d0ba6772d7ec3a32eddd0649443ea3372d95cd453c5fe27a249b3a2ede40b6d3657262a951baa5e5bef1768366406ba5d2bf4e59ce745a8ffb6"
+  },
+  {
+    "slug": "yacl",
+    "projectId": "1eAoo2KR",
+    "id": "HZs9mrWM",
+    "version": "3.8.2+1.21.11-neoforge",
+    "filename": "yet_another_config_lib_v3-3.8.2+1.21.11-neoforge.jar",
+    "url": "https://cdn.modrinth.com/data/1eAoo2KR/versions/HZs9mrWM/yet_another_config_lib_v3-3.8.2%2B1.21.11-neoforge.jar",
+    "sha1": "32fc9f5560b745ce83dd46d7148e41c29357a28a",
+    "sha512": "5bffe9c6025e8ca3f79a9c098a090be66fd2b4d09fcbb83a4bd0ab8e79e069994901b12117ea1fd584bf88caf05e63d4550ff58961d2be2a1ed5808b4db66ee6"
+  },
+  {
+    "slug": "effortless-building",
+    "projectId": "DYtfQEYj",
+    "id": "Sw0Z75XI",
+    "version": "4.3",
+    "filename": "effortlessbuilding-4.3+1.21.11.jar",
+    "url": "https://cdn.modrinth.com/data/DYtfQEYj/versions/Sw0Z75XI/effortlessbuilding-4.3%2B1.21.11.jar",
+    "sha512": "94c89b8ca328a734af204f79c0f013f0fb6dc0dbb157f0896a6d9b497fbf087c8a6bb6f14c3b3b426b130e0ff66c1d982c39dc654200536a0edf6e354a655503",
+    "sha1": "2e02f4ccc38bec62e8f8e8d4ab6a42830befe9c1"
+  },
+  {
+    "slug": "cloth-config",
+    "projectId": "9s6osm5g",
+    "id": "Wsus0EWg",
+    "version": "21.11.153+neoforge",
+    "filename": "cloth-config-21.11.153-neoforge.jar",
+    "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/Wsus0EWg/cloth-config-21.11.153-neoforge.jar",
+    "sha512": "04713c7d5c3e0a8de711b4f54933c2adf72836008e37dd6e65e8c10b4c7a45d28f3ecdf4b3a94dad6c62725cd5135247cafc378ae2711b13440962abf9c61dfe",
+    "sha1": "e9cb40c59491f8e4c5a87866f152432dfb17642e"
+  },
+  {
+    "slug": "freecam",
+    "projectId": "XeEZ3fK2",
+    "id": "9cmnt5dn",
+    "version": "1.5.1",
+    "filename": "freecam-neoforge-1.5.1+mc1.21.11.jar",
+    "url": "https://cdn.modrinth.com/data/XeEZ3fK2/versions/9cmnt5dn/freecam-neoforge-1.5.1%2Bmc1.21.11.jar",
+    "sha1": "cf7ab2b27ec246ab8b7c6b6c1986782ecbf3fcc7",
+    "sha512": "9ea94806fb4662db871c7a437aa853672b7b51e9cbb3565251ebee310d96f19deb2e3ecb66e89e26ea9040e1e7598da68a7ec186e8b3822a11e7d82dd23023d6"
+  },
+  {
+    "slug": "lithium",
+    "projectId": "gvQqBUqZ",
+    "id": "M93zf1Gr",
+    "version": "mc1.21.11-0.21.4-neoforge",
+    "filename": "lithium-neoforge-0.21.4+mc1.21.11.jar",
+    "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/M93zf1Gr/lithium-neoforge-0.21.4%2Bmc1.21.11.jar",
+    "sha1": "43a5f409c8c4b2f1dc1f894ca2bb12a16ae156fd",
+    "sha512": "df72f98f0a678aaa1bc6967105b00ac0533f078ec3a85098385d5a4a36ee5f8e101109ca19ae2170ba6e6b55c15c4a7654976d7c457f09ec44cda3fff4a7f270"
+  },
+  {
+    "slug": "immediatelyfast",
+    "projectId": "5ZwdcRci",
+    "id": "jaBvDEKq",
+    "version": "1.14.3+1.21.11-neoforge",
+    "filename": "ImmediatelyFast-NeoForge-1.14.3+1.21.11.jar",
+    "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/jaBvDEKq/ImmediatelyFast-NeoForge-1.14.3%2B1.21.11.jar",
+    "sha512": "cc48994afc4b0a660472c69f847eabdd3e1c6e45e5ebbe8d14291cf044de08a71acbf073bf2c11ecf9312e6931dcfa85f546fa4e069cc74bebeddc47a477b4ba",
+    "sha1": "a4e7fe10b619b366a7d354b829849807ad4958af"
+  },
+  {
+    "slug": "entityculling",
+    "projectId": "NNAgCjsB",
+    "id": "DnTSaCcO",
+    "version": "1.12.1",
+    "filename": "entityculling-neoforge-1.12.1-mc1.21.11.jar",
+    "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/DnTSaCcO/entityculling-neoforge-1.12.1-mc1.21.11.jar",
+    "sha1": "3701f76db4db78f2dcb57656a2f17b71d7e8c923",
+    "sha512": "b3126533dd3283fc58c598cf9acabcfe4635da00aae6a48a2bd6de909d6843f4e492bed48a4cde8c14c7f9edb92b2a6371b893250fb0fbfce1fdd839b6bc4d18"
+  },
+  {
+    "slug": "ferrite-core",
+    "projectId": "uXXizFIs",
+    "id": "mLI5k2Gi",
+    "version": "8.2.0-neoforge",
+    "filename": "ferritecore-8.2.0-neoforge.jar",
+    "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/mLI5k2Gi/ferritecore-8.2.0-neoforge.jar",
+    "sha512": "83f402ab8c5cd4aa28ad922af0c8ecd82daecc9e7faf7475ebfa999f3cf76005aab2170a64cb616ae4e6e36a82b1265cb0167454e0211c8724e02fd3bc23721b",
+    "sha1": "900f0f673fef88784711ee952cbf1fe8be2480bd"
+  },
+  {
+    "slug": "dynamic-fps",
+    "projectId": "LQ3K71Q1",
+    "id": "7gmjd10Q",
+    "version": "3.11.6",
+    "filename": "dynamic-fps-3.11.6+minecraft-1.21.11-neoforge.jar",
+    "url": "https://cdn.modrinth.com/data/LQ3K71Q1/versions/7gmjd10Q/dynamic-fps-3.11.6%2Bminecraft-1.21.11-neoforge.jar",
+    "sha512": "9076e834a2c2e595bf7dccce3231271680abf3bf3ffc35fe4d63d36f50275d8aa33c45c98ea4e66fe6cbe46cde1aecbe720773a3e59c9b29951c749fe928ab66",
+    "sha1": "f0e0210f1bd7f040a9fbb628c489780fbc9a3d5d"
+  },
+  {
+    "slug": "e4mc",
+    "projectId": "qANg5Jrr",
+    "id": "HXD8kS5O",
+    "version": "6.2.3-neoforge",
+    "filename": "e4mc-neoforge-6.2.3.jar",
+    "url": "https://cdn.modrinth.com/data/qANg5Jrr/versions/HXD8kS5O/e4mc-neoforge-6.2.3.jar",
+    "sha1": "7127478b19531091257b3f58cd734a638200e481",
+    "sha512": "6d029c61c71503dbf03710a0a944b462fc0351a862db773d4ffe39ffe8d8a205d12a4f031361d82867d365a2335abbdc91859a2777108ca4c9c14fe243b92197"
+  },
+  {
+    "slug": "iris",
+    "projectId": "YL57xq9U",
+    "id": "6zJsI0eO",
+    "version": "1.10.8+1.21.11-neoforge",
+    "filename": "iris-neoforge-1.10.8+mc1.21.11.jar",
+    "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/6zJsI0eO/iris-neoforge-1.10.8%2Bmc1.21.11.jar",
+    "sha512": "980500d0d35f61efd9c061f7503924c4ddc9667d9ae97eb8f14b250341fd9e58b54a3a4999d8cbaa79cb5929b926e8c515731f809ad7c618f497c1a72ee95309",
+    "sha1": "c9a291081c4fba35397e1b30d9b77fc2bffc198c"
+  },
+  {
+    "slug": "sodium",
+    "projectId": "AANobbMI",
+    "id": "sC6wj32u",
+    "version": "mc1.21.11-0.8.14-neoforge",
+    "filename": "sodium-neoforge-0.8.14+mc1.21.11.jar",
+    "url": "https://cdn.modrinth.com/data/AANobbMI/versions/sC6wj32u/sodium-neoforge-0.8.14%2Bmc1.21.11.jar",
+    "sha512": "1699874a8df3da8475fb372306a948690bb76e95221a617c73f6e81d7b70b6fb43ed7b9e8fefc75c5a1607eba33acca56eed374f8a8b753a8397670b43598e35",
+    "sha1": "de0cd8d51567dc64ccce584ab43e59db6116679e"
+  },
+  {
+    "slug": "appleskin",
+    "projectId": "EsAfCjCV",
+    "id": "MH9ov9DW",
+    "version": "3.0.8+mc1.21.11",
+    "filename": "appleskin-neoforge-mc1.21.11-3.0.8.jar",
+    "url": "https://cdn.modrinth.com/data/EsAfCjCV/versions/MH9ov9DW/appleskin-neoforge-mc1.21.11-3.0.8.jar",
+    "sha512": "40f5b6f74a8b2a48dd85c0275e0fd8887d35a050a8673265db62bdc8e4ef9edb7f4e4f47219625ede2f9f0b5217cf4c7f0dc9aed72e2bbc012ca84abb090a197",
+    "sha1": "f9b2a7f2459753727dffdb21cd15771ab57dfe23"
+  },
+  {
+    "slug": "shulkerboxtooltip",
+    "projectId": "2M01OLQq",
+    "id": "GfweYsB6",
+    "version": "5.2.16+1.21.11-neoforge",
+    "filename": "shulkerboxtooltip-neoforge-5.2.16+1.21.11.jar",
+    "url": "https://cdn.modrinth.com/data/2M01OLQq/versions/GfweYsB6/shulkerboxtooltip-neoforge-5.2.16%2B1.21.11.jar",
+    "sha512": "58e3aad0e75a28ea816adcc3f096deeff08bbc84f783b21a7eb700e27a1fc58d4a8f80fd5b78810818e6a164b14378ce24ea28cf0b17012bcad18c81a0713b47",
+    "sha1": "be00e957a4ffe9332ae0e407c0e9f22118c24623"
+  },
+  {
+    "slug": "kotlin-for-forge",
+    "projectId": "ordsPcFz",
+    "id": "sGsRJU5e",
+    "version": "6.5.0",
+    "filename": "kotlinforforge-6.5.0-all.jar",
+    "url": "https://cdn.modrinth.com/data/ordsPcFz/versions/sGsRJU5e/kotlinforforge-6.5.0-all.jar",
+    "sha1": "8867046d743652ffa9511af1476628b11727e440",
+    "sha512": "dc8b47e5af59025570a6d182b4392188d40e3e1ee74545de080c07b0eb52d2c5c13761c21fccbcd1ac09ddf4eeec030c3b167142abbbfd06b1bb4f394792c6cb"
+  }
+]

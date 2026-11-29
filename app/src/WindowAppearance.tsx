@@ -4,10 +4,15 @@ import {call, native} from './bridge';
 import {Check, Plus, X} from 'lucide-react';
 import {deleteBackground, listBackgrounds, saveBackground, type GalleryPicture} from './backgroundImage';
 
-const builtInPictures: GalleryPicture[] = [
+const landscapes: GalleryPicture[] = [
   ['alpine-evening', 'Alpine evening'], ['autumn-ravine', 'Autumn ravine'],
   ['underwater-ruins', 'Underwater ruins'], ['coast', 'Coast'], ['lake', 'Lake'], ['valley', 'Valley'],
 ].map(([id, name]) => ({id, name, url: '/assets/' + id + '.png'}));
+const builtInPictures: GalleryPicture[] = [
+  {id:'distant-lights', name:'Distant Lights', url:'/assets/distant-lights.jpg'},
+  {id:'pocket-realm', name:'Pocket Realm', url:'/assets/pocket-realm.jpg'},
+  ...landscapes,
+];
 const selectedKey = 'unbox-background-picture';
 const transparencyKey = 'unbox-window-transparency';
 const blurKey = 'unbox-background-blur';
@@ -20,12 +25,12 @@ function readNumber(key: string, fallback: number, max: number) {
 }
 
 export function useWindowAppearance(reduced: boolean) {
-  const [transparency, setTransparency] = useState(() => readNumber(transparencyKey, 26, 100));
-  const [blur, setBlur] = useState(() => readNumber(blurKey, 16, 32));
+  const [transparency, setTransparency] = useState(() => readNumber(transparencyKey, 59, 100));
+  const [blur, setBlur] = useState(() => readNumber(blurKey, 14, 32));
   const [textColor, setTextColor] = useState<'black'|'white'>(() => localStorage.getItem('unbox-text-color') === 'white' ? 'white' : 'black');
   const [source, setSource] = useState<'image'|'desktop'>(() => localStorage.getItem(modeKey) === 'desktop' ? 'desktop' : 'image');
   const [imports, setImports] = useState<GalleryPicture[]>([]);
-  const [selected, setSelected] = useState(() => localStorage.getItem(selectedKey) ?? 'background');
+  const [selected, setSelected] = useState(() => localStorage.getItem(selectedKey) ?? builtInPictures[0].id);
   const picture = [...builtInPictures, ...imports].find(p => p.id === selected) ?? builtInPictures[0];
   const urls = useRef(new Set<string>());
   const [busy, setBusy] = useState(true);
@@ -67,6 +72,9 @@ export function useWindowAppearance(reduced: boolean) {
     const owned = urls.current;
     listBackgrounds().then(entries => {
       if (!live) return;
+      if (localStorage.getItem(selectedKey) === null && entries.some(entry => entry.id === 'background')) {
+        setSelected('background');
+      }
       setImports(entries.map(({id, image}) => {
         const url = URL.createObjectURL(new Blob([image.bytes], {type: image.type}));
         owned.add(url);

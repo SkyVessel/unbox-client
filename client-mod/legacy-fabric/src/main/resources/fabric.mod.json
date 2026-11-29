@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "unbox",
+  "version": "1.0",
+  "name": "Unbox Client",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.unbox.client.LegacyMods"
+    ]
+  },
+  "depends": {
+    "minecraft": "1.16.5",
+    "fabricloader": ">=0.19.5",
+    "fabric": "*",
+    "modmenu": ">=1.16"
+  },
+  "mixins": [
+    "unbox-legacy.mixins.json",
+    "unbox-artwork.mixins.json"
+  ]
+}

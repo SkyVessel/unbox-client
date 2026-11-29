@@ -13,7 +13,7 @@ pub const OWN: &str = "own";
 pub(crate) fn available(p: &Value) -> &'static [&'static str] {
     let version = p["version"].as_str().unwrap_or("");
     let loader = p["loader"].as_str().unwrap_or("");
-    if crate::game_catalog::own_profile(p) { return if p["version"]=="26.2" { &[OWN,FPS] } else { &[OWN] }; }
+    if crate::game_catalog::own_profile(p) { return if p["version"]=="26.2" && loader!="vanilla" { &[OWN,FPS] } else { &[OWN] }; }
     if !versions::profile_supported(version, loader, versions::channel(p)) {
         return &[];
     }
@@ -23,6 +23,7 @@ pub(crate) fn available(p: &Value) -> &'static [&'static str] {
     if p["sharedHost"].is_string() || version == "1.8.9" {
         return &[CLIENT];
     }
+    if version == "1.16.5" { return &[CLIENT, FPS]; }
     &[CLIENT, FPS, OWN]
 }
 
@@ -124,11 +125,11 @@ pub fn launch_modes(
 pub fn performance(p: &Value) -> Result<Value, String> {
     let version = p["version"].as_str().ok_or("Missing Minecraft version")?;
     let mut lock = match version {
-        "26.2" if crate::game_catalog::own_profile(p) => serde_json::from_str(include_str!("../resources/performance-lock-26.2.json")).map_err(|e|e.to_string())?,
-        "1.20.1" => serde_json::from_str(include_str!("../resources/beta-mods-1.20.1.json"))
-            .map_err(|e| e.to_string())?,
-        "1.21.11" => serde_json::from_str(include_str!("../resources/beta-mods-1.21.11.json"))
-            .map_err(|e| e.to_string())?,
+        "26.2" if crate::game_catalog::own_profile(p) => {
+            let lock = if p["loader"] == "neoforge" { include_str!("../resources/neoforge-mods-26.2.json") } else { include_str!("../resources/performance-lock-26.2.json") };
+            serde_json::from_str(lock).map_err(|e|e.to_string())?
+        }
+        "1.16.5" | "1.20.1" | "1.21.11" => Value::Array(crate::beta::entries(version,p["loader"].as_str().ok_or("Missing loader")?)?),
         _ => crate::launcher::performance_lock(
             p["loader"].as_str().ok_or("Missing loader")?,
             version,
@@ -140,7 +141,7 @@ pub fn performance(p: &Value) -> Result<Value, String> {
             matches!(
                 m["slug"].as_str(),
                 Some(
-                    "fabric-api"
+                    "embeddium" | "modernfix" | "fabric-api"
                         | "sodium"
                         | "lithium"
                         | "entityculling"
@@ -156,7 +157,10 @@ pub fn performance(p: &Value) -> Result<Value, String> {
 pub fn reserved(p: &Value, id: &str) -> bool {
     match selected(p) {
         OWN => false,
-        FPS if id=="unbox_friend_worlds" => true,
+        FPS if id=="unbox_friend_worlds" => p["version"]!="1.16.5",
+        FPS if id=="unbox_legacy_window" => p["version"]=="1.16.5" && cfg!(target_os="macos"),
+        FPS if id=="entityculling" && p["loader"]=="neoforge" => matches!(p["version"].as_str(),Some("1.20.1"|"1.21.11")),
+        FPS if matches!(id,"embeddium"|"modernfix") => p["version"]=="1.20.1" && p["loader"]=="neoforge",
         FPS if crate::game_catalog::own_profile(p) => matches!(id,"fabric-api"|"sodium"|"lithium"),
         FPS => {
             matches!(
@@ -164,7 +168,7 @@ pub fn reserved(p: &Value, id: &str) -> bool {
                 "sodium" | "lithium" | "immediatelyfast" | "ferritecore" | "dynamic_fps"
             ) || (p["loader"] == "fabric" && matches!(id, "fabric-api" | "entityculling"))
         }
-        _ => crate::sharing::managed_id(id),
+        _ => crate::sharing::managed_for(id,&p["loader"],&p["version"]),
     }
 }
 
@@ -180,6 +184,13 @@ mod tests {
         p["version"]=json!("26.2");
         assert_eq!(available(&p), &[OWN,FPS]);
         assert_eq!(performance(&p).unwrap().as_array().unwrap().len(),3);
+        p["loader"]=json!("neoforge");
+        assert!(available(&p).is_empty());
+        p["loaderVersion"]=json!(versions::neoforge("26.2").unwrap().0);
+        assert_eq!(available(&p), &[OWN,FPS]);
+        assert_eq!(performance(&p).unwrap().as_array().unwrap().len(),2);
+        assert_eq!(available(&json!({"version":"1.16.5","loader":"fabric","channel":"beta"})), &[CLIENT,FPS]);
+        assert!(available(&json!({"version":"1.16.5","loader":"neoforge","channel":"beta"})).is_empty());
         p["version"]=json!("../invalid");
         assert!(available(&p).is_empty());
     }
@@ -195,7 +206,8 @@ mod tests {
                 assert_eq!(available(&p), &[CLIENT, FPS, OWN]);
                 let pack = performance(&p).unwrap();
                 let entries = pack.as_array().unwrap();
-                assert!(entries.iter().any(|m| m["slug"] == "sodium"));
+                let renderer = if version=="1.20.1" && loader=="neoforge" {"embeddium"} else {"sodium"};
+                assert!(entries.iter().any(|m| m["slug"] == renderer));
                 assert!(entries
                     .iter()
                     .all(|m| m["sha1"].as_str().unwrap().len() == 40 && m["url"].is_string()));
