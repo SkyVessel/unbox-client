@@ -837,5 +837,13 @@
     "defaultEnabled": true,
     "projectId": "MIKwzoiY",
     "modId": "betterhitreg"
+  },
+  {
+    "slug": "unbox-capes",
+    "filename": "unbox-capes-1.21.11-fabric.jar",
+    "resource": "unbox-capes-1.21.11-fabric.jar",
+    "sha1": "a9c25967caa37a014038d9266d1bda0f7129f599",
+    "sha512": "1be2696ee8ad5426a47ad73c376cf8b96224ddf9e90e37bf9e83f8a827a9ae3a23dbbec8e817869c14f42129cc117f4af6b4e6b7faef9d01d1ecf5591e452166",
+    "size": 7386
   }
 ]

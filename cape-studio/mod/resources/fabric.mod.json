@@ -1,0 +1,6 @@
+{
+  "schemaVersion":1,"id":"unbox_capes","version":"0.1.0","name":"Unbox Capes",
+  "description":"Wear a Cape Studio design and see other players' Unbox capes.",
+  "environment":"client","mixins":["unbox_capes.mixins.json"],
+  "depends":{"minecraft":["26.1","26.1.2","26.3"],"fabricloader":">=0.18.0","java":">=25"}
+}

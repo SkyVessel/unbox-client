@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#19181e" />
+    <title>Cape Studio · Unbox</title>
+    <link rel="icon" href="unbox.svg" />
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="unbox.svg" alt="" />UNBOX</div>
+      <span class="brand-slash">/</span
+      ><strong class="studio">Cape Studio</strong>
+      <div class="actions">
+        <button id="gallery-toggle" aria-expanded="false">Gallery</button>
+        <button id="import" aria-label="Import PNG">
+          <i data-icon="upload"></i><span>Import PNG</span></button
+        ><button id="export" aria-label="Export PNG">
+          <i data-icon="download"></i><span>Export PNG</span></button
+        ><button id="save" title="Share this drawing in the public gallery">
+          Publish to gallery
+        </button>
+        <button id="wardrobe-save" class="primary">Save to wardrobe</button>
+      </div>
+      <input type="file" id="file" accept="image/png" hidden />
+    </header>
+    <main id="editor">
+      <section class="workspace">
+        <div class="workhead">
+          <div><h1>Cape editor</h1></div>
+          <div id="views" role="radiogroup" aria-label="Cape view">
+            <span class="thumb" aria-hidden="true"></span>
+            <button role="radio" data-mode="outer">Front</button>
+            <button role="radio" data-mode="lining">Back</button>
+            <button role="radio" data-mode="sides">Sides</button>
+            <button role="radio" data-mode="model">3D</button>
+          </div>
+          <div class="history">
+            <button id="undo" title="Undo (Ctrl / ⌘ Z)" aria-label="Undo">
+              <i data-icon="undo"></i></button
+            ><button
+              id="redo"
+              title="Redo (Ctrl / ⌘ Shift Z)"
+              aria-label="Redo"
+            >
+              <i data-icon="redo"></i>
+            </button>
+          </div>
+        </div>
+        <div class="stage">
+          <div class="stagehead">
+            <span class="tab"
+              ><i data-icon="layers"></i
+              ><input
+                id="project"
+                aria-label="Cape name"
+                maxlength="60"
+                value="Untitled cape" /></span
+            ><button id="blank" title="Start a blank cape">New cape</button>
+          </div>
+          <div id="edge-controls" role="group" aria-label="Cape edge" hidden>
+            <button data-edge="left">Left</button
+            ><button data-edge="right">Right</button
+            ><button data-edge="top">Top</button
+            ><button data-edge="bottom">Bottom</button>
+          </div>
+          <div class="tools" aria-label="Drawing tools" role="toolbar"></div>
+          <div class="sheet" id="sheet">
+            <canvas
+              id="drawing"
+              tabindex="0"
+              aria-label="Cape canvas. Arrow keys move the pixel cursor in flat views. Space paints."
+            ></canvas>
+          </div>
+          <div class="stagefoot">
+            <span id="position">Front</span>
+            <div class="viewtools">
+              <label for="brush">Brush</label
+              ><select id="brush" aria-label="Brush size"></select>
+              <button id="zoom-out" title="Zoom out" aria-label="Zoom out">
+                −</button
+              ><button id="zoom-fit" title="Fit canvas">Fit</button
+              ><button id="zoom-in" title="Zoom in" aria-label="Zoom in">
+                +</button
+              ><button id="grid-btn" aria-pressed="true">
+                <i data-icon="grid"></i>Grid
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="status">
+          <span id="draft" role="status">Local draft</span
+          ><span id="size-note"></span>
+        </div>
+      </section>
+      <aside aria-label="Palette">
+        <section>
+          <h2>Palette</h2>
+          <div id="palette" role="group" aria-label="Color swatches"></div>
+          <div
+            id="sv"
+            aria-label="Saturation and brightness. Use the arrow keys to adjust."
+            tabindex="0"
+          >
+            <span></span>
+          </div>
+          <input
+            type="range"
+            id="hue"
+            min="0"
+            max="359"
+            step="1"
+            aria-label="Hue"
+          />
+          <label class="activecolor"
+            ><b id="chip"></b
+            ><input
+              id="hex"
+              aria-label="Selected swatch hex color"
+              maxlength="7"
+              spellcheck="false"
+              autocomplete="off"
+          /></label>
+        </section>
+      </aside>
+      <div class="settings">
+        <label for="size">Texture size</label>
+        <select id="size">
+          <option value="1">64 × 32 px</option>
+          <option value="2">128 × 64 px</option>
+          <option value="4">256 × 128 px</option>
+          <option value="8">512 × 256 px</option>
+        </select>
+        <details>
+          <summary>Wear in Minecraft</summary>
+          <p>Save your cape, then equip it in My wardrobe. Other players using Unbox Capes can see your equipped cape.</p>
+          <p>Client Mods includes Unbox Capes. In FpsBoostOnly, add it from the Profile’s Mods page. For YourOwnMods, download the matching mod from that page and install it yourself.</p>
+        </details>
+      </div>
+    </main>
+    <section id="gallery" hidden>
+      <div class="gallery-head">
+        <h1>Gallery</h1>
+        <button id="back-editor">Back to editor</button>
+      </div>
+      <p class="gallery-note">Anyone can add or delete a cape here.</p>
+      <p id="gallery-status" role="status"></p>
+      <div id="gallery-items"></div>
+      <button id="more" hidden>Load more</button>
+    </section>
+    <script type="module" src="studio.js"></script>
+  </body>
+</html>

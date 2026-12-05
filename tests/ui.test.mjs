@@ -193,8 +193,17 @@ test('friend list sends codes, accepts requests, disables offline invites and pa
  await p.locator('.home-modes').getByText('Mods',{exact:true}).click();await p.getByRole('button',{name:'Add friend',exact:true}).click();await p.getByLabel('Friend code',{exact:true}).fill('123456ABCDEF');await p.getByRole('button',{name:'Send friend request'}).click();await p.getByText('Friend request sent',{exact:true}).waitFor();await p.getByRole('button',{name:'Accept Bob'}).click();await p.locator('.friend-row').filter({hasText:'Bob'}).getByRole('button',{name:'Invite',exact:true}).click();assert.equal(await p.locator('.friend-row').filter({hasText:'Carol'}).getByRole('button',{name:'Invite',exact:true}).isDisabled(),true);await p.getByRole('button',{name:"Join David's world"}).click();assert.deepEqual(await p.evaluate(()=>window.__calls.filter(c=>c.cmd==='social_action').map(c=>c.args)),[{op:'request',id:'123456ABCDEF'},{op:'accept',id:'pending'},{op:'invite',id:'pending'},{op:'join',id:'invite'}]);await p.close();
 });
 
-test('email registration is removed; Microsoft and local identities remain available',async()=>{
- const p=await browser.newPage();await accountFixture(p);await p.locator('.account').click();assert.equal(await p.getByRole('button',{name:'Sign in with Unbox',exact:true}).count(),0);assert.equal(await p.getByRole('button',{name:'Create an Unbox account'}).count(),0);await p.getByRole('button',{name:'Sign in with Microsoft',exact:true}).waitFor();await p.getByText('Local play',{exact:true}).click();await p.getByRole('button',{name:'Use local account'}).waitFor();await p.close();
+test('Unbox registration and login are optional alongside local play and Microsoft',async()=>{
+ const p=await browser.newPage();await accountFixture(p);await p.locator('.account').click();
+ await p.getByRole('button',{name:'Create Unbox account',exact:true}).click();
+ const form=p.getByRole('form',{name:'Unbox account'});
+ await form.getByLabel('Email').fill('player@example.org');
+ assert.equal(await form.getByLabel('Password').getAttribute('autocomplete'),'new-password');
+ await form.getByRole('button',{name:'Cancel'}).click();
+ await p.getByRole('button',{name:'Sign in to Unbox',exact:true}).click();
+ assert.equal(await form.getByLabel('Password').getAttribute('autocomplete'),'current-password');
+ await form.getByRole('button',{name:'Cancel'}).click();
+ await p.getByRole('button',{name:'Sign in with Microsoft',exact:true}).waitFor();await p.getByText('Local play',{exact:true}).click();await p.getByRole('button',{name:'Use local account'}).waitFor();await p.close();
 });
 test('Local rename updates the account card while retaining UUID and handles a running-game rejection',async()=>{
  const p=await browser.newPage();await p.addInitScript(()=>{let account={accountId:'unbox:rename',name:'BeforeName',type:'local',uuid:'00000000000040008000000000000001',provider:'Local'};window.__running=true;window.__renameCalls=[];window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
@@ -452,5 +461,40 @@ test('Manage selects multiple inactive profiles and Undo restores the selection'
   assert.equal(await p.getByRole('button',{name:/Forest · fabric/}).count(),0);
   await picker.click();await p.getByRole('button',{name:'Undo',exact:true}).click();await p.getByRole('button',{name:'Undo',exact:true}).waitFor({state:'detached'});
   await picker.click();await p.getByRole('button',{name:/Forest · fabric/}).waitFor();await p.getByRole('button',{name:/Coast · fabric/}).waitFor();
+ }finally{await p.close()}
+});
+
+test('shared Worlds requires host consent and explicit owner recovery',async()=>{
+ const p=await browser.newPage();
+ await p.addInitScript(()=>{
+  const home={id:'home',name:'Home',version:'26.3',loader:'fabric',channel:'beta',icon:'stone'};
+  window.__sharedActions=[];
+  window.__worldPhase='sleep';
+  window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+   if(cmd==='bootstrap')return {state:{profiles:[home],selected:'home',settings:{memory:4096},account:{type:'unbox',name:'Case',uuid:'1234'}}};
+   if(cmd==='status')return {busy:false};
+   if(cmd==='social_status')return {connected:true,self:{id:'me',kind:'unbox'},friends:[],invites:[]};
+   if(cmd==='profile_worlds')return [];
+   if(cmd==='shared_world'){
+    if(args.op==='list')return {self:'me',worlds:[{id:'shared',name:'Oak Valley',owner:'me',isOwner:true,canHost:true,phase:window.__worldPhase,head:'base',saved:1650000000000}]};
+    window.__sharedActions.push(args);if(args.op==='play')window.__worldPhase='recovery';return {};
+   }
+   return [];
+  }};
+ });
+ try{
+  await p.goto(process.env.UNBOX_UI_TEST_URL||'http://127.0.0.1:1420');
+  await p.locator('.home-modes').getByText('Mods',{exact:true}).click();
+  await p.getByRole('tab',{name:'Worlds'}).click();
+  await p.getByRole('button',{name:'Oak Valley'}).click();
+  const willing=p.getByRole('checkbox',{name:'Allow this device to host'});
+  assert.equal(await willing.isChecked(),false);await willing.check();
+  await p.getByRole('button',{name:'Play',exact:true}).click();
+  await p.getByText('Recovery required',{exact:true}).waitFor();
+  await p.getByRole('button',{name:'Review recovery'}).click();
+  assert.equal(await p.evaluate(()=>window.__sharedActions.length),1);
+  await p.getByRole('button',{name:'Confirm recovery'}).click();
+  assert.deepEqual(await p.evaluate(()=>window.__sharedActions.map(({op,args})=>[op,args])),[
+   ['play',{world:'shared',willing:true,profile:'home'}],['recover',{world:'shared',parent:'base',profile:'home'}]]);
  }finally{await p.close()}
 });

@@ -1,0 +1,42 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash,randomUUID} from 'node:crypto';
+import {database} from './social-database.mjs';
+import {sharedWorlds} from '../cloudflare/shared-worlds.mjs';
+const digest=b=>createHash('sha256').update(b).digest('hex');
+test('Shared world only acknowledges durable versions, hands off once, and fences recovery',async()=>{
+ const db=database();db.sql.exec(readFileSync(new URL('../cloudflare/shared-worlds.sql',import.meta.url),'utf8'));
+ const A=randomUUID(),B=randomUUID(),C=randomUUID(), world=randomUUID(),devices=[randomUUID(),randomUUID(),randomUUID()];
+ const environment=digest('26.3/test');let now=1000000,failStore=false;const objects=new Map();
+ const env={DB:db,PROFILE_MODS:{async put(k,b){if(failStore)throw Error('quota exceeded');objects.set(k,new Uint8Array(b))},async get(k){return objects.has(k)?new Response(objects.get(k)):null}}};
+ const ids=[A,B,C];
+ async function command(i,op,b={},block){
+  const h=block&&digest(block);const path='/v1/shared-worlds/'+(block?'block/'+world+'/'+h:op);
+  const req=new Request('https://test.invalid'+path,block?{method:'PUT',body:block,headers:{'Content-Length':String(block.length),'X-Unbox-Device':devices[i],'X-Unbox-Epoch':String(b.epoch)}}:{method:'POST'});
+  const r=await sharedWorlds(req,env,path,{world,environment,device:devices[i],...b},{kind:'microsoft',id:ids[i],uuid:ids[i].replaceAll('-','')},now);
+  return {status:r.status,...await r.json()};
+ }
+ const create=await command(0,'create',{name:'World'});assert.equal(create.status,200);
+ for(const id of [B,C])db.sql.prepare('INSERT INTO shared_world_members VALUES(?,?,1)').run(world,id);
+ const snapshot=(parent,data)=>{const bytes=Buffer.from(data);const raw=Buffer.from(JSON.stringify({format:1,environment,parent,deleted:[],files:[{path:'level.dat',size:bytes.length,blocks:[digest(bytes)]}]}));return {raw,bytes,manifest:digest(raw)}};
+ const first=snapshot(null,'first');const start={parent:null,revision:randomUUID(),epoch:1,final:true,manifest:first.manifest};
+ assert.equal((await command(0,'commit',start)).status,409);await command(0,'',{epoch:1},first.raw);
+ assert.equal((await command(0,'commit',start)).status,409);failStore=true;
+ await assert.rejects(command(0,'',{epoch:1},first.bytes),/quota/);failStore=false;
+ await command(0,'',{epoch:1},first.bytes);assert.equal((await command(0,'commit',start)).head,start.revision);
+ assert.deepEqual(await command(0,'commit',start),await command(0,'commit',start));
+ const host=await command(1,'presence',{willing:true,cached:start.revision});assert.equal(host.host,B);
+ await command(2,'presence',{willing:true,cached:start.revision});
+ const final=snapshot(start.revision,'diamond in chest');const finish={parent:start.revision,revision:randomUUID(),epoch:host.epoch,final:true,manifest:final.manifest};
+ await command(1,'',{epoch:host.epoch},final.bytes);await command(1,'',{epoch:host.epoch},final.raw);
+ assert.equal((await command(1,'commit',finish)).head,finish.revision);
+ const next=await command(2,'presence',{willing:true});assert.equal(next.host,C);assert.equal(next.owner,A);assert.equal(next.head,finish.revision);
+ assert.equal((await command(1,'commit',{...finish,revision:randomUUID()})).status,409);
+ assert.equal((await command(2,'begin',{epoch:next.epoch})).status,200);
+ now+=60000;assert.equal((await command(1,'presence',{willing:true})).phase,'recovery');
+ assert.equal((await command(1,'recover',{parent:next.head,revision:randomUUID()})).status,403);
+ const restored=await command(0,'recover',{parent:next.head,revision:randomUUID()});assert.equal(restored.status,200);
+ assert.equal((await command(2,'revision',{revision:restored.head})).manifest,final.manifest);
+ assert.equal((await command(0,'revision',{revision:start.revision})).manifest,first.manifest);
+});

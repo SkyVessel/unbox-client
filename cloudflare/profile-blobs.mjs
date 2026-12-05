@@ -1,7 +1,7 @@
 const reply=(v,s=200)=>Response.json(v,{status:s,headers:{'Cache-Control':'no-store'}});
 const validHash=s=>typeof s==='string'&&/^[a-f0-9]{128}$/.test(s);
 export async function canReadBlob(db,person,hash){
- return !!await db.prepare(`SELECT 1 FROM profile_blob_owners WHERE person=? AND hash=? UNION SELECT 1 FROM collaborative_profiles p,json_each(p.snapshot,'$.external') f WHERE json_extract(f.value,'$.sha512')=? AND EXISTS(SELECT 1 FROM json_each(p.members) WHERE value=?) UNION SELECT 1 FROM messages m,json_each(m.payload,'$.external') f WHERE m.kind IN ('profile','mod') AND (m.sender=? OR m.receiver=?) AND json_extract(f.value,'$.sha512')=? LIMIT 1`).bind(person,hash,hash,person,person,person,hash).first();
+ return !!await db.prepare(`SELECT 1 FROM profile_blob_owners WHERE person=? AND hash=? UNION SELECT 1 FROM collaborative_profiles p,json_each(p.snapshot,'$.external') f WHERE json_extract(f.value,'$.sha512')=? AND EXISTS(SELECT 1 FROM json_each(p.members) WHERE value=?) UNION SELECT 1 FROM messages m,json_each(m.payload,'$.external') f WHERE m.kind IN ('profile','mod') AND (m.sender=? OR m.receiver=?) AND json_extract(f.value,'$.sha512')=? UNION SELECT 1 FROM shared_world_members m JOIN shared_worlds w ON w.id=m.world,json_each(w.pack,'$.addons.external') f WHERE m.person=? AND json_extract(f.value,'$.sha512')=? LIMIT 1`).bind(person,hash,hash,person,person,person,hash,person,hash).first();
 }
 async function availableBlobs(db,person,hashes){
  if(!hashes.length)return [];

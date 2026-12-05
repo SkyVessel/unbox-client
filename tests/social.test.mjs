@@ -267,3 +267,23 @@ test('launcher party signals go only to the host and the intended guest and expi
   await send(db,host,'party/leave',{code});assert.equal((await send(db,guest,'party/poll',{code})).status,404);
  }finally{db.sql.close()}
 });
+
+test('shared world guests retain the invitation, direct negotiation and relay after the owner leaves',async t=>{
+ const db=database();t.after(()=>db.sql.close());
+ const host=player('Host'),guest=player('Guest'),owner=player('Owner');
+ for(const p of [host,guest,owner])await register(db,p);
+ const world=crypto.randomUUID(),room={...sampleRoom(),network:'voxlink-v1'};
+ db.sql.prepare("INSERT INTO shared_worlds(id,name,owner,owner_uuid,environment,phase,host,until_ms,route) VALUES(?,'World',?,?,'pack','open',?,?,?)").run(world,owner.id,owner.uuid,host.id,Date.now()+45000,JSON.stringify({room:room.id}));
+ db.sql.prepare('INSERT INTO shared_world_members VALUES(?,?,0)').run(world,guest.id);
+ assert.equal((await send(db,host,'invites/send',{id:guest.id,room,joinSecret:'7'.repeat(64)})).status,200);
+ const id=(await send(db,guest,'invites')).invites[0].id;
+ assert.equal((await send(db,guest,'invites/claim',{id})).status,200);
+ const offer={id,attempt:crypto.randomUUID(),side:'guest',offer:{candidates:[]}};
+ assert.equal((await send(db,guest,'invites/transport',offer)).status,200);
+ assert.equal((await send(db,host,'invites/transport',{...offer,side:'host'})).status,200);
+ assert.equal((await send(db,guest,'invites/relay',{id})).status,200);
+ db.sql.prepare('DELETE FROM shared_world_members WHERE person=?').run(guest.id);
+ assert.equal((await send(db,guest,'invites/claim',{id})).status,404);
+ assert.equal((await send(db,guest,'invites/transport',offer)).status,404);
+ assert.equal((await send(db,guest,'invites/relay',{id})).status,404);
+});

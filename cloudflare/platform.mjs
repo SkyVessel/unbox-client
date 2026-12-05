@@ -41,6 +41,7 @@ export async function platformRoute(request,env,path,b,me=null){
   if(method!=='GET'&&!write)return json({error:'Read-only administrator'},403);
   const actor=write?'administrator':'support';
   if(method==='GET'){
+   if(path==='/v1/admin/accounts/count')return json(await db.prepare('SELECT COUNT(*) registeredOfflineAccounts FROM unbox_accounts').first());
    if(path==='/v1/admin/codes')return json({codes:(await db.prepare('SELECT id,items,created,expires,disabled,claimed_by,claimed_at FROM redemption_codes ORDER BY created DESC LIMIT 100').all()).results});
    if(path==='/v1/admin/catalog')return json({items:(await db.prepare('SELECT * FROM asset_catalog ORDER BY kind,name').all()).results});
    if(path==='/v1/admin/news')return json({posts:(await db.prepare('SELECT * FROM news_posts ORDER BY updated DESC LIMIT 100').all()).results});
@@ -85,6 +86,7 @@ export async function platformRoute(request,env,path,b,me=null){
   return json({error:'Not found'},404);
  }
  if(!path.startsWith('/v1/assets'))return null;
+ if(me?.microsoftUuid)me={...me,uuid:me.microsoftUuid,kind:'microsoft'};
  if(!me||me.kind!=='microsoft')return json({error:'A verified Minecraft account is required'},403);
  if(path==='/v1/assets/redeem'&&method==='POST')return redeemCode(db,me,b,now,ownership);
  const value=await ownership(db,me.uuid,now);

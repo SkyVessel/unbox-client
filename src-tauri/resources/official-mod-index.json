@@ -1,4 +1,11 @@
 {
+  "f98186e1cb96c94668dcf132d072720679fcdba2": {"title":"Unbox Capes","id":"unbox_capes","requires":[]},
+  "5fb480ff33f69a717f5685612e62876bda580432": {"title":"Unbox Capes","id":"unbox_capes","requires":[]},
+  "a9c25967caa37a014038d9266d1bda0f7129f599": {"title":"Unbox Capes","id":"unbox_capes","requires":[]},
+  "2fb94b130f5fd3199fb7619b7101bad774d67a94": {"title":"Unbox Capes","id":"unbox_capes","requires":[]},
+  "dcffc52de9f53d30b4a6258b0bdac9e5dda0ba30": {"title":"Unbox Capes","id":"unbox_capes","requires":[]},
+  "907abaf6f702e84186979271df202645c0d67175": {"title":"Unbox Capes","id":"unbox_capes","requires":[]},
+  "140b2643437cc74307d02a40293eb724c8317283": {"id":"unbox_capes","title":"Unbox Capes","requires":[]},
   "0014111d2b5d1de5d00152a2328c83f6db40e64f": {"title": "CreativeCore", "id": "creativecore", "requires": []},
   "035009dcbc62c3bcffb87969cca90f7645ecc2ec": {"title": "ItemPhysicLite", "id": "itemphysiclite", "requires": ["creativecore", "fabric-api"]},
   "048227ed60a3005cf9fa55880dfe0cf20b0ba680": {"title": "Lithium", "id": "lithium", "requires": []},

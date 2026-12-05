@@ -118,5 +118,13 @@
     "url": "https://cdn.modrinth.com/data/LQ3K71Q1/versions/EjdIWWqG/dynamic-fps-3.11.4%2Bminecraft-1.20.0-forge.jar",
     "sha512": "a8234d0c1b4c7a75c7b05b280a5a120dc090be2c252bf4235e34f53751aa74ea2c23614913f1fd7b43d4a841e96e178c8fd935a7630634316821139a056b3237",
     "sha1": "43b3e0766a9e7a30651cc01756476657b865b7a2"
+  },
+  {
+    "slug": "unbox-capes",
+    "filename": "unbox-capes-1.20.1-neoforge.jar",
+    "resource": "unbox-capes-1.20.1-neoforge.jar",
+    "sha1": "2fb94b130f5fd3199fb7619b7101bad774d67a94",
+    "sha512": "6f9e533c8c1e4df4e4593a7b222df99c4e9b960c71c1fb16f076d1a8dec5aee7c5c02ff683a8e041e3ea5b2466f01206c111a893c7bde0fc56cc33d302206a69",
+    "size": 6832
   }
 ]

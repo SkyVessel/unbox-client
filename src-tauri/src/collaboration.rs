@@ -9,15 +9,15 @@ fn snapshot(rt:&Runtime,id:&str)->Result<Value,String>{
  let dir=profile_dir(rt,id)?;let mods=dir.join("mods");let index=crate::catalog::index(&mods);let managed=crate::managed_mod_names(&dir);let mut entries=vec![];let mut external=vec![];
  if let Ok(list)=fs::read_dir(&mods){for f in list{let f=f.map_err(|e|e.to_string())?;let name=f.file_name().to_string_lossy().to_string();if !name.ends_with(".jar")||managed.contains(&name){continue}if f.file_type().map_err(|e|e.to_string())?.is_symlink(){return Err("Symbolic links cannot be shared as mods".into())}let e=&index[&name];let digest=crate::catalog::hash(&f.path())?;if !e["projectId"].is_string()||!e["versionId"].is_string()||digest!=e["sha512"].as_str().unwrap_or(""){crate::catalog::filename(&json!({"filename":name}),"Mods")?;crate::content::metadata(&f.path(),"Mods")?;let size=f.metadata().map_err(|e|e.to_string())?.len();if size>64*1024*1024{return Err(format!("{name} exceeds the 64 MB sharing limit"))}external.push(json!({"name":name,"sha512":digest,"size":size,"source":"unverified"}));continue}entries.push(json!({"projectId":e["projectId"],"versionId":e["versionId"]}));}}
  entries.sort_by_key(|e|e["projectId"].as_str().unwrap_or("").to_owned());entries.dedup_by(|a,b|a["projectId"]==b["projectId"]);
- let mut value=json!({"name":p["name"],"icon":p["icon"],"version":p["version"],"loader":p["loader"],"channel":crate::versions::channel(&p),"mods":entries});if !external.is_empty(){external.sort_by_key(|e|e["sha512"].as_str().unwrap_or("").to_owned());value["external"]=json!(external);}Ok(value)
+ let mut value=json!({"name":p["name"],"icon":p["icon"],"version":p["version"],"loader":p["loader"],"channel":crate::versions::channel(&p),"mods":entries});if p["fabricApi"]["id"].is_string(){value["fabricApiVersion"]=p["fabricApi"]["id"].clone();}if !external.is_empty(){external.sort_by_key(|e|e["sha512"].as_str().unwrap_or("").to_owned());value["external"]=json!(external);}Ok(value)
 }
 pub(crate) fn merge_saved_profiles(rt:&Runtime,state:&mut Value){
  let scope=crate::social::collaboration_scope_for(&state["account"]);let bindings=read(&rt.root.join(format!("collaboration-{scope}.json")));
  if let (Some(bindings),Some(profiles))=(bindings.as_object(),state["profiles"].as_array_mut()){for id in bindings.keys(){if let Ok(dir)=profile_dir(rt,id){let profile=read(&dir.join("profile.json"));if profile["id"]==*id{if let Some(p)=profiles.iter_mut().find(|p|p["id"]==*id){*p=profile}else{profiles.push(profile)}}}}}
 }
 fn approvals_path(rt:&Runtime,scope:&str)->std::path::PathBuf{rt.root.join(format!("collaboration-approvals-{scope}.json"))}
-fn pending(rt:&Runtime,scope:&str,value:&Value)->Vec<Value>{let approved=read(&approvals_path(rt,scope));value["external"].as_array().cloned().unwrap_or_default().into_iter().filter(|f|approved[f["sha512"].as_str().unwrap_or("")]!=true).collect()}
-async fn prepare_snapshot(rt:&Runtime,scope:&str,id:&str)->Result<Value,String>{prepare_files(rt,scope,id,None).await}
+pub(crate) fn pending(rt:&Runtime,scope:&str,value:&Value)->Vec<Value>{let approved=read(&approvals_path(rt,scope));value["external"].as_array().cloned().unwrap_or_default().into_iter().filter(|f|approved[f["sha512"].as_str().unwrap_or("")]!=true).collect()}
+pub(crate) async fn prepare_snapshot(rt:&Runtime,scope:&str,id:&str)->Result<Value,String>{prepare_files(rt,scope,id,None).await}
 async fn prepare_files(rt:&Runtime,scope:&str,id:&str,only:Option<&str>)->Result<Value,String>{
  if rt.job.lock().unwrap()["busy"]==true{return Err("Close Minecraft before sharing profile changes".into())}
  let initial=snapshot(rt,id)?;if only.is_none()&&initial["mods"].as_array().map_or(0,Vec::len)+initial["external"].as_array().map_or(0,Vec::len)>512{return Err("Profile sharing supports up to 512 mods".into())}let files=initial["external"].as_array().cloned().unwrap_or_default().into_iter().filter(|f|only.is_none_or(|name|f["name"]==name)).collect::<Vec<_>>();if files.is_empty(){return Ok(initial)}
@@ -57,6 +57,15 @@ async fn external_file(rt:&Runtime,entry:&Value)->Result<std::path::PathBuf,Stri
  if !file.is_file()||crate::catalog::hash(&file)?!=hash{crate::social::collaboration_blob(rt,hash,None,Some(&file)).await?;}if fs::metadata(&file).map_err(|e|e.to_string())?.len()!=entry["size"].as_u64().ok_or("Invalid mod size")?{return Err("Shared mod size mismatch".into())}crate::content::metadata(&file,"Mods")?;Ok(file)
 }
 async fn message(rt:&Runtime,scope:&str,args:&Value)->Result<Value,String>{let thread=request(rt,scope,"mail/thread",json!({"peer":args["peer"],"before":args["before"]})).await?;thread["messages"].as_array().and_then(|a|a.iter().find(|m|m["id"]==args["id"])).cloned().ok_or("Shared message unavailable".into())}
+pub(crate) async fn install_snapshot_files(rt:&Runtime,stage_id:&str,value:&Value)->Result<(),String>{
+ let stage=profile_dir(rt,stage_id)?;
+  for m in value["mods"].as_array().ok_or("Invalid mod list")?{
+   let plan=crate::catalog::make_plan_version(rt,stage_id,"Mods",m["projectId"].as_str().ok_or("Invalid project")?,Some(m["versionId"].as_str().ok_or("Invalid version")?.into())).await?;
+   if !plan["entries"].as_array().is_none_or(|a|a.is_empty()){crate::catalog::install(rt,plan["token"].as_str().ok_or("Missing plan")?).await?;}
+  }
+  for entry in value["external"].as_array().cloned().unwrap_or_default(){let file=external_file(rt,&entry).await?;let name=entry["name"].as_str().unwrap();let target=stage.join("mods").join(name);if target.exists(){return Err("Shared mod filenames collide".into())}fs::create_dir_all(stage.join("mods")).map_err(|e|e.to_string())?;fs::copy(&file,target).map_err(|e|e.to_string())?;}
+ Ok(())
+}
 async fn apply(rt:&Runtime,scope:&str,value:&Value,id:Option<&str>)->Result<Value,String>{
  if !pending(rt,scope,value).is_empty(){return Err("Review unverified mods before syncing.".into())}
  if rt.job.lock().unwrap()["busy"]==true{return Err("Close Minecraft before applying a profile".into())}
@@ -64,13 +73,9 @@ async fn apply(rt:&Runtime,scope:&str,value:&Value,id:Option<&str>)->Result<Valu
  let before=id.map(|id|fingerprint(rt,id)).transpose()?;
  let local=id.map(str::to_owned).unwrap_or_else(||uuid::Uuid::new_v4().to_string());let dir=profile_dir(rt,&local)?;let stage_id=uuid::Uuid::new_v4().to_string();let stage=profile_dir(rt,&stage_id)?;
  let mut p=if id.is_some(){crate::catalog::writable(rt,&local)?}else{json!({})};p.as_object_mut().unwrap().remove("launchMode");let previous=p.clone();
- for key in ["name","version","loader","icon"]{p[key]=value[key].clone();}p["channel"]=json!(crate::versions::channel(value));p["id"]=json!(stage_id);atomic(&stage.join("profile.json"),&serde_json::to_vec(&p).unwrap())?;
+ for key in ["name","version","loader","icon"]{p[key]=value[key].clone();}p["channel"]=json!(crate::versions::channel(value));p.as_object_mut().unwrap().remove("fabricApi");if let Some(pin)=value["fabricApiVersion"].as_str(){p["fabricApi"]=crate::fabric_api::exact(rt,version,pin).await?;}p["id"]=json!(stage_id);atomic(&stage.join("profile.json"),&serde_json::to_vec(&p).unwrap())?;
  let result=async{
-  for m in value["mods"].as_array().ok_or("Invalid mod list")?{
-   let plan=crate::catalog::make_plan_version(rt,&stage_id,"Mods",m["projectId"].as_str().ok_or("Invalid project")?,Some(m["versionId"].as_str().ok_or("Invalid version")?.into())).await?;
-   if !plan["entries"].as_array().is_none_or(|a|a.is_empty()){crate::catalog::install(rt,plan["token"].as_str().ok_or("Missing plan")?).await?;}
-  }
-  for entry in value["external"].as_array().cloned().unwrap_or_default(){let file=external_file(rt,&entry).await?;let name=entry["name"].as_str().unwrap();let target=stage.join("mods").join(name);if target.exists(){return Err("Shared mod filenames collide".into())}fs::create_dir_all(stage.join("mods")).map_err(|e|e.to_string())?;fs::copy(&file,target).map_err(|e|e.to_string())?;}
+  install_snapshot_files(rt,&stage_id,value).await?;
   let _guard=rt.auth.lock().await;
   if crate::social::collaboration_scope_for(&crate::auth::restore_account(rt,&Value::Null)?)!=scope{return Err("Account changed; retry".into())}
   let job=rt.job.lock().unwrap();if job["busy"]==true{return Err("Close Minecraft before applying a profile".into())}

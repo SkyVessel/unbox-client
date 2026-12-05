@@ -356,5 +356,13 @@
     "sha1": "cb0bed950789944a1501e55f57078eb12d98a9ea",
     "sha512": "fbecb17e6324eafd015a6d52a1b7da53da92881560c685eda6f4e1f73a938ea3b1ab9132a0bd6c55ebafca1a6f0dcfada5511d3b7a8824009a97581840015df2",
     "resource": "colour-scroller-1.0.0-unbox.1-1.20.1-fabric.jar"
+  },
+  {
+    "slug": "unbox-capes",
+    "filename": "unbox-capes-1.20.1-fabric.jar",
+    "resource": "unbox-capes-1.20.1-fabric.jar",
+    "sha1": "dcffc52de9f53d30b4a6258b0bdac9e5dda0ba30",
+    "sha512": "c411b757f0f58d4832a3ffa2c101e4ac8099706147512b39d32bf76b5d0db2ecb2b7cae96e18546d3cd6048f8d5ccf855515029b50c9a4652cd53d204f7510de",
+    "size": 6552
   }
 ]

@@ -25,8 +25,9 @@ pub fn entries(version: &str, loader: &str) -> Result<Vec<Value>, String> {
     };
     serde_json::from_str(lock).map_err(|e|e.to_string())
 }
-pub async fn prepare(rt:&Runtime,client:&reqwest::Client,game:&Path,version:&str,loader:&str,excluded:&crate::official_mods::Removed)->Result<(),String>{
+pub async fn prepare(rt:&Runtime,client:&reqwest::Client,game:&Path,p:&Value,version:&str,loader:&str,excluded:&crate::official_mods::Removed)->Result<(),String>{
     let mut entries=entries(version,loader)?;
+    crate::fabric_api::override_pack(&mut entries,p);
     entries.retain(|e|crate::official_mods::keep(e,excluded));
     let mods=game.join("mods");fs::create_dir_all(&mods).map_err(|e|e.to_string())?;
     for e in &entries{destination(&mods,e)?;}

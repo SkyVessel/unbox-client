@@ -127,7 +127,7 @@ pub fn skin_library_folder(rt:tauri::State<Runtime>)->Result<(),String>{
  crate::process::command(program).arg(path).spawn().map_err(|e|e.to_string())?;Ok(())
 }
 pub fn decorate(rt:&Runtime,account:&mut Value){
- if account["type"]!="local"{return}let Ok(v)=index(rt)else{return};let Some(e)=v.selected.get(&account_key(account)).and_then(|id|v.skins.iter().find(|e|&e.id==id))else{return};if let Ok(skin)=public(rt,e){account["skin"]=skin["skin"].clone();account["skinModel"]=json!(e.model);}
+ if account["type"]=="microsoft"{return}let Ok(v)=index(rt)else{return};let Some(e)=v.selected.get(&account_key(account)).and_then(|id|v.skins.iter().find(|e|&e.id==id))else{return};if let Ok(skin)=public(rt,e){account["skin"]=skin["skin"].clone();account["skinModel"]=json!(e.model);}
 }
 #[tauri::command]
 pub fn skin_library_import(
@@ -249,7 +249,7 @@ pub async fn skin_library_apply(
     if let Some(g) = game(&rt) {
         publish(&rt, &g)?
     }
-    if selected["type"]=="local"{return auth::account_snapshot(&rt)}
+    if selected["type"]!="microsoft"{return auth::account_snapshot(&rt)}
     Ok(result)
 }
 

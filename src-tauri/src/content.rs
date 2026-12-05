@@ -317,6 +317,31 @@ pub fn import(rt: &Runtime, id: &str, kind: &str, paths: Vec<String>) -> Result<
     }
     Ok(json!({"imported":imported,"rejected":rejected}))
 }
+fn cape_module(p: &Value) -> Result<String,String> {
+    let v=p["version"].as_str().unwrap_or("");
+    let loader=p["loader"].as_str().unwrap_or("");
+    match (v,loader) {
+        ("26.1"|"26.1.2"|"26.3","fabric"|"neoforge")=>Ok("unbox-capes.jar".into()),
+        ("26.2","fabric"|"neoforge")=>Ok("unbox-capes-26.2.jar".into()),
+        ("1.16.5","fabric")|("1.20.1"|"1.21.11","fabric"|"neoforge")|("1.8.9","forge")=>Ok(format!("unbox-capes-{v}-{loader}.jar")),
+        _=>Err("No Unbox Capes build for this version and loader".into())
+    }
+}
+#[tauri::command]
+pub fn install_unbox_capes(rt: tauri::State<Runtime>, app: tauri::AppHandle, id: String, download:bool) -> Result<Value,String> {
+    let profile = crate::catalog::writable(&rt,&id)?;
+    let name=cape_module(&profile)?;
+    let jar=rt.resources.join("resources").join(&name);
+    if download {
+        let bytes=fs::read(jar).map_err(|e|e.to_string())?;
+        return crate::wardrobe::download_file(&app,&name,&bytes);
+    }
+    if crate::launch_modes::selected(&profile)!="fps"{return Err("Select FpsBoostOnly to add this module".into())}
+    let result=import(&rt,&id,"Mods",vec![jar.to_string_lossy().into_owned()])?;
+    if let Some(error)=result["rejected"][0]["reason"].as_str(){return Err(error.into())}
+    Ok(json!({"ok":true}))
+}
+
 #[tauri::command]
 pub fn install_viewmodel(rt: tauri::State<Runtime>, id: String) -> Result<(), String> {
     let profile = crate::catalog::writable(&rt, &id)?;
@@ -452,6 +477,26 @@ mod tests {
         assert_eq!(list(&f.rt,&f.id,"Mods").unwrap()[0]["name"],"local.jar");
     }
 
+    #[test]
+    fn optional_cape_imports_are_isolated_from_own_mods() {
+        for (version,loader) in [("1.16.5","fabric"),("1.20.1","fabric"),("1.20.1","neoforge"),("1.21.11","fabric"),("1.21.11","neoforge"),
+            ("26.1","fabric"),("26.1","neoforge"),("26.1.2","fabric"),("26.1.2","neoforge"),("26.2","fabric"),("26.2","neoforge"),("26.3","fabric"),("26.3","neoforge")] {
+            let mut f=Fixture::new();
+            f.rt.resources=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+            let root=profile_dir(&f.rt,&f.id).unwrap();
+            let profile=json!({"id":f.id,"version":version,"loader":loader,"channel":if version=="26.2"{"custom"}else{"beta"},"loaderVersion":if loader=="fabric"{"0.19.5"}else{"26.2.0.95"}});
+            fs::write(root.join("profile.json"),serde_json::to_vec(&profile).unwrap()).unwrap();
+            fs::write(root.join("launch-mode.txt"),"fps").unwrap();
+            let name=cape_module(&profile).unwrap();
+            let installed=import(&f.rt,&f.id,"Mods",vec![f.rt.resources.join("resources").join(&name).to_string_lossy().into_owned()]).unwrap();
+            assert_eq!(installed["imported"].as_array().unwrap().len(),1,"{version} {loader} {installed}");
+            assert!(list(&f.rt,&f.id,"Mods").unwrap().as_array().unwrap().iter().any(|row|row["name"]==name && row["managed"]==false));
+            if crate::launch_modes::available(&profile).contains(&"own") {
+                fs::write(root.join("launch-mode.txt"),"own").unwrap();
+                assert!(list(&f.rt,&f.id,"Mods").unwrap().as_array().unwrap().iter().all(|row|row["name"]!=name));
+            }
+        }
+    }
     #[test]
     fn switching_modes_isolates_import_list_remove_and_undo_and_shares_packs() {
         use crate::launch_modes as modes;

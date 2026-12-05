@@ -15,7 +15,9 @@ struct Level {
     data: WorldData,
 }
 #[derive(Deserialize)]
-struct WorldData {
+pub(crate) struct WorldData {
+    #[serde(rename = "singleplayer_uuid")]
+    pub(crate) owner: Option<fastnbt::IntArray>,
     #[serde(rename = "LevelName")]
     name: Option<String>,
     #[serde(rename = "WorldGenSettings")]
@@ -28,7 +30,7 @@ struct Generation {
     seed: Option<i64>,
 }
 
-fn details(path: &Path) -> Option<WorldData> {
+pub(crate) fn details(path: &Path) -> Option<WorldData> {
     let mut bytes = Vec::new();
     flate2::read::GzDecoder::new(fs::File::open(path).ok()?)
         .take(16 * 1024 * 1024 + 1)
@@ -39,7 +41,7 @@ fn details(path: &Path) -> Option<WorldData> {
     }
     fastnbt::from_bytes::<Level>(&bytes).ok().map(|l| l.data)
 }
-fn saves(rt: &Runtime, id: &str) -> Result<PathBuf, String> {
+pub(crate) fn saves(rt: &Runtime, id: &str) -> Result<PathBuf, String> {
     let p = catalog::profile(rt, id)?;
     let root = game_dir(rt, &p)?.join("saves");
     if root.is_symlink() {

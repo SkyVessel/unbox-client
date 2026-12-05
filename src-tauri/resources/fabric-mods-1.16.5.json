@@ -68,5 +68,13 @@
     "url": "https://cdn.modrinth.com/data/aXf2OSFU/versions/4.0.1%2B1.16.2/okzoomer-4.0.1%2B1.16.2.jar",
     "sha1": "60ee683e6a75da17ab105ea65f89871352711af6",
     "sha512": "13bf69c9103ba640a402b907fe775ddfd8ab6ec30e53f2a00cda5d8f3d6c9b99be89ce86ffb384f0caeb62c755e286e7ae45747d69c605047d7492f93300a540"
+  },
+  {
+    "slug": "unbox-capes",
+    "filename": "unbox-capes-1.16.5-fabric.jar",
+    "resource": "unbox-capes-1.16.5-fabric.jar",
+    "sha1": "907abaf6f702e84186979271df202645c0d67175",
+    "sha512": "60b9fcd825fe9e1f864394581daae0e0a602291d3fae748c25272339ad908ef27fa558c5b1be911e654793fdad7d34c04a2851a3406d9734faa35ece325a4559",
+    "size": 6750
   }
 ]

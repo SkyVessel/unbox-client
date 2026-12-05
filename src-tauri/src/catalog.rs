@@ -23,7 +23,7 @@ fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str, String> {
     v[k].as_str()
         .ok_or_else(|| format!("Modrinth response is missing {k}"))
 }
-fn identifier(s: &str) -> Result<(), String> {
+pub(crate) fn identifier(s: &str) -> Result<(), String> {
     if s.is_empty()
         || s.len() > 128
         || !s
@@ -67,7 +67,7 @@ async fn response(r: reqwest::Response) -> Result<Value, String> {
     }
     serde_json::from_slice(&b).map_err(|_| "Invalid Modrinth response".into())
 }
-async fn get(c: &reqwest::Client, path: &str, query: &[(&str, String)]) -> Result<Value, String> {
+pub(crate) async fn get(c: &reqwest::Client, path: &str, query: &[(&str, String)]) -> Result<Value, String> {
     response(
         c.get(format!("{API}/{path}"))
             .query(query)
@@ -289,6 +289,11 @@ fn snapshot(game: &Path, profile:&Value) -> Result<String, String> {
     ))
 }
 pub(crate) fn bundled(p: &Value) -> Result<Vec<Value>, String> {
+    let mut entries = bundled_defaults(p)?;
+    crate::fabric_api::override_pack(&mut entries,p);
+    Ok(entries)
+}
+fn bundled_defaults(p: &Value) -> Result<Vec<Value>, String> {
     match crate::launch_modes::selected(p) {
         "own" => return Ok(vec![]),
         "fps" => return Ok(crate::launch_modes::performance(p)?.as_array().unwrap().clone()),

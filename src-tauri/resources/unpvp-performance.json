@@ -64,6 +64,16 @@
       "sha1": "fe5d40017b24d07d6ee30229033efa874c9f918b",
       "sha512": "f04c856f722a1e0ec94048bde270b1810a2cfe983acd89075a670a635523030094fc85e994450d429786215fdfcb70b38258bc2fa3db3b008672af21df45043c",
       "source": "https://modrinth.com/mod/configurationsbackport"
+    },
+    {
+      "slug": "unbox-capes",
+      "filename": "unbox-capes-1.8.9-forge.jar",
+      "resource": "unbox-capes-1.8.9-forge.jar",
+      "sha1": "f98186e1cb96c94668dcf132d072720679fcdba2",
+      "sha512": "bfcb75a4a0c29d8bf61ea425bec85fad0b0aa52f90b5c5c555d968f4d59be1b4488b0109024cd41435b1932746185d2ce47a97eb4f1c167016ebee971a24fc4e",
+      "size": 8075,
+      "name": "Unbox Capes",
+      "path": "unbox-capes-1.8.9-forge.jar"
     }
   ],
   "localPatcher": {

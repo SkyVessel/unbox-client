@@ -1,0 +1,15 @@
+modLoader="lowcodefml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+[[mods]]
+modId="unbox_capes"
+version="0.1.0"
+displayName="Unbox Capes"
+description="Synced player capes from Unbox Cape Studio."
+[[mixins]]
+config="unbox_capes.mixins.json"
+[[dependencies.unbox_capes]]
+modId="minecraft"
+type="required"
+versionRange="[26.1],[26.1.2],[26.3]"
+side="CLIENT"

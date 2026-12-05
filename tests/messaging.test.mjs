@@ -80,3 +80,15 @@ test('shared profiles preserve beta channels and reject unsupported environments
  assert.equal(snapshot({...profile(),version:'1.8.9',loader:'forge'}).channel,'beta');
  assert.equal(snapshot(profile()).channel,'stable');assert.throws(()=>snapshot({...profile(),channel:'beta',loader:'vanilla'}));
 });
+
+test('only the shared owner can select a Fabric API release and legacy members retain the pin',async()=>{
+ const {db,a,b}=await setup();try{
+  const id=crypto.randomUUID();
+  const save=(user,revision,extra={})=>send(db,user,'profiles/save',{id,revision,members:[a.id,b.id],snapshot:{...profile(),...extra}});
+  assert.equal((await save(a,0)).status,200);
+  assert.equal((await save(b,1,{fabricApiVersion:'newApi'})).status,403);
+  assert.equal((await save(a,1,{fabricApiVersion:'newApi'})).status,200);
+  assert.equal((await send(db,b,'profiles/get',{id})).snapshot.fabricApiVersion,'newApi');
+  assert.equal((await save(b,2,{name:'Renamed'})).snapshot.fabricApiVersion,'newApi');
+ }finally{db.sql.close()}
+});

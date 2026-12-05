@@ -7,7 +7,7 @@ export type Invite={id:string;receiver:string;senderName:string;sender?:string;e
 export type Assets={items:{id:string;kind:string;name:string;resource:string|null}[];features:string[];equipment:{slot:string;item:string}[];duplicate?:boolean};
 type AssetCache={accountKey:string;value?:Assets;pending?:Promise<Assets>};
 const validAssets=(value:unknown):value is Assets=>!!value&&typeof value==='object'&&Array.isArray((value as Assets).items)&&Array.isArray((value as Assets).features)&&Array.isArray((value as Assets).equipment);
-export type SocialView={seenInvites?:string[];connected:boolean;assets?:{items:{id:string;kind:string;name:string;resource:string|null}[];equipment:{slot:string;item:string}[]};self?:{id:string;code:string};friends:Friend[];invites:Invite[];error?:string;canInvite?:boolean;gameError?:string;joining?:boolean};
+export type SocialView={seenInvites?:string[];connected:boolean;assets?:{items:{id:string;kind:string;name:string;resource:string|null}[];equipment:{slot:string;item:string}[]};self?:{id:string;code:string;kind?:string;accountId?:string};friends:Friend[];invites:Invite[];error?:string;canInvite?:boolean;gameError?:string;joining?:boolean};
 const empty:SocialView={connected:false,friends:[],invites:[]};
 const Context=createContext<{view:SocialView;assets?:Assets;assetsBusy:boolean;assetAction:(op:string,value?:string)=>Promise<Assets>;action:(op:string,id:string)=>Promise<SocialView>}>({view:empty,assetsBusy:false,assetAction:async()=>{throw Error('Asset library unavailable')},action:async()=>empty});
 export const useSocial=()=>useContext(Context);

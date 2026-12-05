@@ -49,6 +49,10 @@ pub fn args(values:&Value,vars:&std::collections::HashMap<&str,String>)->Vec<Str
     let mut out=Vec::new();if let Some(values)=values.as_array(){for v in values{if !allowed(v){continue}let items=if let Some(s)=v.as_str(){vec![s.to_string()]}else if let Some(s)=v["value"].as_str(){vec![s.to_string()]}else{v["value"].as_array().map(|a|a.iter().filter_map(|v|v.as_str().map(str::to_owned)).collect()).unwrap_or_default()};for mut s in items{for(k,v)in vars{s=s.replace(&format!("${{{k}}}"),v)}out.push(s)}}}out
 }
 pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_only:bool,verification:bool,app:Option<&tauri::AppHandle>)->Result<(),String>{
+    let mut hydrated;
+    let profile=if let Some(pin)=profile["partyFabricApi"].as_str(){
+        hydrated=profile.clone();hydrated["fabricApi"]=crate::fabric_api::exact(rt,profile["version"].as_str().unwrap_or(""),pin).await?;&hydrated
+    }else{profile};
     let version=profile["version"].as_str().unwrap_or("");
     let custom=crate::game_catalog::own_profile(profile);
     if !custom && !crate::versions::profile_supported(version,profile["loader"].as_str().unwrap_or(""),crate::versions::channel(profile)){return Err("This game version or mod loader is not supported by Unbox yet".into())}
@@ -127,6 +131,7 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
     if let Some(loader @ ("fabric" | "neoforge")) = profile["loader"].as_str() {
         fs::create_dir_all(game.join("mods")).map_err(|e|e.to_string())?;
         let excluded=crate::official_mods::prepare(&game,profile)?;
+        crate::fabric_api::prepare(rt,&game,profile,&excluded).await?;
         if let Some(arg)=crate::official_mods::feature_argument(profile,&excluded)?{extra_jvm.push(arg);}
         let backport = matches!(version,"1.21.11"|"1.20.1"|"1.16.5");
         if full_client || mode == crate::launch_modes::FPS {
@@ -134,6 +139,7 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
                 else if backport { json!([]) } else { performance_lock(loader,version)? };
             if full_client && !backport { append_wick(&mut lock,loader,version)?; }
             lock.as_array_mut().ok_or("Invalid official pack")?.retain(|e|crate::official_mods::keep(e,&excluded));
+            crate::fabric_api::override_pack(lock.as_array_mut().unwrap(),profile);
             check_survival_shared_dependency(&game,&lock)?;
             for m in lock.as_array().ok_or("Invalid mod manifest")? {
                 phase(rt,&format!("Installing {}",m["slug"].as_str().unwrap_or("mod")),85);
@@ -164,8 +170,8 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
             atomic(&game.join("unbox-performance-lock.json"),&serde_json::to_vec_pretty(&lock).unwrap())?;
         }
         if full_client {
-            if backport {crate::beta::prepare(rt,&client,&game,version,loader,&excluded).await?;}
-            else {prepare_survival_mods(rt,&client,&game,loader,version,&excluded).await?;}
+            if backport {crate::beta::prepare(rt,&client,&game,profile,version,loader,&excluded).await?;}
+            else {prepare_survival_mods(rt,&client,&game,profile,loader,version,&excluded).await?;}
         }
     }
     if profile["loader"]!="neoforge"{classpath.push(jar.to_string_lossy().to_string());}
@@ -186,7 +192,7 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
     if cfg!(target_os="macos") && version=="1.16.5" && profile["loader"]=="vanilla" {
         extra_jvm.push(format!("-Dorg.lwjgl.glfw.libname={}",rt.resources.join("resources/glfw-legacy-macos.dylib").display()));
     }
-    let mut argv=args(&meta["arguments"]["jvm"],&vars);if let Some(dir)=&artwork{argv.push(format!("-Dunbox.artwork={}",dir.path().display()));}if let Some(id)=feedback_session{argv.push(format!("-Dunbox.feedbackSession={id}"));argv.push(format!("-Dunbox.clientVersion={}",env!("CARGO_PKG_VERSION")));}argv.extend(args(&json!(extra_jvm),&vars));argv.push(format!("-Xmx{memory}M"));argv.push("-Xms512M".into());if version=="26.3"||version=="1.21.11"{argv.push("-Djava.awt.headless=true".into());}argv.push(format!("-Dunbox.channel={}",crate::versions::channel(profile)));argv.push(format!("-Dunbox.sharedCache={}",rt.root.join("shared-cache").display()));argv.push(format!("-Dunbox.accountKind={}",if session.as_ref().is_some_and(|s|s.token!="0"){"microsoft"}else{"local"}));argv.push(main);argv.extend(args(&meta["arguments"]["game"],&vars));argv.extend(args(&extra_game,&vars));argv.extend(crate::graphics::launch_args(profile,&game)?);
+    let mut argv=args(&meta["arguments"]["jvm"],&vars);if let Some(dir)=&artwork{argv.push(format!("-Dunbox.artwork={}",dir.path().display()));}if let Some(id)=feedback_session{argv.push(format!("-Dunbox.feedbackSession={id}"));argv.push(format!("-Dunbox.clientVersion={}",env!("CARGO_PKG_VERSION")));}argv.extend(args(&json!(extra_jvm),&vars));argv.push(format!("-Xmx{memory}M"));argv.push("-Xms512M".into());if version=="26.3"||version=="1.21.11"{argv.push("-Djava.awt.headless=true".into());}argv.push(format!("-Dunbox.channel={}",crate::versions::channel(profile)));argv.push(format!("-Dunbox.sharedCache={}",rt.root.join("shared-cache").display()));argv.push(format!("-Dunbox.accountKind={}",if session.as_ref().is_some_and(|s|s.token!="0"){"microsoft"}else{"local"}));if let Some(dir)=profile["unboxWorldSession"].as_str(){argv.push(format!("-Dunbox.sharedWorld={dir}"));}argv.push(main);argv.extend(args(&meta["arguments"]["game"],&vars));argv.extend(args(&extra_game,&vars));argv.extend(crate::graphics::launch_args(profile,&game)?);
     if argv.iter().any(|s|s.contains("${")){return Err("Unresolved launch argument".into())}
     let log=fs::File::create(game.join("logs/unbox-launch.log")).map_err(|e|e.to_string())?;
     let mut child=crate::process::async_command(java).args(argv).current_dir(&game).stdout(log.try_clone().map_err(|e|e.to_string())?).stderr(log).spawn().map_err(|e|e.to_string())?;
@@ -251,11 +257,12 @@ pub(crate) fn jar_mod_ids(path:&Path)->Result<Vec<String>,String>{
     let mut seen=std::collections::HashSet::new();ids.retain(|id|seen.insert(id.clone()));
     Ok(ids)
 }
-async fn prepare_survival_mods(rt:&Runtime,client:&reqwest::Client,game:&Path,loader:&str,version:&str,excluded:&crate::official_mods::Removed)->Result<(),String>{
+async fn prepare_survival_mods(rt:&Runtime,client:&reqwest::Client,game:&Path,profile:&Value,loader:&str,version:&str,excluded:&crate::official_mods::Removed)->Result<(),String>{
     let lock:Value=serde_json::from_str(include_str!("../resources/survival-mods-lock.json")).map_err(|e|e.to_string())?;
     let selected=lock["targets"].as_array().and_then(|a|a.iter().find(|v|v["loader"]==loader&&v["minecraft"]==version)).ok_or("Missing native survival dependency set")?;
     let entries=selected["mods"].as_array().ok_or("Invalid survival dependency set")?;
-    let entries:Vec<_>=entries.iter().filter(|e|crate::official_mods::keep(e,excluded)).cloned().collect();
+    let mut entries:Vec<_>=entries.iter().filter(|e|crate::official_mods::keep(e,excluded)).cloned().collect();
+    crate::fabric_api::override_pack(&mut entries,profile);
     prepare_survival_entries(rt,client,game,&entries).await
 }
 async fn prepare_survival_entries(rt:&Runtime,client:&reqwest::Client,game:&Path,entries:&[Value])->Result<(),String>{

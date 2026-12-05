@@ -1,5 +1,5 @@
 import catalogue from './mod-options.json';
-export type Account={accountId?:string;provider?:string;needsSignIn?:boolean;skinStatus?:"ready"|"cached"|"unavailable";name:string;type:"local"|"microsoft"|"unbox";uuid?:string;skin?:string;skinModel?:"classic"|"slim"};
+export type Account={accountId?:string;unboxId?:string;microsoftUuid?:string|null;cloudSessionExpired?:boolean;provider?:string;needsSignIn?:boolean;skinStatus?:"ready"|"cached"|"unavailable";name:string;type:"local"|"microsoft"|"unbox";uuid?:string;skin?:string;skinModel?:"classic"|"slim"};
 export type Profile = { id:string; name:string; version:string; loader:'fabric'|'vanilla'|'neoforge'|'forge'; channel?:'stable'|'beta'|'custom'; loaderVersion?:string; cleanTest?:boolean; icon:string; sharedHost?:string; sharedHostName?:string; sharedHostFace?:string|null; sharedWorld?:string; sharedUpdatedAt?:number };
 export type Config = Record<string,boolean|number|string>;
 export type State = {profiles:Profile[];selected:string|null;settings:{memory:number;reducedMotion:boolean;reducedTransparency:boolean;minimize:boolean};account:Account|null;modules?:Record<string,Config>};

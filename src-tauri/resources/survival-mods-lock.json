@@ -1275,6 +1275,28 @@
             "fabric-lifecycle-events-v1": "*",
             "fabric-resource-loader-v1": "*"
           }
+        },
+        {
+          "slug": "unbox-capes",
+          "projectId": "unbox-capes",
+          "id": "unbox-capes-0.1.0",
+          "version": "0.1.0",
+          "loader": "fabric",
+          "gameVersions": [
+            "26.1"
+          ],
+          "filename": "unbox-capes.jar",
+          "resource": "unbox-capes.jar",
+          "sha1": "140b2643437cc74307d02a40293eb724c8317283",
+          "sha512": "2a0c90a3869e703e1a809aed6f6801d9929188ea4f620a20f052f28d09b895c2f0bc19b773ba50d9c75c4e4662dcceafd156a333fe6898f5b84a0f236769b7ad",
+          "size": 14727,
+          "source": "https://unbox-cape-sync.printoria-studio.workers.dev/unbox-capes.jar",
+          "role": "client-feature",
+          "providedBy": "survival-mods-lock",
+          "dependencies": [],
+          "modIds": [
+            "unbox_capes"
+          ]
         }
       ]
     },
@@ -2563,6 +2585,28 @@
             "fabric-lifecycle-events-v1": "*",
             "fabric-resource-loader-v1": "*"
           }
+        },
+        {
+          "slug": "unbox-capes",
+          "projectId": "unbox-capes",
+          "id": "unbox-capes-0.1.0",
+          "version": "0.1.0",
+          "loader": "fabric",
+          "gameVersions": [
+            "26.1.2"
+          ],
+          "filename": "unbox-capes.jar",
+          "resource": "unbox-capes.jar",
+          "sha1": "140b2643437cc74307d02a40293eb724c8317283",
+          "sha512": "2a0c90a3869e703e1a809aed6f6801d9929188ea4f620a20f052f28d09b895c2f0bc19b773ba50d9c75c4e4662dcceafd156a333fe6898f5b84a0f236769b7ad",
+          "size": 14727,
+          "source": "https://unbox-cape-sync.printoria-studio.workers.dev/unbox-capes.jar",
+          "role": "client-feature",
+          "providedBy": "survival-mods-lock",
+          "dependencies": [],
+          "modIds": [
+            "unbox_capes"
+          ]
         }
       ]
     },
@@ -3645,6 +3689,28 @@
               }
             ]
           }
+        },
+        {
+          "slug": "unbox-capes",
+          "projectId": "unbox-capes",
+          "id": "unbox-capes-0.1.0",
+          "version": "0.1.0",
+          "loader": "neoforge",
+          "gameVersions": [
+            "26.1"
+          ],
+          "filename": "unbox-capes.jar",
+          "resource": "unbox-capes.jar",
+          "sha1": "140b2643437cc74307d02a40293eb724c8317283",
+          "sha512": "2a0c90a3869e703e1a809aed6f6801d9929188ea4f620a20f052f28d09b895c2f0bc19b773ba50d9c75c4e4662dcceafd156a333fe6898f5b84a0f236769b7ad",
+          "size": 14727,
+          "source": "https://unbox-cape-sync.printoria-studio.workers.dev/unbox-capes.jar",
+          "role": "client-feature",
+          "providedBy": "survival-mods-lock",
+          "dependencies": [],
+          "modIds": [
+            "unbox_capes"
+          ]
         }
       ],
       "unavailableFeatures": []
@@ -4893,6 +4959,28 @@
               }
             ]
           }
+        },
+        {
+          "slug": "unbox-capes",
+          "projectId": "unbox-capes",
+          "id": "unbox-capes-0.1.0",
+          "version": "0.1.0",
+          "loader": "neoforge",
+          "gameVersions": [
+            "26.1.2"
+          ],
+          "filename": "unbox-capes.jar",
+          "resource": "unbox-capes.jar",
+          "sha1": "140b2643437cc74307d02a40293eb724c8317283",
+          "sha512": "2a0c90a3869e703e1a809aed6f6801d9929188ea4f620a20f052f28d09b895c2f0bc19b773ba50d9c75c4e4662dcceafd156a333fe6898f5b84a0f236769b7ad",
+          "size": 14727,
+          "source": "https://unbox-cape-sync.printoria-studio.workers.dev/unbox-capes.jar",
+          "role": "client-feature",
+          "providedBy": "survival-mods-lock",
+          "dependencies": [],
+          "modIds": [
+            "unbox_capes"
+          ]
         }
       ]
     },
@@ -6131,6 +6219,28 @@
             "fabric-lifecycle-events-v1": "*",
             "fabric-resource-loader-v1": "*"
           }
+        },
+        {
+          "slug": "unbox-capes",
+          "projectId": "unbox-capes",
+          "id": "unbox-capes-0.1.0",
+          "version": "0.1.0",
+          "loader": "fabric",
+          "gameVersions": [
+            "26.3"
+          ],
+          "filename": "unbox-capes.jar",
+          "resource": "unbox-capes.jar",
+          "sha1": "140b2643437cc74307d02a40293eb724c8317283",
+          "sha512": "2a0c90a3869e703e1a809aed6f6801d9929188ea4f620a20f052f28d09b895c2f0bc19b773ba50d9c75c4e4662dcceafd156a333fe6898f5b84a0f236769b7ad",
+          "size": 14727,
+          "source": "https://unbox-cape-sync.printoria-studio.workers.dev/unbox-capes.jar",
+          "role": "client-feature",
+          "providedBy": "survival-mods-lock",
+          "dependencies": [],
+          "modIds": [
+            "unbox_capes"
+          ]
         }
       ]
     },
@@ -7316,6 +7426,28 @@
               }
             ]
           }
+        },
+        {
+          "slug": "unbox-capes",
+          "projectId": "unbox-capes",
+          "id": "unbox-capes-0.1.0",
+          "version": "0.1.0",
+          "loader": "neoforge",
+          "gameVersions": [
+            "26.3"
+          ],
+          "filename": "unbox-capes.jar",
+          "resource": "unbox-capes.jar",
+          "sha1": "140b2643437cc74307d02a40293eb724c8317283",
+          "sha512": "2a0c90a3869e703e1a809aed6f6801d9929188ea4f620a20f052f28d09b895c2f0bc19b773ba50d9c75c4e4662dcceafd156a333fe6898f5b84a0f236769b7ad",
+          "size": 14727,
+          "source": "https://unbox-cape-sync.printoria-studio.workers.dev/unbox-capes.jar",
+          "role": "client-feature",
+          "providedBy": "survival-mods-lock",
+          "dependencies": [],
+          "modIds": [
+            "unbox_capes"
+          ]
         }
       ]
     }

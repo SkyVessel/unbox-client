@@ -73,10 +73,15 @@ pub(crate) fn installed_pack(rt: &Runtime, profile: &Value) -> Result<Vec<Value>
 async fn performance_pack(client:&reqwest::Client,rt:&Runtime,shared:&Path,game:&Path,receipts:&RuntimeCache,clean:bool,excluded:&crate::official_mods::Removed)->Result<(),String>{
     use futures_util::{stream,StreamExt,TryStreamExt};
     let mut entries = performance_entries()?;
-    entries.retain(|e|crate::official_mods::keep(e,excluded));
+    entries.retain(|e|crate::official_mods::keep(e,excluded) && !(clean && e["slug"]=="unbox-capes"));
     let cache=shared.join("performance");let mods=game.join("mods");
     stream::iter(entries.clone().into_iter().map(|entry|{let cache=&cache;let mods=&mods;async move{
         let name=text(&entry,"path")?;let path=safe_path(cache,name)?;let hash=text(&entry,"sha1")?;
+        if let Some(bundled)=entry["resource"].as_str(){
+            let source=safe_path(&rt.resources.join("resources"),bundled)?;
+            if format!("{:x}",sha1::Sha1::digest(fs::read(&source).map_err(|e|e.to_string())?))!=hash{return Err("Bundled mod checksum failed".into())}
+            return receipts.copy(&source,&safe_path(mods,name)?)
+        }
         let key=format!("sha1:{}",path.display());
         let valid=file_stamp(&path).is_some_and(|stamp|receipts.matches(&key,&json!({"hash":hash,"stamp":stamp})))||fs::read(&path).is_ok_and(|b|format!("{:x}",sha1::Sha1::digest(b))==hash);
         if !valid{
@@ -241,7 +246,8 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
     }
     #[test] fn performance_manifest_is_pinned(){
         let lock:Value=serde_json::from_str(include_str!("../resources/unpvp-performance.json")).unwrap();
-        let entries=lock["mods"].as_array().unwrap();assert_eq!(entries.len(),7); // Five original mods + two required libraries; Patcher is local.
+        let entries=lock["mods"].as_array().unwrap();assert_eq!(entries.iter().filter(|e| e["resource"].is_null()).count(),7);
+        assert!(entries.iter().any(|e| e["resource"]=="unbox-capes-1.8.9-forge.jar"));
         let mut names=std::collections::HashSet::new();for e in entries{let name=text(e,"path").unwrap();assert!(names.insert(name));assert!(safe_path(Path::new("cache"),name).is_ok());assert_eq!(text(e,"sha1").unwrap().len(),40);assert_eq!(text(e,"sha512").unwrap().len(),128);}
     }
     #[tokio::test]

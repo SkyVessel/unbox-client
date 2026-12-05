@@ -15,7 +15,7 @@ function ModIcon({entry}: {entry: Entry}) {
    ? <img src={sources[index]} alt="" onError={() => setIndex(i => i + 1)}/>
    : <Puzzle size={18}/>}</span>;
 }
-export function ContentList({id,kind,busy,mode,readOnly=false,offerViewmodel=false,onCreate,onViewProject}:{id?:string;kind:string;mode?:string;busy:boolean;readOnly?:boolean;offerViewmodel?:boolean;onCreate:()=>void;onViewProject:(project:ContentProject)=>void}){
+export function ContentList({id,kind,busy,mode,readOnly=false,offerViewmodel=false,offerCapes=false,onCreate,onViewProject}:{id?:string;kind:string;mode?:string;busy:boolean;readOnly?:boolean;offerViewmodel?:boolean;offerCapes?:boolean;onCreate:()=>void;onViewProject:(project:ContentProject)=>void}){
  const root=useRef<HTMLDivElement>(null),importing=useRef(false);const [items,setItems]=useState<Entry[]>([]),[hover,setHover]=useState(false),[working,setWorking]=useState(false),[message,setMessage]=useState(''),[errors,setErrors]=useState<string[]>([]);
  useEffect(()=>{let live=true;setItems([]);setMessage('');setErrors([]);const refresh=()=>id&&call<Entry[]>('list_content',{id,kind}).then(v=>{if(live)setItems(v)}).catch(e=>{if(live)setErrors([String(e)])});void refresh();const focus=()=>void refresh();window.addEventListener('focus',focus);
  const unlisteners: (()=>void)[]=[];
@@ -33,9 +33,9 @@ export function ContentList({id,kind,busy,mode,readOnly=false,offerViewmodel=fal
      setMessage(slug?'Official mod removed':'Official mod list restored');
    }catch(e){setErrors([String(e)])}finally{setWorking(false)}
  };
- const installViewmodel=async()=>{
+ const installExtra=async(capes=false)=>{
    setWorking(true);setErrors([]);
-   try {await call('install_viewmodel',{id});setItems(await call<Entry[]>('list_content',{id,kind}));setMessage('Viewmodel installed')}
+   try {const result=await call<{path?:string}|null>(capes?'install_unbox_capes':'install_viewmodel',capes?{id,download:mode==='own'}:{id});setItems(await call<Entry[]>('list_content',{id,kind}));setMessage(result?.path?'Downloaded to '+result.path:capes?'Unbox Capes installed':'Viewmodel installed')}
    catch(e){setErrors([String(e)])}finally{setWorking(false)}
  };
  const mods = kind === 'Mods';
@@ -47,7 +47,8 @@ export function ContentList({id,kind,busy,mode,readOnly=false,offerViewmodel=fal
    : [...(hostItems.length ? [{label:'From host', entries:hostItems}] : []),
       {label:'Yours', entries:items.filter(item => item.origin !== 'host')}];
  return <div ref={root} className={`content-drop ${kind==='Mods'?'installed-mods':''} ${hover?'drag-over':''}`} aria-label={`${kind} file list`} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!native)setErrors(['Open the desktop app to import files.'])}}>
- {mods&&offerViewmodel&&!readOnly&&!items.some(item=>item.modId==='unbox_viewmodel')&&<button className="secondary" disabled={busy||working} onClick={()=>void installViewmodel()}>Add Unbox Viewmodel</button>}
+ {mods&&offerCapes&&!readOnly&&!items.some(i=>i.modId==='unbox_capes'||i.name==='unbox-capes.jar')&&<button className="secondary" disabled={busy||working} onClick={()=>void installExtra(true)}>{mode==='own'?'Download Unbox Capes':'Add Unbox Capes'}</button>}
+ {mods&&offerViewmodel&&!readOnly&&!items.some(item=>item.modId==='unbox_viewmodel')&&<button className="secondary" disabled={busy||working} onClick={()=>void installExtra()}>Add Unbox Viewmodel</button>}
  {readOnly&&<p className="content-readonly"><Lock size={13}/>Managed by your friend · Read-only</p>}
  {(items.length || (id && mods)) ? <div className={mods ? 'installed-mod-groups' : hostItems.length ? 'content-origins' : 'pack-file-groups'}>
   {groups.map(({label, entries}) => <section key={label} aria-label={label}>

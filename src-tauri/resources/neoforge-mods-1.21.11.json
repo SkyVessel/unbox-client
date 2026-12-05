@@ -258,5 +258,13 @@
     "url": "https://cdn.modrinth.com/data/ordsPcFz/versions/sGsRJU5e/kotlinforforge-6.5.0-all.jar",
     "sha1": "8867046d743652ffa9511af1476628b11727e440",
     "sha512": "dc8b47e5af59025570a6d182b4392188d40e3e1ee74545de080c07b0eb52d2c5c13761c21fccbcd1ac09ddf4eeec030c3b167142abbbfd06b1bb4f394792c6cb"
+  },
+  {
+    "slug": "unbox-capes",
+    "filename": "unbox-capes-1.21.11-neoforge.jar",
+    "resource": "unbox-capes-1.21.11-neoforge.jar",
+    "sha1": "5fb480ff33f69a717f5685612e62876bda580432",
+    "sha512": "1950e08a6dfbe9ec9ac139dabd0ce656604799e0a713ce0f364d0aa0e0544e382d1c22d22ac53a39ef9ba9f39a75557efc333cb1033c98a665dc2c31ea4d2600",
+    "size": 7473
   }
 ]

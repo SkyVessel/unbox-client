@@ -1,0 +1,4 @@
+{
+ "required":true,"minVersion":"0.8","package":"dev.unbox.capes.mixin","compatibilityLevel":"JAVA_25",
+ "client":["PlayerCapeMixin","ClientTickMixin","CapeCommandMixin"],"injectors":{"defaultRequire":1}
+}

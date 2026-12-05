@@ -174,9 +174,9 @@ pub(crate) fn face(a: &Value) -> Option<String> {
     Some(format!("data:image/png;base64,{}", STANDARD.encode(b)))
 }
 fn profile(a: &Value) -> Value {
-    json!({"name":if a["type"]=="local"{json!("OfflinePlayer")}else{a["name"].clone()},"uuid":a["uuid"].as_str().unwrap_or(""),"kind":a["type"],"face":if a["type"]=="local"{None}else{face(a)}})
+    json!({"accountProtocol":2,"name":if a["type"]=="local"{json!("OfflinePlayer")}else{a["name"].clone()},"uuid":a["uuid"].as_str().unwrap_or(""),"kind":a["type"],"face":if a["type"]=="local"{None}else{face(a)}})
 }
-fn account_identity(a:&Value)->Result<Identity,String>{identity(&key(a))}
+fn account_identity(a:&Value)->Result<Identity,String>{if a["type"]=="unbox"{let(id,token)=auth::unbox_identity(a)?;Ok(Identity{id,token})}else{identity(&key(a))}}
 fn key(a: &Value) -> String {
     if a["type"]=="unbox"{return a["accountId"].as_str().unwrap_or("").to_owned()}
     if a["type"] == "microsoft" {
@@ -265,6 +265,21 @@ async fn sync(rt: &Runtime) -> Result<Value, String> {
     let _guard = io.lock().await;
     sync_inner(rt).await
 }
+pub(crate) fn local_token(account:&Value)->Result<String,String>{
+ if account["type"]!="local"{return Err("Select a local player".into())}
+ Ok(account_identity(account)?.token)
+}
+pub(crate) async fn authenticated_token(rt:&Runtime,selected:&Value)->Result<String,String>{
+ let view=sync(rt).await?;
+ if view["self"]["kind"]!=selected["type"]||view["self"]["uuid"]!=selected["uuid"]{return Err("Account changed. Try again.".into())}
+ Ok(account_identity(selected)?.token)
+}
+// The shipped game jars call all non-Microsoft private-world players "local".
+fn game_social_view(mut view:Value)->Vec<u8>{
+ if view["self"]["kind"]=="unbox"{view["self"]["kind"]=json!("local");}
+ if let Some(friends)=view["friends"].as_array_mut(){for f in friends{if f["kind"]=="unbox"{f["kind"]=json!("local");}}}
+ serde_json::to_vec(&view).unwrap()
+}
 async fn sync_inner(rt: &Runtime) -> Result<Value, String> {
     let url = endpoint(rt)?;
     let a = account(rt).await?;
@@ -337,7 +352,7 @@ async fn sync_inner(rt: &Runtime) -> Result<Value, String> {
         };
         atomic(
             &g.join("unbox-social-view.json"),
-            &serde_json::to_vec(&game_view).unwrap(),
+            &game_social_view(game_view),
         )?
     }
     Ok(result)
@@ -419,21 +434,21 @@ async fn poll_invites(rt:&Runtime)->Result<(),String> {
     s.view["joining"]=world["joining"].clone();s.view["gameError"]=world["error"].clone();s.view["updated"]=json!(now());
     let view=s.view.clone();drop(s);
     write_fps_worlds(rt,&view,&a);
-    if let Some(g)=game(rt){if !world.is_null(){atomic(&g.join("unbox-social-view.json"),&serde_json::to_vec(&view).unwrap())?;}}
+    if let Some(g)=game(rt){if !world.is_null(){atomic(&g.join("unbox-social-view.json"),&game_social_view(view))?;}}
     Ok(())
 }
 async fn assets_inner(rt: &Runtime, account_id: &str, op: &str, value: &str) -> Result<Value, String> {
     let io = rt.social.lock().await.io.clone();
     let _io = io.lock().await;
     let initial = account(rt).await?;
-    if initial["accountId"] != account_id || initial["type"] != "microsoft" {
+    if initial["accountId"] != account_id || !matches!(initial["type"].as_str(),Some("microsoft"|"unbox")) {
         return Err("Sign in with your verified Minecraft account to use assets".into());
     }
     sync_inner(rt).await?;
     // Pin the selected account while spending a one-time code. Account switches use this lock too.
     let _auth = rt.auth.lock().await;
     let a = auth::restore_account(rt, &Value::Null)?;
-    if a["accountId"] != account_id || a["type"] != "microsoft" {
+    if a["accountId"] != account_id || !matches!(a["type"].as_str(),Some("microsoft"|"unbox")) {
         return Err("Account changed. Please try again.".into());
     }
     let (path, body) = match op {
@@ -632,7 +647,7 @@ pub fn start(rt: Runtime) {
                     if let Some(g) = game(&rt) {
                         let _ = atomic(
                             &g.join("unbox-social-view.json"),
-                            &serde_json::to_vec(&s.view).unwrap(),
+                            &game_social_view(s.view.clone()),
                         );
                     }
                 }
@@ -733,4 +748,19 @@ pub(crate) async fn collaboration_blob(rt:&Runtime,hash:&str,upload:Option<&std:
  if !response.status().is_success(){let v:Value=response.json().await.unwrap_or(json!({}));return Err(v["error"].as_str().unwrap_or("Shared mod transfer failed").to_owned())}
  if let Some(path)=destination{if let Some(parent)=path.parent(){tokio::fs::create_dir_all(parent).await.map_err(|e|e.to_string())?;}let temp=path.with_extension("part");let result=async{let mut file=tokio::fs::File::create(&temp).await.map_err(|e|e.to_string())?;let mut stream=response.bytes_stream();let mut size=0;use futures_util::StreamExt;while let Some(bytes)=stream.next().await{let bytes=bytes.map_err(|e|e.to_string())?;size+=bytes.len();if size>64*1024*1024{return Err("Shared mod is too large".to_string())}file.write_all(&bytes).await.map_err(|e|e.to_string())?;}file.flush().await.map_err(|e|e.to_string())?;drop(file);if crate::catalog::hash(&temp)?!=hash{return Err("Shared mod checksum failed".into())}tokio::fs::rename(&temp,path).await.map_err(|e|e.to_string())?;Ok(())}.await;if result.is_err(){let _=tokio::fs::remove_file(temp).await;}result?;}
  if key(&account(rt).await?)!=key(&a){return Err("Account changed; retry".into())}Ok(())
+}
+
+/// World blocks use the same authenticated account as world metadata, never the webview.
+pub(crate) async fn world_block(rt:&Runtime,world:&str,digest:&str,device:&str,epoch:i64,upload:Option<Vec<u8>>)->Result<Vec<u8>,String>{
+    static HTTP:std::sync::OnceLock<reqwest::Client>=std::sync::OnceLock::new();
+    let client=HTTP.get_or_init(||reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(90)).redirect(reqwest::redirect::Policy::none()).build().unwrap());
+    let a=account(rt).await?;
+    let identity=account_identity(&a)?;
+    let url=format!("{}/v1/shared-worlds/block/{world}/{digest}",endpoint(rt)?);
+    let request=if let Some(bytes)=upload{client.put(url).header("X-Unbox-Device",device).header("X-Unbox-Epoch",epoch).body(bytes)}else{client.get(url)};
+    let response=request.bearer_auth(identity.token).send().await.map_err(|e|e.to_string())?;
+    if !response.status().is_success(){let code=response.status();let v:Value=response.json().await.unwrap_or_default();return Err(format!("World transfer ({code}): {}",v["error"].as_str().unwrap_or("unavailable")))}
+    let bytes=response.bytes().await.map_err(|e|e.to_string())?;
+    if key(&account(rt).await?)!=key(&a){return Err("Account changed".into())}
+    Ok(bytes.to_vec())
 }

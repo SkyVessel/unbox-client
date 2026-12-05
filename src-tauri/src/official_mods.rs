@@ -97,7 +97,7 @@ fn state_file(game: &Path, p: &Value) -> PathBuf {
     ))
 }
 pub fn removed(game: &Path, p: &Value) -> Result<Removed, String> {
-    if p["partyGuest"] == true && p["removedOfficialMods"].is_array() {
+    if (p["partyGuest"] == true || p["sharedWorldId"].is_string()) && p["removedOfficialMods"].is_array() {
         return serde_json::from_value(p["removedOfficialMods"].clone())
             .map_err(|_| "Invalid Party mod selection".into());
     }
@@ -114,11 +114,11 @@ pub fn key(e: &Value) -> &str {
 pub fn keep(e: &Value, excluded: &Removed) -> bool {
     !excluded.contains(key(e))
 }
-fn filename(e: &Value) -> &str {
+pub(crate) fn filename(e: &Value) -> &str {
     e["filename"].as_str().or(e["path"].as_str()).unwrap_or("")
 }
 fn info(e: &Value) -> &'static Value {
-    &INDEX[e["sha1"].as_str().unwrap_or("")]
+    &INDEX[e["metadataSha1"].as_str().or(e["sha1"].as_str()).unwrap_or("")]
 }
 fn title(e: &Value) -> &str {
     info(e)["title"]
@@ -135,7 +135,9 @@ fn pack(p: &Value) -> Result<Vec<Value>, String> {
         return Ok(vec![]);
     }
     let mut entries = if p["version"] == "1.8.9" && p["loader"] == "forge" {
-        crate::unpvp::performance_entries()?
+        let mut entries=crate::unpvp::performance_entries()?;
+        if crate::unpvp::clean_test(p){entries.retain(|e|e["slug"]!="unbox-capes")}
+        entries
     } else {
         catalog::bundled(p)?
     };

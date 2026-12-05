@@ -30,6 +30,8 @@ struct Manifest {
     mode: String,
     #[serde(default, skip_serializing_if="std::collections::BTreeSet::is_empty")]
     removed_official: crate::official_mods::Removed,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    fabric_api: Option<String>,
     files: Vec<Entry>,
 }
 fn folder(kind: &str) -> Result<&'static str, String> {
@@ -55,13 +57,14 @@ fn valid_hash(s: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 fn profile(m: &Manifest, id: &str) -> Value {
-    json!({"id":id,"name":m.name,"version":m.version,"loader":m.loader,"channel":m.channel,"loaderVersion":m.pin,"icon":"grass_block","partyGuest":true,"launchMode":m.mode,"removedOfficialMods":m.removed_official})
+    json!({"id":id,"name":m.name,"version":m.version,"loader":m.loader,"channel":m.channel,"loaderVersion":m.pin,"icon":"grass_block","partyGuest":true,"partyFabricApi":m.fabric_api,"launchMode":m.mode,"removedOfficialMods":m.removed_official})
 }
 fn validate(m: &Manifest) -> Result<(), String> {
     let p = profile(m, "");
     if m.name.is_empty()
         || m.name.len() > 192
         || m.removed_official.len()>512 || m.removed_official.iter().any(|s|s.len()>128 || !s.is_ascii())
+        || m.fabric_api.as_deref().is_some_and(|id|m.loader!="fabric" || catalog::identifier(id).is_err())
         || m.files.len() > 512
         || !(crate::versions::profile_supported(&m.version, &m.loader, &m.channel)
             || crate::game_catalog::own_profile(&p))
@@ -157,6 +160,7 @@ fn scan_profile(rt: &Runtime, id: &str, last: &mut Offered) -> Result<Manifest, 
         pin: p["loaderVersion"].as_str().map(String::from),
         mode: launch_modes::selected(&p).into(),
         removed_official: crate::official_mods::removed(&game,&p)?,
+        fabric_api: p["fabricApi"]["id"].as_str().map(str::to_owned),
         files: entries,
     };
     validate(&m)?;

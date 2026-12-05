@@ -1,0 +1,12 @@
+{
+  "name": "unbox-cape-sync",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-08",
+  "workers_dev": true,
+  "preview_urls": false,
+  "services": [{"binding":"FRIENDS","service":"unbox-client-friends"}],
+  "assets": {"directory": "./downloads"},
+  "observability": {"enabled": false},
+  "d1_databases": [{"binding":"DB","database_name":"unbox-cape-studio","database_id":"be79b65a-44b2-487e-94c3-d8a6f303abf3"}],
+  "ratelimits": [{"name":"UPLOAD_LIMIT","namespace_id":"19321","simple":{"limit":12,"period":60}}]
+}

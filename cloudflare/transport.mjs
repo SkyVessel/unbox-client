@@ -8,10 +8,10 @@ export function candidate(c){
  else {const a=h.split('.');if(a.length!==4||a.some(n=>!/^\d{1,3}$/.test(n)||+n>255||String(+n)!==n)||+a[0]===0||+a[0]===10||+a[0]===127||+a[0]>=224||(+a[0]===169&&+a[1]===254)||(+a[0]===192&&+a[1]===168)||(+a[0]===172&&+a[1]>=16&&+a[1]<=31))throw Error('Invalid transport IPv4');}
  return {kind:c.kind,host:h,port:c.port,slot:c.slot,range:c.range};
 }
-export async function exchange(db,me,b,now,mutual){
+export async function exchange(db,me,b,now,inviteAllowed){
  if(!uuid(b.id)||!uuid(b.attempt)||!['host','guest'].includes(b.side)||!Array.isArray(b.offer?.candidates)||b.offer.candidates.length>8)throw Error('Invalid transport offer');
  const i=await db.prepare('SELECT sender,receiver,room FROM invites WHERE id=? AND expires>?').bind(b.id,now).first();
- if(!i||(b.side==='host'?i.sender:i.receiver)!==me.id||!await mutual(b.side==='host'?i.receiver:i.sender))return {error:'Invitation expired',status:404};
+ if(!i||(b.side==='host'?i.sender:i.receiver)!==me.id||!await inviteAllowed(i.sender,i.receiver,JSON.parse(i.room).id))return {error:'Invitation expired',status:404};
  const room=JSON.parse(i.room);if(room.network!==transportVersion)return {error:'Transport unavailable',status:409};
  const offer={candidates:b.offer.candidates.map(candidate)};
  if(b.side==='guest'){
