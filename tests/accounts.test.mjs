@@ -54,6 +54,8 @@ test('one-to-one linking shares friends, paid asset grants and the private wardr
   db.sql.prepare('INSERT INTO collaborative_profiles(id,owner,members,snapshot,updated) VALUES(?,?,?,?,?)').run('test-profile',ms1.id,JSON.stringify([ms1.id,friend.id]),'{}',at);
   db.sql.prepare('INSERT INTO shared_worlds(id,name,owner,owner_uuid,environment) VALUES(?,?,?,?,?)').run('owned-world','Home',ms1.id,ms1.uuid,'pack');
   db.sql.prepare('INSERT INTO shared_world_members VALUES(?,?,1)').run('owned-world',ms1.id);
+  const worn=await (await send(db,'wardrobe/wear',{kind:'cape',width:64,height:32,name:'Before linking',pixels:Buffer.alloc(64*32*4,32).toString('base64')},token1)).json();
+  assert.ok(worn.id.startsWith('worn:'));
   assert.equal((await accountAction(db,'link',{session:cloud.token},other)).status,403);
   assert.equal((await accountAction(db,'link',{session:cloud.token},token1)).status,200);
   assert.equal((await accountAction(db,'link',{session:cloud.token},token1)).status,200);
@@ -65,6 +67,7 @@ test('one-to-one linking shares friends, paid asset grants and the private wardr
   for(const [identity,token,uuid] of [[ms1,token1,ms1.uuid],[asUnbox(cloud),cloud.token,p.uuid]]){
    const access=await signedInPerson(db,await hash(token),Date.now());assert.equal(access.id,p.id);assert.equal(access.sourceId,ms1.id);
    const view=await (await send(db,'sync',identity,token)).json();assert.equal(view.self.id,p.id);assert.equal(view.self.accountId,cloud.id);assert.equal(view.self.uuid,uuid);assert.equal(view.friends.length,1);assert.equal(view.friends[0].accepted,1);assert.equal(view.assets.items[0].id,'original');
+   const wardrobe=await (await send(db,'wardrobe/list',{},token)).json();assert.equal(wardrobe.equipped,worn.id);assert.equal(wardrobe.items.length,1);
    const assets=await (await send(db,'assets',{},token)).json();assert.equal(assets.items[0].id,'original');
   }
   const again=await (await accountAction(db,'login',{email:'first@example.org',password})).json();assert.equal(again.account.microsoftUuid,ms1.uuid);

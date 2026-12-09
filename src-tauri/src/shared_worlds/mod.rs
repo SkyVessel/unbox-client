@@ -52,6 +52,7 @@ fn device(rt: &Runtime) -> Result<String> {
 }
 async fn api(rt: &Runtime, op: &str, mut b: Value) -> Result<Value> {
     b["device"] = json!(device(rt)?);
+    b["addressFormat"] = json!(2);
     social::collaboration_request(rt, &format!("shared-worlds/{op}"), b).await
 }
 fn pack_identity(rt: &Runtime, profile: &str) -> Result<(String, Value)> {
@@ -458,14 +459,14 @@ async fn download_candidate(rt: &Runtime, s: &Session, w: &Value) -> Result<()> 
     }
     Ok(())
 }
-async fn play_loop(rt: &Runtime, app: tauri::AppHandle, live: &Shared) -> Result<()> {
+async fn play_loop(rt: &Runtime, app: Option<tauri::AppHandle>, live: &Shared) -> Result<()> {
     let s = live.lock().unwrap().session.clone();
     let (tx, mut rx) = tokio::sync::watch::channel(Value::Null);
     tokio::spawn(pulse(rt.clone(), live.clone(), tx));
     let root = profile_worlds::saves(rt, &s.profile)?;
     let mut loaded_epoch = -1;
     let mut folder = String::new();
-    let mut launched = false;
+    let mut launched = app.is_none();
     let mut processed = String::new();
     let mut saved_head = Value::Null;
     let mut route = String::new();
@@ -487,9 +488,12 @@ async fn play_loop(rt: &Runtime, app: tauri::AppHandle, live: &Shared) -> Result
         }
         let epoch = w["epoch"].as_i64().unwrap_or(0);
         let host = w["device"] == s.device && w["phase"] == "open";
-        let mut control = json!({"session":s.directory,"environment":s.environment,"allowCheckpoint":s.stock,"world":s.world,"epoch":epoch,"ownerUuid":w["ownerUuid"],"hostId":w["host"],"selfId":w["self"],"members":w["members"],"room":w["route"]["room"],"leaseUntil":w["until"],"role":"wait","status":"Switching host…","stop":stopping});
+        let mut control = json!({"session":s.directory,"environment":s.environment,"allowCheckpoint":s.stock,"world":s.world,"epoch":epoch,"ownerUuid":w["ownerUuid"],"hostId":w["host"],"address":w["address"],"selfId":w["self"],"members":w["members"],"room":w["route"]["room"],"leaseUntil":w["until"],"role":"wait","status":"Switching host…","stop":stopping});
         if w["phase"] == "sleep" {
             control["status"] = json!("Waiting for an available host");
+        }
+        if w["phase"] == "recovery" {
+            control["status"] = json!("Waiting for the world owner to confirm a recovery point");
         }
         if host && loaded_epoch == epoch {
             control["role"] = json!("host");
@@ -506,7 +510,11 @@ async fn play_loop(rt: &Runtime, app: tauri::AppHandle, live: &Shared) -> Result
                 "Recovery required",
                 json!({"saved":w["saved"],"opened":w["opened"]}),
             );
-            break;
+            if stopping || w["device"] == s.device || (launched && rt.job.lock().unwrap()["busy"] != true) {
+                break;
+            }
+            rx.changed().await.map_err(err)?;
+            continue;
         }
         if host && loaded_epoch != epoch {
             report(live, "Restoring world…", w["saved"].clone());
@@ -581,7 +589,7 @@ async fn play_loop(rt: &Runtime, app: tauri::AppHandle, live: &Shared) -> Result
             let memory = state["settings"]["memory"].as_u64().unwrap_or(4096) as u32;
             crate::launch_profile_session(
                 rt.clone(),
-                app.clone(),
+                app.clone().ok_or("Attached game closed")?,
                 s.profile.clone(),
                 "UnboxPlayer".into(),
                 memory,
@@ -595,16 +603,17 @@ async fn play_loop(rt: &Runtime, app: tauri::AppHandle, live: &Shared) -> Result
             let game_room: Value = load(&s.directory.join("room.json")).unwrap_or_default();
             if game_room["world"] == s.world && game_room["epoch"] == epoch {
                 if let Some(room) = game_room["room"].as_str() {
-                    if room != route {
+                    let key = format!("{}/{}", room, game_room["relay"].as_str().unwrap_or(""));
+                    if key != route {
                         if api(
                             rt,
                             "route",
-                            json!({"world":s.world,"epoch":epoch,"room":room}),
+                            json!({"world":s.world,"epoch":epoch,"room":room,"relay":game_room["relay"]}),
                         )
                         .await
                         .is_ok()
                         {
-                            route = room.to_owned();
+                            route = key;
                         }
                     }
                 }
@@ -855,6 +864,10 @@ pub async fn shared_world(
         for w in value["worlds"].as_array_mut().into_iter().flatten() {
             if let Some(world) = w["id"].as_str().map(str::to_owned) {
                 let dir = place(rt, &world);
+                if let Ok(source) = load::<Value>(&dir.join("source.json")) {
+                    if source["profile"] == profile && source["scope"] == scope {w["sourceFolder"] = source["folder"].clone();}
+                }
+                w["allowHost"] = json!(load::<String>(&dir.join("host-consent.json")).ok().as_ref() == Some(&scope));
                 let queue = pending(rt, &world);
                 let record = host_record(rt, &world, &scope);
                 let own =
@@ -962,7 +975,7 @@ pub async fn shared_world(
         let scope = social::collaboration_scope(rt).await?;
         let reference = crate::profile_dir(rt, profile)?
             .join(".unbox-share-attempts")
-            .join(snapshot::digest(format!("{scope}/{name}/{env}").as_bytes()));
+            .join(snapshot::digest(format!("{scope}/{name}").as_bytes()));
         let world = if let Ok(prior) = load::<String>(&reference) {
             id(&prior)?;
             prior
@@ -971,9 +984,9 @@ pub async fn shared_world(
             save(&reference, &w)?;
             w
         };
+        save(&place(rt,&world).join("source.json"), &json!({"profile":profile,"scope":scope,"folder":name}))?;
         if let Ok(initial) = load::<Value>(&place(rt, &world).join("initial-commit.json")) {
-            let _ = fs::remove_file(reference);
-            return Ok(initial);
+            return Ok(json!({"world":world,"head":initial["head"]}));
         }
         save(&place(rt, &world).join("save-scope.json"), &scope)?;
         let p = match pending(rt, &world)
@@ -990,8 +1003,7 @@ pub async fn shared_world(
         )
         .await?;
         let result = upload(rt, &p).await?;
-        let _ = fs::remove_file(reference);
-        return Ok(result);
+        return Ok(json!({"world":world,"head":result["head"]}));
     }
     let world = id(field(&args, "world")?)?.to_owned();
     match op.as_str() {
@@ -1002,6 +1014,18 @@ pub async fn shared_world(
                 json!({"world":world,"person":args["person"],"canHost":args["canHost"]}),
             )
             .await
+        }
+        "deviceHost" => {
+            let scope = social::collaboration_scope(rt).await?;
+            let allowed = args["willing"].as_bool().ok_or("Choose a hosting preference")?;
+            save(&place(rt, &world).join("host-consent.json"), &allowed.then_some(scope))?;
+            Ok(json!({"allowHost":allowed}))
+        }
+        "enable-address" => {
+            if rt.job.lock().unwrap()["busy"] == true {return Err("Close the current game before enabling Coreless".into());}
+            let result=api(rt,"enable-address",json!({"world":world})).await?;
+            start_session(rt,Some(app),profile,world,Some(true),None).await?;
+            Ok(result)
         }
         "members" => api(rt, "members", json!({"world":world})).await,
         "removeMember" => {
@@ -1079,52 +1103,128 @@ pub async fn shared_world(
             if rt.job.lock().unwrap()["busy"] == true {
                 return Err("Close the current game before joining a shared world".into());
             }
-            let (profile, env, stock, scope) = playback_profile(rt, profile, &world).await?;
-            let dir = place(rt, &world)
-                .join("sessions")
-                .join(Uuid::new_v4().to_string());
-            let s = Session {
-                world: world.clone(),
-                profile: profile.to_owned(),
-                environment: env,
-                scope,
-                device: device(rt)?,
-                willing: args["willing"] == true,
-                stock,
-                directory: dir.clone(),
-            };
-            let l = Arc::new(Mutex::new(Live {
-                session: s.clone(),
-                report: json!({"status":"Preparing…"}),
-                stop: false,
-            }));
-            {
-                let mut slot = active().lock().unwrap();
-                if slot.is_some() {
-                    return Err("Another shared world session is active".into());
-                }
-                *slot = Some(l.clone());
-            }
-            let rt = rt.clone();
-            tokio::spawn(async move {
-                let result = play_loop(&rt, app, &l).await;
-                if let Err(e) = result {
-                    if let Ok(control) = load::<Value>(&s.directory.join("control.json")) {
-                        if let Some(epoch) = control["epoch"].as_i64() {
-                            let _ = api(&rt, "abort", json!({"world":world,"epoch":epoch})).await;
-                        }
-                    }
-                    report(&l, "Shared world paused", json!(e));
-                }
-                let last = l.lock().unwrap().report.clone();
-                let _ = save(&place(&rt, &world).join("last.json"), &last);
-                let _ = api(&rt, "leave", json!({"world":world})).await;
-                active().lock().unwrap().take();
-            });
+            start_session(rt,Some(app),profile,world,Some(args["willing"]==true),None).await?;
             Ok(Value::Null)
         }
         _ => Err("Unknown shared world action".into()),
     }
+}
+
+pub(crate) async fn join_address(rt: &Runtime, address: &str, game: &Path) -> Result<Value> {
+    let (world, nonce) = address.split_once('/').ok_or("Invalid world address")?;
+    id(nonce)?;
+    let lookup = if let Some(number) = world.strip_prefix("w") {
+        json!({"number":number.parse::<u64>().map_err(err)?})
+    } else {
+        json!({"world":id(world)?})
+    };
+    let route = api(rt, "resolve-address", lookup).await?;
+    let world = id(field(&route, "world")?)?.to_owned();
+    if route["phase"] == "recovery" {
+        return Err("The owner must review recovery in Worlds".into());
+    }
+    if route["phase"] == "sleep" {
+        let scope = social::collaboration_scope(rt).await?;
+        let allowed = load::<String>(&place(rt, &world).join("host-consent.json")).ok();
+        if route["canHost"] != true || allowed.as_ref() != Some(&scope) {
+            return Err("World is asleep. An authorized member can enable Allow this device to host in Worlds and join again.".into());
+        }
+    }
+    let job = rt.job.lock().unwrap().clone();
+    let profile = field(&job, "profileId")?;
+    if job["stage"] != "Playing" {
+        return Err("Game session ended".into());
+    }
+    start_session(rt, None, profile, world, None, Some((game, nonce))).await?;
+    Ok(json!({"ok":true}))
+}
+async fn start_session(
+    rt: &Runtime,
+    app: Option<tauri::AppHandle>,
+    profile: &str,
+    world: String,
+    willing: Option<bool>,
+    attached: Option<(&Path, &str)>,
+) -> Result<()> {
+    let scope = social::collaboration_scope(rt).await?;
+    let (profile, env, stock, scope) = if attached.is_some() {
+        let data = api(rt, "list", json!({})).await?;
+        let row = data["worlds"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|r| r["id"] == world))
+            .ok_or("World membership required")?;
+        let (env, _) = pack_identity(rt, profile)?;
+        if row["environment"] != env
+            || !crate::collaboration::pending(rt, &scope, &row["pack"]["addons"]).is_empty()
+        {
+            return Err(
+                "Open this world in Worlds to review and prepare its matching profile".into(),
+            );
+        }
+        (
+            profile.to_owned(),
+            env,
+            row["pack"]["custom"] != true,
+            scope,
+        )
+    } else {
+        playback_profile(rt, profile, &world).await?
+    };
+    let consent = place(rt, &world).join("host-consent.json");
+    let willing = if let Some(allowed) = willing {
+        save(&consent, &if allowed { Some(&scope) } else { None })?;
+        allowed
+    } else {
+        load::<String>(&consent).ok().as_ref() == Some(&scope)
+    };
+    let dir = place(rt, &world)
+        .join("sessions")
+        .join(Uuid::new_v4().to_string());
+    let s = Session {
+        world: world.clone(),
+        profile: profile.to_owned(),
+        environment: env,
+        scope,
+        device: device(rt)?,
+        willing,
+        stock,
+        directory: dir.clone(),
+    };
+    let l = Arc::new(Mutex::new(Live {
+        session: s.clone(),
+        report: json!({"status":"Preparing…"}),
+        stop: false,
+    }));
+    {
+        let mut slot = active().lock().unwrap();
+        if slot.is_some() {
+            return Err("Another shared world session is active".into());
+        }
+        if let Some((game, nonce)) = attached {
+            save(
+                &game.join("unbox-coreless-session.json"),
+                &json!({"nonce":nonce,"directory":dir}),
+            )?;
+        }
+        *slot = Some(l.clone());
+    }
+    let rt = rt.clone();
+    tokio::spawn(async move {
+        let result = play_loop(&rt, app, &l).await;
+        if let Err(e) = result {
+            if let Ok(control) = load::<Value>(&s.directory.join("control.json")) {
+                if let Some(epoch) = control["epoch"].as_i64() {
+                    let _ = api(&rt, "abort", json!({"world":world,"epoch":epoch})).await;
+                }
+            }
+            report(&l, "Shared world paused", json!(e));
+        }
+        let last = l.lock().unwrap().report.clone();
+        let _ = save(&place(&rt, &world).join("last.json"), &last);
+        let _ = api(&rt, "leave", json!({"world":world})).await;
+        active().lock().unwrap().take();
+    });
+    Ok(())
 }
 
 #[cfg(test)]

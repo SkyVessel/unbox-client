@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as tmp:
         replacements = {p.relative_to(out).as_posix():p.read_bytes() for p in out.rglob('*.class')}
         with ZipFile(jar) as old, ZipFile(jar.with_suffix('.part'),'w') as new:
             config = json.loads(old.read('unbox.mixins.json'))
-            config['client'] = [x for x in config['client'] if x not in mixins] + mixins
+            config['client'] = [x for x in config['client'] if x not in mixins and x!='PrivateConnectionGateMixin'] + mixins
             replacements['unbox.mixins.json'] = json.dumps(config,separators=(',',':')).encode()
             for info in old.infolist():
                 if info.filename not in replacements:

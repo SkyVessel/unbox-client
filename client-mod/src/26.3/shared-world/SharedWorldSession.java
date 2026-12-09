@@ -21,7 +21,7 @@ import java.util.*;
 public final class SharedWorldSession {
     private static final Logger LOG = LoggerFactory.getLogger("Unbox/SharedWorld");
     private static final String OPTION = System.getProperty("unbox.sharedWorld", "");
-    private static final Path SESSION = OPTION.isBlank() ? null : Path.of(OPTION);
+    private static volatile Path SESSION = OPTION.isBlank() ? null : Path.of(OPTION);
     private static volatile JsonObject control = new JsonObject();
     private static volatile Host host;
     private static volatile Set<UUID> allowedMembers=Set.of();
@@ -71,6 +71,48 @@ public final class SharedWorldSession {
         } finally { Files.deleteIfExists(tmp); }
     }
     public static boolean isMember(UUID id) { return allowedMembers.contains(id); }
+    private static String attachNonce="";
+    private static net.minecraft.client.gui.screens.Screen beforeAttach;
+    private static long attachDeadline;
+    public static String corelessId(net.minecraft.client.multiplayer.resolver.ServerAddress address) {
+        String host=address.getHost().toLowerCase(java.util.Locale.ROOT);
+        if (address.getPort() != 25565) return "";
+        String local = ".coreless.localhost";
+        if (host.endsWith(local)) {
+            String code = host.substring(0, host.length() - local.length());
+            return code.matches("w[1-9][0-9]{0,15}") ? code : "";
+        }
+        String suffix=".coreless.invalid";
+        if(!host.endsWith(suffix))return "";
+        String id=host.substring(0,host.length()-suffix.length());
+        try{return UUID.fromString(id).toString().equals(id)?id:"";}catch(IllegalArgumentException ex){return "";}
+    }
+    public static boolean connectAddress(net.minecraft.client.gui.screens.Screen parent, Minecraft mc, net.minecraft.client.multiplayer.resolver.ServerAddress address) {
+        String world=corelessId(address);
+        if(world.isEmpty())return false;
+        if(active() || !attachNonce.isEmpty())return true;
+        if(!"local".equals(System.getProperty("unbox.accountKind"))&&!mc.allowsMultiplayer())return false;
+        attachNonce=UUID.randomUUID().toString();beforeAttach=parent;attachDeadline=System.currentTimeMillis()+25000;
+        if(!SocialBridge.command("coreless-join",world+"/"+attachNonce)){
+            attachNonce="";
+            mc.gui.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->mc.gui.setScreen(parent),Component.literal("Coreless"),Component.literal(SocialBridge.message)));
+        }else mc.gui.setScreen(new GenericMessageScreen(Component.literal("Connecting to Coreless…")));
+        return true;
+    }
+    private static void attach(Minecraft mc,long now) {
+        if(attachNonce.isEmpty())return;
+        var pointer=Platform.gameDir().resolve("unbox-coreless-session.json");
+        try{
+            if(Files.isRegularFile(pointer)){
+                var data=JsonParser.parseString(Files.readString(pointer)).getAsJsonObject();
+                if(attachNonce.equals(value(data,"nonce"))){SESSION=Path.of(value(data,"directory"));attachNonce="";return;}
+            }
+        }catch(IOException ignored){}
+        if(now>attachDeadline || (!SocialBridge.commandPending() && !SocialBridge.commandSucceeded())){
+            attachNonce="";var previous=beforeAttach;
+            mc.gui.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->mc.gui.setScreen(previous),Component.literal("Could not join Coreless"),Component.literal(SocialBridge.message)));
+        }
+    }
     public static boolean active() { return SESSION!=null; }
     public static List<JsonObject> members() {
         var result=new ArrayList<JsonObject>();
@@ -165,9 +207,10 @@ public final class SharedWorldSession {
         LOG.info("Opening verified shared world for epoch {}",h.epoch);
         mc.createWorldOpenFlows().openWorld(folder,()->{h.failed=true;mc.stop();});
     }
-    public static void tick(Minecraft mc,JsonObject room) {
+    public static void tick(Minecraft mc,JsonObject room,String relay) {
         long now=System.currentTimeMillis();
-        if (SESSION==null || now<nextRead) return;
+        if (now<nextRead) return;
+        if(SESSION==null){attach(mc,now);if(SESSION==null){nextRead=now+250;return;}}
         nextRead=now+350;
         try {
             var c=read("control.json");
@@ -190,7 +233,7 @@ public final class SharedWorldSession {
                 try { if(Files.exists(SESSION.resolve("retry.json")) && Files.deleteIfExists(SESSION.resolve("retry.json"))) h.retryAfter=0; } catch(IOException ignored) {}
                 if (flag(c,"stop")) h.quit=true;
                 if (!(mc.gui.screen() instanceof GenericMessageScreen))
-                    mc.gui.setScreen(new GenericMessageScreen(Component.literal("World paused. "+h.failure+" Free disk space to retry.")));
+                    mc.gui.setScreen(new GenericMessageScreen(Component.literal("World paused. "+h.failure+" Retrying save automatically.")));
                 return;
             }
             if (mc.gui.overlay()!=null) return;
@@ -204,10 +247,10 @@ public final class SharedWorldSession {
             }
             if (server!=null) {
                 if (host==null || mc.level==null || mc.player==null || !lease(host)) return;
-                if (room!=null && !value(room,"id").equals(published)) {
+                if (room!=null && !(value(room,"id")+"/"+relay).equals(published)) {
                     var out=new JsonObject();
                     out.addProperty("world",host.world);out.addProperty("epoch",host.epoch);out.addProperty("room",value(room,"id"));
-                    write("room.json",out);published=value(room,"id");
+                    out.addProperty("relay",relay);write("room.json",out);published=value(room,"id")+"/"+relay;
                 }
                 if (now>=nextInvite && !SocialBridge.commandPending() && SocialBridge.flag(SocialBridge.view,"connected")) {
                     for (var m:members()) {
@@ -390,6 +433,28 @@ public final class SharedWorldSession {
     private static String reason(Exception e) {
         return e.getMessage()==null ? e.toString() : e.getMessage();
     }
+    private static final class CheckpointChanged extends IOException {
+        CheckpointChanged(Path file) { super(file.toString()); }
+    }
+
+    private static void copyWorldFile(Path source, Path target) throws IOException {
+        try {
+            // Directory enumeration on Windows can return older metadata than a direct file query.
+            var before = Files.readAttributes(source, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!before.isRegularFile()) throw new IOException("Unexpected world file type: " + source.getFileName());
+            Files.copy(source, target, LinkOption.NOFOLLOW_LINKS);
+            var after = Files.readAttributes(source, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!after.isRegularFile() || before.size() != after.size() || before.size() != Files.size(target)
+                    || !Objects.equals(before.fileKey(), after.fileKey())
+                    || !before.lastModifiedTime().equals(after.lastModifiedTime())) {
+                throw new CheckpointChanged(source);
+            }
+        } catch (NoSuchFileException ex) {
+            if (source.toString().equals(ex.getFile())) throw new CheckpointChanged(source);
+            throw ex;
+        }
+    }
+
     private static void copyCheckpoint(Host h) throws IOException {
         Path dest=SESSION.resolve("checkpoint-"+UUID.randomUUID());
         try {
@@ -399,14 +464,13 @@ public final class SharedWorldSession {
                     if (!dir.equals(h.path)) Files.createDirectory(dest.resolve(h.path.relativize(dir)));
                     return FileVisitResult.CONTINUE;
                 }
+                @Override public FileVisitResult visitFileFailed(Path file, IOException ex) throws IOException {
+                    if (ex instanceof NoSuchFileException && !file.equals(h.path)) throw new CheckpointChanged(file);
+                    throw ex;
+                }
                 @Override public FileVisitResult visitFile(Path file,BasicFileAttributes attrs) throws IOException {
-                    if (!attrs.isRegularFile()) throw new IOException("Unexpected world file type");
-                    if (!file.getFileName().toString().equals("session.lock")) {
-                        Files.copy(file,dest.resolve(h.path.relativize(file)));
-                        var current=Files.readAttributes(file,BasicFileAttributes.class);
-                        if (attrs.size()!=current.size() || !attrs.lastModifiedTime().equals(current.lastModifiedTime()))
-                            throw new IOException("A world file changed during its checkpoint.");
-                    }
+                    if (!file.getFileName().toString().equals("session.lock"))
+                        copyWorldFile(file, dest.resolve(h.path.relativize(file)));
                     return FileVisitResult.CONTINUE;
                 }
             });
@@ -416,8 +480,14 @@ public final class SharedWorldSession {
         } catch (IOException ex) {
             if (Files.isDirectory(dest)) try (var paths=Files.walk(dest)) {
                 for (Path p:paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
-            } catch (IOException cleanup) { ex.addSuppressed(cleanup); }
-            throw ex;
+            } catch (IOException cleanup) { cleanup.addSuppressed(ex); throw cleanup; }
+            if (ex instanceof CheckpointChanged) {
+                // The live save succeeded. Only this unpublished snapshot needs another attempt.
+                h.nextCheckpoint = System.currentTimeMillis() + 8000;
+                LOG.warn("Coreless checkpoint deferred: {} changed during copy; retrying", ex.getMessage());
+            } else {
+                throw ex;
+            }
         }
     }
 }

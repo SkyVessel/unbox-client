@@ -1,7 +1,8 @@
 import { faces, flatPlane, modelPlanes, pickPixel } from "./cape-view.js";
 import { setupPalette } from "./palette.js";
 import { setupGallery } from "./gallery.js";
-const $ = (id) => document.getElementById(id);
+export function mountStudio(root, {draftKey, initial, onSave, onExport}) {
+const $ = id => root.querySelector('#'+id);
 const canvas = $("drawing"),
   view = canvas.getContext("2d");
 const atlas = document.createElement("canvas"),
@@ -38,7 +39,7 @@ function icon(name) {
     '"/></svg>'
   );
 }
-document
+root
   .querySelectorAll("[data-icon]")
   .forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
 
@@ -113,7 +114,7 @@ function redo() {
 function save() {
   try {
     localStorage.setItem(
-      "unbox-cape-v1:"+location.hash.slice(1),
+      draftKey,
       JSON.stringify({ title, png: atlas.toDataURL() }),
     );
     $("draft").textContent = "Draft saved on this device";
@@ -330,7 +331,7 @@ const names = {
   mirror: "Horizontal symmetry (M)",
 };
 function toolState() {
-  for (const b of document.querySelector(".tools").children) {
+  for (const b of root.querySelector(".tools").children) {
     const t = b.dataset.tool;
     b.setAttribute("aria-pressed", t === "mirror" ? mirror : t === tool);
     b.title = t === "pan" && mode === "model" ? "Rotate (H)" : names[t];
@@ -351,7 +352,7 @@ for (const [t, label] of Object.entries(names)) {
   b.title = label;
   b.innerHTML = icon(t);
   b.onclick = () => selectTool(t);
-  document.querySelector(".tools").append(b);
+  root.querySelector(".tools").append(b);
 }
 for (let i = 1; i <= 16; i++) $("brush").add(new Option(i + " px", i));
 $("brush").onchange = (e) => {
@@ -553,15 +554,10 @@ $("blank").onclick = () => {
   refresh();
   save();
 };
-$("export").onclick = () =>
-  atlas.toBlob((blob) => {
-    if (!blob) return;
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = title.replace(/[^a-z0-9_-]/gi, "-") + "-cape.png";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
-  });
+$("export").onclick = async () => {
+  try { $("draft").textContent = await onExport(title,atlas.toDataURL()); }
+  catch(error){ $("draft").textContent = String(error); }
+};
 $("import").onclick = () => $("file").click();
 async function openPng(blob, name, restore = false) {
   if (!blob || blob.size > 2e6) throw Error("Choose a PNG under 2 MB");
@@ -604,7 +600,7 @@ $("file").onchange = async (e) => {
   }
 };
 
-document.addEventListener("keydown", (e) => {
+root.addEventListener("keydown", (e) => {
   if (
     $("editor").hidden ||
     /SELECT|INPUT|TEXTAREA/.test(e.target.tagName) ||
@@ -672,17 +668,13 @@ document.addEventListener("keydown", (e) => {
 });
 dimensions(1);
 switchView("outer");
-const editSwatch = setupPalette((c) => {
+const editSwatch = setupPalette($, (c) => {
   color = c;
   draw();
 });
-new ResizeObserver(resizePaper).observe($("sheet"));
-window.addEventListener("resize", resizePaper);
-setupGallery({
-  snapshot: () => ({
-    title,
-    pixels: ctx.getImageData(0, 0, atlas.width, atlas.height).data,
-  }),
+const observer = new ResizeObserver(resizePaper);
+observer.observe($("sheet"));
+setupGallery($, {
   open: (name, width, bytes) => {
     checkpoint();
     dimensions(width / 64);
@@ -697,31 +689,28 @@ setupGallery({
   },
   resize: resizePaper,
 });
-// The embedded editor sends artwork only to its owning launcher window.
-const launcherOrigin=location.origin==="null"?"*":location.origin;
-$("wardrobe-save").onclick=()=>{
-  if(window.parent===window)return;
-  $("wardrobe-save").disabled=true;
-  window.parent.postMessage({type:"unbox:cape-save",name:title,width:atlas.width,pixels:ctx.getImageData(0,0,atlas.width,atlas.height).data},launcherOrigin);
+$("wardrobe-save").onclick=async()=>{
+  const button=$("wardrobe-save"), status=$("draft");
+  button.disabled=true;
+  try {
+    await onSave(title,atlas.width,ctx.getImageData(0,0,atlas.width,atlas.height).data);
+    status.textContent="Saved on this device";
+  } catch(error){status.textContent=String(error)}
+  finally{button.disabled=false}
 };
-window.addEventListener("message",e=>{
-  if(e.source!==window.parent||e.origin!==location.origin)return;
-  if(e.data?.type==="unbox:cape-saved"){
-    $("wardrobe-save").disabled=false;$("draft").textContent=e.data.error||"Saved to your wardrobe";
-  }
-  if(e.data?.type==="unbox:cape-open"){
-    const {width,bytes,name}=e.data;
-    if(![64,128,256,512].includes(width)||bytes?.length!==width*width*2)return;
-    dimensions(width/64);ctx.putImageData(new ImageData(new Uint8ClampedArray(bytes),width,width/2),0,0);
-    title=name;$("project").value=name;switchView("outer");save();
-  }
-});
 async function restoreDraft(){
  try {
-   const data=JSON.parse(localStorage.getItem("unbox-cape-v1:"+location.hash.slice(1)));
+   const data=JSON.parse(localStorage.getItem(draftKey));
    if(!data?.png?.startsWith("data:image/png;base64,"))return;
    const bytes=Uint8Array.from(atob(data.png.split(",")[1]),c=>c.charCodeAt(0));
    await openPng(new Blob([bytes],{type:"image/png"}),String(data.title||"Untitled cape"),true);
  }catch{$("draft").textContent="Saved draft could not be opened";}
 }
-restoreDraft().finally(()=>window.parent.postMessage({type:"unbox:cape-ready"},launcherOrigin));
+if(initial){
+  dimensions(initial.width/64);
+  ctx.putImageData(new ImageData(initial.bytes,initial.width,initial.width/2),0,0);
+  title=initial.name;
+  refresh();
+} else void restoreDraft();
+return ()=>observer.disconnect();
+}

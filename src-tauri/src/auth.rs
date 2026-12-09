@@ -320,7 +320,7 @@ pub(crate) async fn apply_skin_bytes(
     Ok(v.snapshot(client_id(rt).ok().as_deref()))
 }
 pub(crate) fn account_snapshot(rt: &Runtime) -> Result<Value, String> {
-    let mut result=load_accounts(&rt)?.snapshot(client_id(rt).ok().as_deref());crate::skin_library::decorate(rt,&mut result["account"]);Ok(result)
+    Ok(snapshot(rt, &load_accounts(rt)?))
 }
 pub(crate) fn validate_local_skin(bytes: &[u8]) -> Result<(), String> {
     validate_png(bytes, "classic")?;

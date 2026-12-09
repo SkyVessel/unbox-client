@@ -14,7 +14,7 @@ const uuid=s=>typeof s==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9
 async function body(request){
  const reader=request.body?.getReader();if(!reader)return {};
  const path=new URL(request.url).pathname;
- const limit=path==='/v1/wardrobe/save'?710000:['/v1/mail/send','/v1/profiles/save','/v1/shared-worlds/create'].includes(path)?400000:98304;
+ const limit=['/v1/wardrobe/save','/v1/wardrobe/wear'].includes(path)?710000:['/v1/mail/send','/v1/profiles/save','/v1/shared-worlds/create'].includes(path)?400000:98304;
  let size=0,parts=[];
  while(true){const {done,value}=await reader.read();if(done)break;if((size+=value.length)>limit){await reader.cancel();throw Error('Request too large')}parts.push(value)}
  const bytes=new Uint8Array(size);let offset=0;for(const piece of parts){bytes.set(piece,offset);offset+=piece.length}
@@ -31,7 +31,7 @@ async function activeBadges(db,players,now){
 export function room(b){if(!b||!uuid(b.id)||typeof b.name!=='string'||b.name.length>80||!Number.isInteger(b.port)||b.port<1||b.port>65535||!Number.isInteger(b.probePort)||b.probePort<1||b.probePort>65535||!/^[a-f0-9]{64}$/.test(b.probeToken||''))throw Error('Invalid world invitation');if(!Array.isArray(b.lan)||b.lan.length>8||!b.lan.every(ip=>/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)&&ip.split('.').every(x=>+x<256)&&(ip.startsWith('10.')||ip.startsWith('192.168.')||(/^172\.(1[6-9]|2\d|3[01])\./.test(ip)))))throw Error('Invalid LAN addresses');if(b.relay&&!/^[a-z0-9.-]{1,200}\.e4mc\.link$/.test(b.relay))throw Error('Invalid relay');if(b.loader!==undefined&&!(b.minecraft==='1.8.9'?['forge']:b.minecraft==='1.20.1'?['fabric','forge','neoforge']:['26.1','26.1.2','26.3','1.21.11'].includes(b.minecraft)?['fabric','neoforge']:[]).includes(b.loader))throw Error('Unsupported world environment');return {...(b.channel==='beta'?{channel:'beta'}:{}),...(b.network===transportVersion?{network:transportVersion}:{}),...(b.loader?{loader:b.loader,minecraft:b.minecraft}:{}),id:b.id,name:b.name,port:b.port,probePort:b.probePort,probeToken:b.probeToken,lan:b.lan,relay:b.relay||null,protocol:b.protocol===2?2:1}}
 export default {
  async fetch(request,env){
-  if(new URL(request.url).pathname==='/health')return reply({service:'unbox-friends',launcherParty:1,messaging:1,profileSharing:1,configured:!!env.DB,version:2,accountAuth:"minecraft+unbox",unboxAccounts:2,emailVerification:false});
+  if(new URL(request.url).pathname==='/health')return reply({service:'unbox-friends',coreless:1,launcherParty:1,messaging:1,profileSharing:1,configured:!!env.DB,version:2,accountAuth:"minecraft+unbox",unboxAccounts:2,emailVerification:false});
   if(!env.DB)return reply({error:'Friends service is not connected'},503);
   const cape=/^\/v1\/equipped-capes\/([a-f0-9]{32})$/.exec(new URL(request.url).pathname);
   if(cape&&request.method==='GET')return equippedCape(env.DB,cape[1],request);
@@ -95,7 +95,10 @@ export default {
     const invites=await db.prepare('SELECT i.*,p.name AS senderName FROM invites i JOIN people p ON p.id=i.sender WHERE (i.receiver=? OR i.sender=?) AND i.expires>? ORDER BY i.expires DESC LIMIT 100').bind(me.id,me.id,now).all();
     const logos=await equippedLogos(db,[me.uuid,...badges,...friends.results.filter(f=>f.kind==='microsoft').map(f=>f.uuid)],now);
     const playerLogos=Object.fromEntries([me.uuid,...badges].filter(id=>logos[id]).map(id=>[id,logos[id]]));
-    return reply({protocol:2,inviteClaims:true,invitePolling:true,transport:transportVersion,self:me,playerLogos,assets:me.kind==='microsoft'||me.microsoftUuid?await ownership(db,me.microsoftUuid||me.uuid,now):{items:[],features:[],equipment:[]},badges,friends:friends.results.map(f=>({...f,kind:f.kind==='unbox'&&b.accountProtocol!==2?'local':f.kind,logo:f.kind==='microsoft'?logos[f.uuid]||null:null,online:now-f.seen<90000,direction:f.sender===me.id?'outgoing':'incoming'})),invites:invites.results.map(i=>({...i,room:JSON.parse(i.room)}))});
+    const corelessWorlds=b.coreless===1&&me.kind!=='local'?(await db.prepare(
+     "SELECT DISTINCT w.id,n.number,w.opened IS NULL starting, CASE WHEN w.phase='open' AND w.until_ms<=? THEN CASE WHEN w.opened IS NULL THEN 'sleep' ELSE 'recovery' END ELSE w.phase END phase FROM shared_world_members m JOIN coreless_worlds c ON c.world=m.world JOIN shared_worlds w ON w.id=c.world LEFT JOIN coreless_addresses n ON n.world=w.id WHERE m.person IN (?,?)"
+    ).bind(now,me.id,me.sourceId||me.id).all()).results:undefined;
+    return reply({corelessWorlds,protocol:2,inviteClaims:true,invitePolling:true,transport:transportVersion,self:me,playerLogos,assets:me.kind==='microsoft'||me.microsoftUuid?await ownership(db,me.microsoftUuid||me.uuid,now):{items:[],features:[],equipment:[]},badges,friends:friends.results.map(f=>({...f,kind:f.kind==='unbox'&&b.accountProtocol!==2?'local':f.kind,logo:f.kind==='microsoft'?logos[f.uuid]||null:null,online:now-f.seen<90000,direction:f.sender===me.id?'outgoing':'incoming'})),invites:invites.results.map(i=>({...i,room:JSON.parse(i.room)}))});
    }
    if(path==='/v1/friends/request'&&request.method==='POST'){
     if(!/^[A-F0-9]{12}$/.test(b.code||''))return reply({error:'Enter the 12-character friend code'},400);

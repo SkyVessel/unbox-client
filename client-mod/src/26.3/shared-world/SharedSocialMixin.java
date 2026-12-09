@@ -12,8 +12,9 @@ import java.util.List;
 @Mixin(value=SocialBridge.class,remap=false)
 abstract class SharedSocialMixin {
     @Shadow private static volatile JsonObject room;
+    @Shadow private static volatile String relay;
     @Inject(method="tick",at=@At("HEAD"))
-    private static void sharedTick(Minecraft mc,CallbackInfo ci) { SharedWorldSession.tick(mc,room); }
+    private static void sharedTick(Minecraft mc,CallbackInfo ci) { SharedWorldSession.tick(mc,room,relay); }
     @Redirect(method={"invite","lambda$tick$3"},at=@At(value="INVOKE",target="Ldev/unbox/client/SocialBridge;rows(Ljava/lang/String;)Ljava/util/List;"))
     private static List<JsonObject> sharedPeers(String key) { return SharedWorldSession.active()?SharedWorldSession.members():SocialBridge.rows(key); }
     @Inject(method="verifiedAccount",at=@At("HEAD"),cancellable=true)

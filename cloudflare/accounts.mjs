@@ -103,6 +103,10 @@ export async function manageAccount(db,path,me,b,tokenHash,now){
  // if either existing edge was accepted, including requests stored in reverse order.
  try{await db.batch([
   db.prepare('INSERT INTO unbox_microsoft_links(person_id,microsoft_uuid,microsoft_person_id) VALUES(?,?,?)').bind(to,me.uuid,from),
+  db.prepare('INSERT OR IGNORE INTO wardrobe_equipment(owner,cape) SELECT ?,cape FROM wardrobe_equipment WHERE owner=?').bind(to,from),
+  db.prepare("INSERT OR IGNORE INTO wardrobe_items(owner,id,kind,name,model,width,height,preview,atlas,created) SELECT ?,id,kind,name,model,width,height,preview,atlas,created FROM wardrobe_items WHERE owner=? AND (id NOT LIKE 'worn:%' OR id=(SELECT cape FROM wardrobe_equipment WHERE owner=?))").bind(to,from,to),
+  db.prepare('DELETE FROM wardrobe_items WHERE owner=?').bind(from),
+  db.prepare('DELETE FROM wardrobe_equipment WHERE owner=?').bind(from),
   ...mergeSocial(db,from,to),
  ])}catch(err){if(/constraint/i.test(String(err.cause||err)))return json({error:'Account link conflicts with an existing identity or record.'},409);throw err}
  return json({ok:true});

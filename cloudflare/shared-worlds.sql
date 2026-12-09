@@ -25,3 +25,10 @@ CREATE TABLE IF NOT EXISTS shared_world_checks (
 CREATE TABLE IF NOT EXISTS shared_world_links (
  world TEXT NOT NULL, device TEXT NOT NULL, epoch INTEGER NOT NULL, PRIMARY KEY(world,device)
 );
+CREATE TABLE IF NOT EXISTS coreless_worlds (
+ world TEXT PRIMARY KEY REFERENCES shared_worlds(id)
+);
+CREATE TABLE IF NOT EXISTS coreless_addresses (
+ number INTEGER PRIMARY KEY AUTOINCREMENT, world TEXT NOT NULL UNIQUE REFERENCES coreless_worlds(world)
+);
+INSERT OR IGNORE INTO coreless_addresses(world) SELECT world FROM coreless_worlds ORDER BY world;

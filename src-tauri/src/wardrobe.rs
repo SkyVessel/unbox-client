@@ -6,9 +6,8 @@ use tauri::Manager;
 
 #[tauri::command]
 pub async fn wardrobe(rt: tauri::State<'_,Runtime>, op: String, args: Value, account_id: String) -> Result<Value,String> {
-    if !matches!(op.as_str(),"list"|"save"|"read"|"equip"|"remove") { return Err("Unknown wardrobe action".into()); }
-    if auth::restore_account(&rt,&Value::Null)?["accountId"] != account_id { return Err("Selected account changed".into()); }
-    social::collaboration_request(&rt,&format!("wardrobe/{op}"),args).await
+    if !matches!(op.as_str(),"list"|"read"|"equip"|"remove"|"wear") { return Err("Unknown wardrobe action".into()); }
+    social::wardrobe_request(&rt,&account_id,&format!("wardrobe/{op}"),args).await
 }
 
 fn valid_uuid(id:&str)->bool { id.len()==32 && id.bytes().all(|c|c.is_ascii_hexdigit()) }
@@ -63,4 +62,13 @@ pub(crate) fn download_file(app:&tauri::AppHandle,name:&str,bytes:&[u8])->Result
             Err(e)=>return Err(e.to_string()),
         }
     }
+}
+
+#[tauri::command]
+pub fn export_cape(app:tauri::AppHandle,name:String,png:String)->Result<Value,String>{
+    if png.len()>2_000_000{return Err("Cape PNG is too large".into())}
+    let bytes=STANDARD.decode(png).map_err(|_|"Invalid cape PNG")?;
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n"){return Err("Invalid cape PNG".into())}
+    let stem:String=name.chars().take(60).map(|c|if c.is_ascii_alphanumeric()||c=='-'{c}else{'_'}).collect();
+    download_file(&app,&format!("Unbox-{stem}-cape.png"),&bytes)
 }

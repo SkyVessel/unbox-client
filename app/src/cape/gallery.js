@@ -1,4 +1,3 @@
-const $ = (id) => document.getElementById(id);
 const endpoint =
   "https://unbox-cape-sync.printoria-studio.workers.dev/v1/gallery";
 async function api(url, options) {
@@ -9,18 +8,17 @@ async function api(url, options) {
   }
   return r;
 }
-export function setupGallery(editor) {
+export function setupGallery($, editor) {
   let next = null,
     epoch = 0,
     loading = false,
-    opening = false,
-    saving = false;
+    opening = false;
   function showGallery(show) {
     epoch++;
     opening = false;
     $("editor").hidden = show;
     $("gallery").hidden = !show;
-    for (const id of ["save", "wardrobe-save", "export", "import", "gallery-toggle"])
+    for (const id of ["wardrobe-save", "export", "import", "gallery-toggle"])
       $(id).hidden = show;
     $("gallery-toggle").setAttribute("aria-expanded", show);
     if (show) {
@@ -35,31 +33,6 @@ export function setupGallery(editor) {
   }
   $("gallery-toggle").onclick = () => showGallery(true);
   $("back-editor").onclick = () => showGallery(false);
-  $("save").onclick = async () => {
-    if (saving) return;
-    saving = true;
-    $("save").disabled = true;
-    const started = Date.now();
-    try {
-      const { title, pixels } = editor.snapshot();
-      await api(endpoint + "?" + new URLSearchParams({ title }), {
-        method: "POST",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: pixels,
-      });
-      $("draft").textContent = "Saved to the public gallery";
-    } catch (e) {
-      $("draft").textContent = e.message;
-    } finally {
-      setTimeout(
-        () => {
-          saving = false;
-          $("save").disabled = false;
-        },
-        Math.max(0, 1000 - (Date.now() - started)),
-      );
-    }
-  };
   function card(item) {
     const el = document.createElement("article");
     el.className = "gallery-card";
@@ -138,7 +111,7 @@ export function setupGallery(editor) {
       next = data.next;
       $("gallery-status").textContent = $("gallery-items").childElementCount
         ? ""
-        : "No capes yet. Save a cape from the editor to add it here.";
+        : "No capes yet.";
       $("more").textContent = "Load more";
       $("more").hidden = !next;
     } catch (e) {

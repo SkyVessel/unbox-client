@@ -2,6 +2,24 @@
 
 试点为 Minecraft 26.3、Fabric、Client Mods。启动器用 `-Dunbox.sharedWorld=<session 目录的绝对路径>` 标记一次共享世界游戏。游戏包分别为 `unbox-client-26.3-beta.jar` 和 `unbox-client-26.3-sync-preview.jar`。
 
+## Beta 13 地址与在线状态
+
+两台机器都使用 26.3 Fabric Beta 的 Client Mods。Worlds 里复制的地址形如 `w1.coreless.localhost:25565`。编号跟随世界，已保存的 UUID 地址也可使用。游戏内的服务器列表会自动更新。
+
+- `Online` 表示游戏已打开世界，托管租约有效。
+- `Host is starting` 表示设备已取得托管权，游戏正在打开世界。
+- `Ready to wake` 表示世界已休眠，允许托管的设备可以启动它。
+- `Owner recovery required` 表示上次托管缺少确认的最终存档。房主在 **Worlds → Manage Coreless → Review recovery** 核对时间，选择 **Confirm recovery** 后再点 **Play**。
+
+## Beta 12 双机清单
+
+两台机器都选择 26.3 Fabric Beta 的 Client Mods，使用不同账号和相同 Mod 环境。
+
+1. A 在 Worlds 选择测试存档，开启 Coreless，允许好友 B 加入并托管，复制地址。
+2. B 在 Worlds 勾选 Allow this device to host；在游戏多人列表添加地址，检查状态并加入。可用 Unbox 账号和 Microsoft 账号各试一次。
+3. 两人同服时把物品放进箱子。A 正常退出，检查 B 能接手、箱子数量正确，A 能通过原地址返回。
+4. 移除 B 的成员权限后，B 用已保存的地址再次加入应被拒绝。
+
 ## 本地复现
 
 使用 JDK 25 和已准备的 26.3 游戏运行库。以下命令从仓库根目录执行。

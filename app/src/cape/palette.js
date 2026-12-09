@@ -1,4 +1,3 @@
-const $ = (id) => document.getElementById(id);
 const defaults = [
   "#211e32",
   "#383044",
@@ -40,7 +39,7 @@ function rgb(h, s, v) {
   };
   return "#" + f(5) + f(3) + f(1);
 }
-export function setupPalette(onColor) {
+export function setupPalette($, onColor) {
   let colors = [...defaults],
     index = 14,
     h = 0,

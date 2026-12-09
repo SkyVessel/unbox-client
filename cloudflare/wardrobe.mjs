@@ -21,33 +21,36 @@ function thumbnail(kind,width,data) {
  return to64(bytes);
 }
 export async function wardrobe(db,me,op,b) {
- const owner=me.accountId;
- if(!owner)return response({error:'Register or link an Unbox account to use your private wardrobe.'},403);
+ const owner=me.accountId||(me.kind==='microsoft'?me.id:null);
+ if(!owner)return response({error:'Sign in with Minecraft or Unbox to use your wardrobe.'},403);
  if(op==='list'){
   const {results}=await db.prepare('SELECT id,kind,name,model,width,height,preview FROM wardrobe_items WHERE owner=? ORDER BY created DESC,id').bind(owner).all();
   const equipped=await db.prepare('SELECT cape FROM wardrobe_equipment WHERE owner=?').bind(owner).first();
   return response({items:results,equipped:equipped?.cape??null});
  }
- if(op==='save'){
+ const discardOtherWorn=id=>db.prepare("DELETE FROM wardrobe_items WHERE owner=? AND id LIKE 'worn:%' AND id<>?").bind(owner,id||'');
+ const selectCape=id=>db.prepare('INSERT INTO wardrobe_equipment(owner,cape) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET cape=excluded.cape').bind(owner,id);
+ if(op==='save'||op==='wear'){
   const {kind,width,height,name,model='classic'}=b;
-  if(typeof name!=='string'||!name.trim()||name.trim().length>60||
+  if((op==='wear'&&kind!=='cape')||typeof name!=='string'||!name.trim()||name.trim().length>60||
    !(kind==='cape'&&widths.includes(width)&&height===width/2||kind==='skin'&&width===64&&[32,64].includes(height)&&['classic','slim'].includes(model))||
    typeof b.pixels!=='string'||b.pixels.length!==4*Math.ceil(width*height*4/3))return response({error:'Invalid wardrobe item'},400);
   let bytes;try{bytes=Uint8Array.from(atob(b.pixels),c=>c.charCodeAt(0));}catch{return response({error:'Invalid texture'},400)}
   if(bytes.length!==width*height*4)return response({error:'Incomplete texture'},400);
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-  const id=kind==='cape'?hash:hash+'-'+model;
-  await db.prepare('INSERT INTO wardrobe_items(owner,id,kind,name,model,width,height,preview,atlas,created) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(owner,id) DO UPDATE SET name=excluded.name')
-   .bind(owner,id,kind,name.trim(),kind==='cape'?'cape':model,width,height,thumbnail(kind,width,bytes),await compress(bytes),Date.now()).run();
+  const id=op==='wear'?'worn:'+hash:kind==='cape'?hash:hash+'-'+model;
+  const put=db.prepare('INSERT INTO wardrobe_items(owner,id,kind,name,model,width,height,preview,atlas,created) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(owner,id) DO UPDATE SET name=excluded.name')
+   .bind(owner,id,kind,name.trim(),kind==='cape'?'cape':model,width,height,thumbnail(kind,width,bytes),await compress(bytes),Date.now());
+  if(op==='wear')await db.batch([put,selectCape(id),discardOtherWorn(id)]);else await put.run();
   return response({id});
  }
  if(op==='equip'&&b.id===null){
-  await db.prepare('INSERT INTO wardrobe_equipment(owner,cape) VALUES(?,NULL) ON CONFLICT(owner) DO UPDATE SET cape=NULL').bind(owner).run();
+  await db.batch([selectCape(null),discardOtherWorn(null)]);
   return response({ok:true});
  }
  if(typeof b.id!=='string')return response({error:'Choose an item'},400);
  if(op==='equip'){
-  const written=await db.prepare("INSERT INTO wardrobe_equipment(owner,cape) SELECT owner,id FROM wardrobe_items WHERE owner=? AND id=? AND kind='cape' ON CONFLICT(owner) DO UPDATE SET cape=excluded.cape").bind(owner,b.id).run();
+  const [written]=await db.batch([db.prepare("INSERT INTO wardrobe_equipment(owner,cape) SELECT owner,id FROM wardrobe_items WHERE owner=? AND id=? AND kind='cape' ON CONFLICT(owner) DO UPDATE SET cape=excluded.cape").bind(owner,b.id),db.prepare("DELETE FROM wardrobe_items WHERE owner=? AND id LIKE 'worn:%' AND id<>? AND EXISTS(SELECT 1 FROM wardrobe_equipment WHERE owner=? AND cape=?)").bind(owner,b.id,owner,b.id)]);
   return (written.meta?.changes??written.changes)?response({ok:true}):response({error:'Cape not in your wardrobe'},404);
  }
  if(op==='remove'){
@@ -66,8 +69,9 @@ export async function equippedCape(db,uuid,request) {
  const row=await db.prepare(`SELECT e.cape,i.atlas,i.width,i.height FROM wardrobe_equipment e
  LEFT JOIN wardrobe_items i ON i.owner=e.owner AND i.id=e.cape
  WHERE e.owner=COALESCE((SELECT person_id FROM unbox_microsoft_links WHERE microsoft_uuid=?),
+ (SELECT id FROM people WHERE uuid=? AND kind='microsoft' ORDER BY seen DESC LIMIT 1),
  (SELECT a.person_id FROM unbox_accounts a JOIN people p ON p.id=a.person_id WHERE p.uuid=? AND
- NOT EXISTS(SELECT 1 FROM player_accounts WHERE uuid=?)))`).bind(uuid,uuid,uuid).first();
+ NOT EXISTS(SELECT 1 FROM player_accounts WHERE uuid=?)))`).bind(uuid,uuid,uuid,uuid).first();
  if(!row)return new Response(null,{status:404});
  if(!row.atlas)return new Response(null,{status:204});
  const tag='"'+row.cape+'"',headers={'ETag':tag,'Cache-Control':'public, max-age=20','Content-Type':'application/octet-stream'};

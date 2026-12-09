@@ -260,3 +260,4 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .chat-sidebar:has(.party-panel){overflow:auto}.chat-sidebar .party-panel{margin-top:4px;flex:none}.chat-sidebar:has(.party-panel) .chat-people{flex:0 0 auto;display:grid;grid-auto-rows:56px;gap:4px;max-height:236px;overflow-y:auto}
 
 .world-info label.world-check{display:flex;align-items:center;gap:8px}.world-info .world-check input{width:auto;accent-color:var(--accent,#78509d)}.world-info h3 svg{vertical-align:middle}
+.world-coreless{display:grid;gap:7px;justify-items:start;margin-top:14px}.world-coreless label{width:100%}.world-coreless input{font:inherit;width:100%;padding:7px 10px;border:0;border-radius:8px;background:#f5f2f5;color:#302a34}.world-coreless small{color:#534957}

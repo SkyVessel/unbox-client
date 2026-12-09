@@ -35,11 +35,20 @@ export async function sharedWorlds(request,env,path,b,me,now){
  if(!store)return fail('World storage is unavailable',503);
  const q=(s,...a)=>db.prepare(s).bind(...a);
  const ids=[me.id,me.sourceId||me.id];
- const read='SELECT w.*,m.person member,m.can_host FROM shared_worlds w JOIN shared_world_members m ON m.world=w.id AND m.person IN (?,?)';
+ const read='SELECT w.*,a.world enabled,n.number,m.person member,m.can_host FROM shared_worlds w LEFT JOIN coreless_worlds a ON a.world=w.id LEFT JOIN coreless_addresses n ON n.world=w.id JOIN shared_world_members m ON m.world=w.id AND m.person IN (?,?)';
  const op=path.slice('/v1/shared-worlds/'.length);
+ const address=w=>!w.enabled?null:b.addressFormat===2&&w.number?`w${w.number}.coreless.localhost:25565`:`${w.id}.coreless.invalid:25565`;
+ const phase=w=>w.phase==='open'&&w.until_ms<=now?(w.opened?'recovery':'sleep'):w.phase;
+ if(op==='resolve-address'){
+  const numbered=Number.isSafeInteger(b.number)&&b.number>0;
+  if(!numbered&&!uuid(b.world))return fail('Invalid Coreless address',400);
+  const w=await q(read+(numbered?' WHERE n.number=? LIMIT 1':' WHERE a.world=? LIMIT 1'),...ids,numbered?b.number:b.world).first();
+  if(!w)return fail('This account has no access to that Coreless world',403);
+  return reply({world:w.id,address:address(w),phase:phase(w),canHost:!!w.can_host});
+ }
  if(op==='list'&&request.method==='POST'){
   const rows=await q(read+' ORDER BY w.name',...ids).all();
-  return reply({worlds:rows.results.map(w=>({...status(w.phase==='open'&&w.until_ms<=now?{...w,phase:w.opened?'recovery':'sleep',route:null}:w),isOwner:w.owner===w.member})),self:me.id});
+  return reply({worlds:rows.results.map(w=>({...status(w.phase==='open'&&w.until_ms<=now?{...w,phase:w.opened?'recovery':'sleep',route:null}:w),address:address(w),isOwner:w.owner===w.member})),self:me.id,corelessAvailable:true});
  }
  if(op==='create'&&request.method==='POST'){
   if(!uuid(b.world)||!uuid(b.device)||typeof b.name!=='string'||!b.name.trim()||b.name.length>255||!hash(b.environment))return fail('Invalid world',400);
@@ -63,6 +72,13 @@ export async function sharedWorlds(request,env,path,b,me,now){
  let w=await q(read+' WHERE w.id=? ORDER BY m.can_host DESC LIMIT 1',...ids,world).first();
  if(!w||!member(w,me))return fail('World membership required',403);
  const person=w.member,owner=w.owner===person;
+ if(op==='enable-address'){
+  if(!owner)return fail('Only the world owner can enable Coreless',403);
+  if(!w.head)return fail('Finish the first world save before enabling Coreless');
+  await db.batch([q('INSERT OR IGNORE INTO coreless_worlds(world) VALUES(?)',world),q('INSERT INTO coreless_addresses(world) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM coreless_addresses WHERE world=?)',world,world)]);
+  w.number=(await q('SELECT number FROM coreless_addresses WHERE world=?',world).first()).number;
+  return reply({world,address:address({...w,enabled:world})});
+ }
  const device=match?request.headers.get('X-Unbox-Device'):b.device;
  const epoch=match?Number(request.headers.get('X-Unbox-Epoch')):b.epoch;
  const writer=w.host===person&&w.device===device&&w.epoch===epoch;
@@ -117,7 +133,7 @@ export async function sharedWorlds(request,env,path,b,me,now){
   const members=await q(`SELECT p.id,COALESCE(ms.name,p.name) name,COALESCE(ms.uuid,p.uuid) uuid,COALESCE(ms.kind,p.kind) kind,
    EXISTS(SELECT 1 FROM shared_world_presence a WHERE a.world=m.world AND a.person=m.person AND a.seen>?) online
    FROM shared_world_members m JOIN people p ON p.id=m.person LEFT JOIN unbox_microsoft_links link ON link.person_id=p.id AND link.active_microsoft=1 LEFT JOIN people ms ON ms.id=link.microsoft_person_id WHERE m.world=?`,now-20000,world).all();
-  return reply({...status(w),self:person,candidate,members:members.results});
+  return reply({...status(w),address:address(w),self:person,candidate,members:members.results});
  }
  if(op==='begin'){
   if(!writer||w.phase!=='open'||w.until_ms<=now)return fail('Hosting lease expired');
@@ -132,8 +148,9 @@ export async function sharedWorlds(request,env,path,b,me,now){
   await q('DELETE FROM shared_world_presence WHERE world=? AND person=? AND device=?',world,person,device).run();return reply({ok:true});
  }
  if(op==='route'){
+  if(b.relay && (typeof b.relay!=='string'||b.relay.length>250||!/^([a-z0-9-]+\.)+e4mc\.link$/.test(b.relay)))return fail('Invalid host relay',400);
   if(!writer||w.phase!=='open'||w.until_ms<=now||!uuid(b.room))return fail('Hosting lease expired');
-  await q("UPDATE shared_worlds SET route=? WHERE id=? AND epoch=? AND device=? AND phase='open' AND until_ms>?",JSON.stringify({room:b.room}),world,epoch,device,now).run();return reply({ok:true});
+  await q("UPDATE shared_worlds SET route=? WHERE id=? AND epoch=? AND device=? AND phase='open' AND until_ms>?",JSON.stringify({room:b.room,...(b.relay?{relay:b.relay}:{})}),world,epoch,device,now).run();return reply({ok:true});
  }
  if(op==='missing'){
   if(!writer||!Array.isArray(b.hashes)||b.hashes.length>80||!b.hashes.every(hash))return fail('Invalid block query',400);

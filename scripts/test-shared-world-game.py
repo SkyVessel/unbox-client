@@ -17,7 +17,7 @@ from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('scenario',choices=['close','expire','kill','wrong-owner','missing','enospc'])
+parser.add_argument('scenario',choices=['close','expire','kill','wrong-owner','missing','enospc','address','checkpoint-change'])
 parser.add_argument('--template',type=Path,default=root/'.cache/benchmarks/phase45-current')
 parser.add_argument('--engine',default='unbox-client-26.3-beta.jar')
 parser.add_argument('--image',default='unbox/storage-qa:mesa')
@@ -58,14 +58,15 @@ for lib in loader['libraries']:
     group,name,v=lib['name'].split(':')
     libs.append(f'{group.replace(".","/")}/{name}/{v}/{name}-{v}.jar')
 cp=':'.join('/libraries/'+p for p in libs)+':/client.jar'
-if args.scenario=='enospc':
+if args.scenario in ('enospc','address','checkpoint-change'):
+    probe={'address':'CorelessJoinProbe','enospc':'SharedSaveProbe','checkpoint-change':'CheckpointChangeProbe'}[args.scenario]
     classes=game/'probe';classes.mkdir()
-    javac_cp=os.pathsep.join(map(str,[root/'.cache/client-26.3.jar',*[runtime/'libraries'/p for p in libs]]))
-    subprocess.run(['javac','-proc:none','-cp',javac_cp,'-d',classes,root/'tests/SharedSaveProbe.java'],check=True)
+    javac_cp=os.pathsep.join(map(str,[root/'.cache/client-26.3.jar',root/'src-tauri/resources'/args.engine,*[runtime/'libraries'/p for p in libs]]))
+    subprocess.run(['javac','-proc:none','-cp',javac_cp,'-d',classes,root/'tests'/(probe+'.java')],check=True)
     with zipfile.ZipFile(game/'mods/save-qa.jar','w') as z:
         for path in classes.rglob('*.class'):z.write(path,path.relative_to(classes))
         z.writestr('fabric.mod.json',json.dumps({'schemaVersion':1,'id':'shared_save_qa','version':'1','mixins':['save-qa.mixins.json']}))
-        z.writestr('save-qa.mixins.json',json.dumps({'required':True,'compatibilityLevel':'JAVA_25','package':'dev.unbox.qa','client':['SharedSaveProbe'],'injectors':{'defaultRequire':1}}))
+        z.writestr('save-qa.mixins.json',json.dumps({'required':True,'compatibilityLevel':'JAVA_25','package':'dev.unbox.qa','client':[probe],'injectors':{'defaultRequire':1}}))
 ctl={'world':str(uuid.uuid4()),'ownerUuid':str(uuid.uuid4()) if args.scenario=='wrong-owner' else original,'epoch':3,'folder':'Shared','role':'host','members':[],'allowCheckpoint':True,'stop':False}
 def atomic(name,obj):
     tmp=session/(name+'.tmp');tmp.write_text(json.dumps(obj));tmp.replace(session/name)
@@ -87,12 +88,14 @@ subprocess.run([*docker,'run','-d','--rm','--name',name,'--shm-size=256m','--tmp
     *mounted(runtime/'libraries','/libraries'),*mounted(root/'.cache/client-26.3.jar','/client.jar'),
     args.image,'sleep','600'],check=True,stdout=subprocess.DEVNULL)
 try:
-    if args.scenario!='missing':
+    if args.scenario not in ('missing','address'):
         inside('sh','-c','mkdir /game/saves/Shared && cp -a /original/. /game/saves/Shared/ && rm -f /game/saves/Shared/session.lock')
+    if args.scenario=='checkpoint-change':
+        inside('sh','-c','printf initial > /game/saves/Shared/checkpoint-probe.dat')
     with (game/'launch.log').open('w') as log:
         cmd=[*docker,'exec','-w','/game','-e','LIBGL_ALWAYS_SOFTWARE=1','-e','SDL_VIDEO_FORCE_EGL=1','-e','SDL_VIDEO_X11_FORCE_EGL=1','-e','SDL_VIDEODRIVER=x11','-e','SDL_AUDIODRIVER=dummy','-e','GALLIUM_DRIVER=llvmpipe','-e','LP_NUM_THREADS=2','-e','ALSOFT_DRIVERS=null',name,'xvfb-run','-a','-s','-screen 0 1280x720x24 -ac +extension GLX +render -noreset',
             'java','-Xms256m','-Xmx2048m','-XX:ActiveProcessorCount=3','-Djava.awt.headless=true',
-            '-Dunbox.sharedWorld=/game/session','--enable-native-access=ALL-UNNAMED','-cp',cp,loader['mainClass'],
+            ('-Dunbox.accountKind=local' if args.scenario=='address' else '-Dunbox.sharedWorld=/game/session'),'--enable-native-access=ALL-UNNAMED','-cp',cp,loader['mainClass'],
             '--username','ReplacementHost','--uuid',guest.replace('-',''),'--accessToken','0','--version','26.3',
             '--gameDir','/game','--assetsDir','/assets','--assetIndex',meta['assetIndex']['id'],'--width','640','--height','480']
         proc=subprocess.Popen(cmd,stdout=log,stderr=subprocess.STDOUT)
@@ -111,7 +114,12 @@ try:
                     assert (game/'mutated').exists(),'Probe did not modify the live world'
                     # World and player save files share this private, bounded filesystem.
                     inside('sh','-c','dd if=/dev/zero of=/game/saves/.fill bs=1M >/dev/null 2>&1 || true; test "$(df --output=avail /game/saves | tail -1 | xargs)" = 0')
-                if args.scenario in ('close','enospc'):ctl['stop']=True
+                if args.scenario=='checkpoint-change':
+                    assert (game/'change-injected').exists()
+                    assert (session/e['checkpoint']/'checkpoint-probe.dat').read_text()=='initialupdated'
+                    assert list(session.glob('checkpoint-*'))==[session/e['checkpoint']]
+                    assert not (session/'save-status.json').exists(), 'The game paused for a changing checkpoint file'
+                if args.scenario in ('close','enospc','checkpoint-change'):ctl['stop']=True
                 if args.scenario=='expire':expired=True
                 if args.scenario=='kill':inside('pkill','-KILL','-x','java')
             status=session/'save-status.json'
@@ -124,10 +132,15 @@ try:
             update()
             time.sleep(.5)
         proc.wait(timeout=1)
+    if args.scenario=='address':
+        assert proc.returncode==0,game/'launch.log'
+        result=json.loads((game/'probe-result.json').read_text())
+        assert result['op']=='coreless-join' and result['id'].startswith('w7/'),result
+        print('PASS: offline browsing, public sign-in notice and Coreless address dispatch')
     event_path=session/'event.json'
     e=json.loads(event_path.read_text()) if event_path.exists() else {}
-    assert (args.scenario in ('close','enospc'))==(e.get('event')=='closed'),(args.scenario,e)
-    if args.scenario in ('close','expire','kill','enospc'):
+    assert (args.scenario in ('close','enospc','checkpoint-change'))==(e.get('event')=='closed'),(args.scenario,e)
+    if args.scenario in ('close','expire','kill','enospc','checkpoint-change'):
         assert checkpoint,(game,proc.returncode)
         inside('sh','-c','test -s /game/saves/Shared/players/data/'+guest+'.dat')
         final=game/'final';final.mkdir()

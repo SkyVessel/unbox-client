@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Check,ExternalLink,LoaderCircle,LogOut,Box,Pencil} from 'lucide-react';
+import {Check,ExternalLink,LoaderCircle,LogOut,Pencil} from 'lucide-react';
 import {call,native} from './bridge';
 import type {Account} from './model';
 import {SkinFace} from './SkinPreview';
@@ -29,7 +29,7 @@ export function AccountControls({account,onAccount}:{account:Account|null;onAcco
  return <div className="account-options">
   <>
   {!device&&accounts.length>0&&<div className="saved-accounts" aria-label="Saved accounts">{accounts.map(a=><div className={`saved-account ${a.accountId===account?.accountId?'selected':''}`} key={a.accountId}>
-   <button className="account-choice" disabled={busy} aria-label={`Use ${a.name} · ${a.provider}`} onClick={()=>run(async()=>{if(a.type==='microsoft'&&a.needsSignIn)await beginMicrosoft();else await apply(await call<AccountSnapshot>('auth_select',{accountId:a.accountId}),true)})}><span className="avatar">{a.skin?<SkinFace skin={a.skin}/>:<Box size={19}/>}</span><span><strong>{a.name}</strong><small>{a.needsSignIn?'Sign in again':a.provider||'Microsoft · Java Edition'}</small></span>{a.accountId===account?.accountId&&<Check size={17}/>}</button>
+   <button className="account-choice" disabled={busy} aria-label={`Use ${a.name} · ${a.provider}`} onClick={()=>run(async()=>{if(a.type==='microsoft'&&a.needsSignIn)await beginMicrosoft();else await apply(await call<AccountSnapshot>('auth_select',{accountId:a.accountId}),true)})}><span className="avatar"><SkinFace skin={a.skin}/></span><span><strong>{a.name}</strong><small>{a.needsSignIn?'Sign in again':a.provider||'Microsoft · Java Edition'}</small></span>{a.accountId===account?.accountId&&<Check size={17}/>}</button>
    {(a.type==='local'||a.type==='unbox')&&<button className="icon-btn" disabled={busy} aria-label={`Rename ${a.name}`} title="Change player name" onClick={()=>{setRenaming(a.accountId||null);setPlayerName(a.name);setError('')}}><Pencil size={16}/></button>}
    <button className="icon-btn remove-account" disabled={busy} aria-label={`Remove ${a.name} · ${a.provider}`} title="Remove account from this device" onClick={()=>run(async()=>apply(await call<AccountSnapshot>('auth_sign_out',{accountId:a.accountId})))}><LogOut size={17}/></button>
   </div>)}</div>}

@@ -61,7 +61,7 @@ test('long project descriptions keep images and scroll position stable across id
 
 test('logos survive page navigation, update after actions and stay isolated between accounts',async()=>{
  const p=await browser.newPage();await fixture(p);
- const skins=()=>p.getByRole('button',{name:'Skins',exact:true}).click(),home=()=>p.getByRole('button',{name:'Home',exact:true}).click();
+ const skins=async()=>{await p.getByRole('button',{name:'Skins',exact:true}).click();await p.getByRole('button',{name:'Logo',exact:true}).click()},home=()=>p.getByRole('button',{name:'Home',exact:true}).click();
  await skins();await p.getByRole('button',{name:'Use Crown logo'}).waitFor();
  for(let i=0;i<3;i++){await home();await skins();await p.getByRole('button',{name:'Use Crown logo'}).waitFor()}
  assert.equal(await p.evaluate(()=>window.__calls.filter(c=>c.cmd==='asset_action'&&c.args.op==='list').length),1);
@@ -70,7 +70,7 @@ test('logos survive page navigation, update after actions and stay isolated betw
  await p.waitForFunction(()=>document.querySelector('[aria-label="Use Cash logo"]')?.getAttribute('aria-pressed')==='true');
  await home();await skins();assert.equal(await p.getByRole('button',{name:'Use Cash logo'}).getAttribute('aria-pressed'),'true');
  await p.evaluate(()=>{window.__account={...window.__account,accountId:'account-b',uuid:'2'.repeat(32),name:'Other'};window.__assets={items:[],features:[],equipment:[]};window.dispatchEvent(new Event('unbox:profiles-changed'))});
- await p.waitForFunction(()=>document.querySelector('.skin-identity strong')?.textContent==='Other');await p.waitForTimeout(250);
+ await p.waitForFunction(()=>document.querySelector('.skin-identity strong')?.textContent==='Other');await p.getByRole('button',{name:'Logo',exact:true}).click();await p.waitForTimeout(250);
  assert.equal(await p.getByRole('button',{name:'Use Cash logo'}).count(),0);assert.equal(await p.getByRole('button',{name:'Use Crown logo'}).count(),0);assert.equal(await p.getByRole('button',{name:'Use Unbox logo'}).getAttribute('aria-pressed'),'true');
  await p.close();
 });
@@ -78,22 +78,22 @@ test('logos survive page navigation, update after actions and stay isolated betw
 test('logo library reuses social assets and receives background changes without a list request',async()=>{
  const p=await browser.newPage();await fixture(p);await p.evaluate(()=>window.__socialAssets=true);
  await p.locator('.account-badge[src$="unbox-creator-crown.svg"]').waitFor();
- await p.getByRole('button',{name:'Skins',exact:true}).click();await p.getByRole('button',{name:'Use Crown logo'}).waitFor();
+ await p.getByRole('button',{name:'Skins',exact:true}).click();await p.getByRole('button',{name:'Logo',exact:true}).click();await p.getByRole('button',{name:'Use Crown logo'}).waitFor();
  assert.equal(await p.evaluate(()=>window.__calls.filter(c=>c.cmd==='asset_action').length),0);
  await p.getByRole('button',{name:'Home',exact:true}).click();
  await p.evaluate(()=>{window.__assets={items:[{id:'unbox-fluttering-cash',kind:'logo',name:'Cash',resource:null}],features:[],equipment:[{slot:'logo',item:'unbox-fluttering-cash'}]}});
  await p.locator('.account-badge[src$="unbox-fluttering-cash.svg"]').waitFor();
  await p.evaluate(()=>window.__socialAssets=false);await p.waitForTimeout(1100);
- await p.getByRole('button',{name:'Skins',exact:true}).click();await p.getByRole('button',{name:'Use Cash logo'}).waitFor();
+ await p.getByRole('button',{name:'Skins',exact:true}).click();await p.getByRole('button',{name:'Logo',exact:true}).click();await p.getByRole('button',{name:'Use Cash logo'}).waitFor();
  assert.equal(await p.getByRole('button',{name:'Use Crown logo'}).count(),0);assert.equal(await p.evaluate(()=>window.__calls.filter(c=>c.cmd==='asset_action').length),0);
  await p.close();
 });
 
 test('logo loads are deduplicated across navigation and a failed first request can retry',async()=>{
  const p=await browser.newPage();await fixture(p);await p.evaluate(()=>{window.__assetDelay=700;window.__assetFailure=true});
- await p.getByRole('button',{name:'Skins',exact:true}).click();
+ await p.getByRole('button',{name:'Skins',exact:true}).click();await p.getByRole('button',{name:'Logo',exact:true}).click();
  await p.waitForFunction(()=>window.__calls.some(c=>c.cmd==='asset_action'));
- await p.getByRole('button',{name:'Home',exact:true}).click();await p.getByRole('button',{name:'Skins',exact:true}).click();
+ await p.getByRole('button',{name:'Home',exact:true}).click();await p.getByRole('button',{name:'Skins',exact:true}).click();await p.getByRole('button',{name:'Logo',exact:true}).click();
  await p.getByRole('alert').getByText('Asset connection interrupted',{exact:false}).waitFor();
  assert.equal(await p.evaluate(()=>window.__calls.filter(c=>c.cmd==='asset_action').length),1);
  await p.evaluate(()=>{window.__assetFailure=false;window.__assetDelay=100});await p.getByRole('button',{name:'Retry',exact:true}).click();

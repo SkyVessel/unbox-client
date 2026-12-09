@@ -9,17 +9,13 @@ for name,digest in manifest.get('syncPreview',{}).items():
  classic=name.replace('-sync-preview.jar','.jar')
  assert classic in manifest['stable'] and hashlib.sha256((res/name).read_bytes()).hexdigest()==digest,name
  with zipfile.ZipFile(res/name) as updated,zipfile.ZipFile(res/classic) as original:
-  feature_mixins = ["OfficialSettingsMixin","OfficialCatalogMixin","OfficialHudMixin"]
+  feature_mixins = ["OfflineServerBrowserMixin","OfficialSettingsMixin","OfficialCatalogMixin","OfficialHudMixin"]
   if "dev/unbox/client/PvpModules.class" in updated.namelist():feature_mixins.append("OfficialPvpCatalogMixin")
-  shared_world = name == "unbox-client-26.3-sync-preview.jar"
-  if shared_world:
-   feature_mixins.extend(p.stem for p in (root/"client-mod/src/26.3/shared-world").glob("*Mixin.java") if p.stem!="SocialOwnerMixin")
   classic_icons = ["assets/unbox/textures/ui/viewmodel"+ext for ext in (".png", ".png.mcmeta")]
   for path in classic_icons:
    assert updated.read(path) == (root/"client-mod/src/main/resources"/path.replace("/viewmodel","/module-viewmodel")).read_bytes()
   def shared_sync(path):
    if path in classic_icons:return True
-   if shared_world and (path=="dev/unbox/client/mixin/SocialOwnerMixin.class" or path.startswith("dev/unbox/client/SharedWorldSession") and path.endswith(".class")):return True
    if path == 'dev/unbox/client/OfficialFeatures.class' or path in {'dev/unbox/client/mixin/'+n+'.class' for n in feature_mixins}:return True
    if path in {'dev/unbox/client/ModOptions.class','dev/unbox/client/mixin/ViewmodelMixin.class','unbox.mixins.json'}:return True
    return path.startswith('dev/unbox/client/') and path.rsplit('/',1)[1].split('$')[0].split('.')[0] in {'EnvironmentManifest','EnvironmentSync','EnvironmentTransfer','ModrinthSync','ResumableModFile','SocialLogin'}
@@ -34,6 +30,7 @@ for name,digest in manifest.get('syncPreview',{}).items():
 for name,digest in manifest['beta'].items():
  assert hashlib.sha256((res/name).read_bytes()).hexdigest()==digest,name
  with zipfile.ZipFile(res/name) as z:
+  assert not any('SharedWorldSession' in n or 'Coreless' in n for n in z.namelist()),name
   assert not any('SilentAgent' in n or 'CustomerSync' in n for n in z.namelist()),name
 for name,digest in manifest.get('friendWorlds',{}).items():
  assert hashlib.sha256((res/name).read_bytes()).hexdigest()==digest,name

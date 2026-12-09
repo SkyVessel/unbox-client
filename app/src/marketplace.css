@@ -38,3 +38,6 @@
 .market-browser .market-pagination>span:first-child{position:absolute;left:0;font-size:12px}
 .market-browser .market-pagination button{width:42px;height:42px;border-radius:14px}
 @media(max-width:760px){.market-browser .market-pagination>span:first-child{display:none}}
+.market-row.market-placeholder{display:flex;gap:18px;min-height:74px;align-items:center;pointer-events:none}
+.market-placeholder i,.market-placeholder span{background:rgba(244,241,245,.55);border-radius:8px}
+.market-placeholder i{width:48px;height:48px}.market-placeholder span{width:min(44%,320px);height:13px}

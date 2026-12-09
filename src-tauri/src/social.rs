@@ -727,6 +727,22 @@ pub(crate) async fn send_feedback(rt:&Runtime, account:&FeedbackAccount, report:
  }
 }
 
+pub(crate) async fn wardrobe_request(rt:&Runtime,id:&str,path:&str,body:Value)->Result<Value,String>{
+    let selected=account(rt).await?;
+    if selected["accountId"]!=id || !matches!(selected["type"].as_str(),Some("microsoft"|"unbox")){
+        return Err("Choose a signed-in Minecraft or Unbox account".into())
+    }
+    let identity=account_identity(&selected)?;
+    let url=endpoint(rt)?;
+    match request(rt,&url,&identity,path,body.clone()).await {
+        Err(e) if e=="Sign in to Unbox friends again" && selected["type"]=="microsoft"=>{
+            authenticated_token(rt,&selected).await?;
+            request(rt,&url,&identity,path,body).await
+        }
+        result=>result,
+    }
+}
+
 /// Reuse the authenticated friends identity; tokens never cross IPC.
 pub(crate) async fn collaboration_request(rt:&Runtime,path:&str,body:Value)->Result<Value,String>{
  let a=account(rt).await?;let key_before=key(&a);let value=request(rt,&endpoint(rt)?,&account_identity(&a)?,path,body).await?;
@@ -748,19 +764,4 @@ pub(crate) async fn collaboration_blob(rt:&Runtime,hash:&str,upload:Option<&std:
  if !response.status().is_success(){let v:Value=response.json().await.unwrap_or(json!({}));return Err(v["error"].as_str().unwrap_or("Shared mod transfer failed").to_owned())}
  if let Some(path)=destination{if let Some(parent)=path.parent(){tokio::fs::create_dir_all(parent).await.map_err(|e|e.to_string())?;}let temp=path.with_extension("part");let result=async{let mut file=tokio::fs::File::create(&temp).await.map_err(|e|e.to_string())?;let mut stream=response.bytes_stream();let mut size=0;use futures_util::StreamExt;while let Some(bytes)=stream.next().await{let bytes=bytes.map_err(|e|e.to_string())?;size+=bytes.len();if size>64*1024*1024{return Err("Shared mod is too large".to_string())}file.write_all(&bytes).await.map_err(|e|e.to_string())?;}file.flush().await.map_err(|e|e.to_string())?;drop(file);if crate::catalog::hash(&temp)?!=hash{return Err("Shared mod checksum failed".into())}tokio::fs::rename(&temp,path).await.map_err(|e|e.to_string())?;Ok(())}.await;if result.is_err(){let _=tokio::fs::remove_file(temp).await;}result?;}
  if key(&account(rt).await?)!=key(&a){return Err("Account changed; retry".into())}Ok(())
-}
-
-/// World blocks use the same authenticated account as world metadata, never the webview.
-pub(crate) async fn world_block(rt:&Runtime,world:&str,digest:&str,device:&str,epoch:i64,upload:Option<Vec<u8>>)->Result<Vec<u8>,String>{
-    static HTTP:std::sync::OnceLock<reqwest::Client>=std::sync::OnceLock::new();
-    let client=HTTP.get_or_init(||reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(90)).redirect(reqwest::redirect::Policy::none()).build().unwrap());
-    let a=account(rt).await?;
-    let identity=account_identity(&a)?;
-    let url=format!("{}/v1/shared-worlds/block/{world}/{digest}",endpoint(rt)?);
-    let request=if let Some(bytes)=upload{client.put(url).header("X-Unbox-Device",device).header("X-Unbox-Epoch",epoch).body(bytes)}else{client.get(url)};
-    let response=request.bearer_auth(identity.token).send().await.map_err(|e|e.to_string())?;
-    if !response.status().is_success(){let code=response.status();let v:Value=response.json().await.unwrap_or_default();return Err(format!("World transfer ({code}): {}",v["error"].as_str().unwrap_or("unavailable")))}
-    let bytes=response.bytes().await.map_err(|e|e.to_string())?;
-    if key(&account(rt).await?)!=key(&a){return Err("Account changed".into())}
-    Ok(bytes.to_vec())
 }

@@ -42,3 +42,27 @@ test('a registered offline wearer and linked Microsoft UUID share one private wa
   await wardrobe(db,a,'remove',{id});assert.equal((await wardrobe(db,a,'read',{id})).status,404);
  }finally{db.sql.close()}
 });
+
+test('Microsoft-only wearer can use assets and publish just their active cape',async()=>{
+ const db=database();
+ try{
+  const {hash}=await import('../cloudflare/social.mjs');
+  const id=crypto.randomUUID(),uuid=crypto.randomUUID().replaceAll('-',''),token='8'.repeat(64);
+  db.sql.prepare("INSERT INTO people(id,code,uuid,kind,token_hash,name) VALUES(?,?,?,'microsoft',?,'Solo')").run(id,'MSOWNER',uuid,await hash(token));
+  const call=(path,body={})=>social.fetch(new Request('https://friends/v1/'+path,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(body)}),{DB:db});
+  const publicGet=()=>serve(new Request('https://capes/v1/capes/'+uuid),{DB:{prepare:()=>({bind:()=>({first:async()=>null})})},FRIENDS:{fetch:r=>social.fetch(r,{DB:db})}});
+  assert.equal((await call('assets')).status,200);
+  assert.equal((await call('assets/equip',{slot:'logo',item:null})).status,200);
+  assert.deepEqual(await (await call('wardrobe/list')).json(),{items:[],equipped:null});
+  for(const color of [24,96]){
+   const bytes=Buffer.alloc(512*256*4,color);
+   const post=await call('wardrobe/wear',{kind:'cape',width:512,height:256,name:'Solo cape',pixels:bytes.toString('base64')});
+   assert.equal(post.status,200);
+   const lib=await (await call('wardrobe/list')).json();assert.equal(lib.items.length,1);assert.equal(lib.equipped,(await post.json()).id);
+   assert.deepEqual(Buffer.from(await (await publicGet()).arrayBuffer()),bytes);
+  }
+  assert.equal(db.sql.prepare('SELECT COUNT(*) n FROM unbox_accounts').get().n,0);
+  assert.equal((await call('wardrobe/equip',{id:null})).status,200);
+  assert.equal((await publicGet()).status,404);assert.deepEqual(await (await call('wardrobe/list')).json(),{items:[],equipped:null});
+ }finally{db.sql.close()}
+});

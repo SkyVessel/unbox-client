@@ -5,7 +5,6 @@ mod skin_library;
 mod wardrobe;
 mod world_library;
 mod profile_worlds;
-mod shared_worlds;
 mod party;
 mod party_rtc;
 mod mod_art;
@@ -142,14 +141,10 @@ fn start_game(rt: tauri::State<Runtime>, app: tauri::AppHandle, id: String, user
     launch_profile(rt.inner().clone(),app,id,username,memory,prepare_only,expected_mode)
 }
 pub fn launch_profile(runtime:Runtime,app:tauri::AppHandle,id:String,username:String,memory:u32,prepare_only:bool,expected_mode:Option<String>)->Result<(),String>{
-    launch_profile_session(runtime,app,id,username,memory,prepare_only,expected_mode,None)
-}
-pub fn launch_profile_session(runtime:Runtime,app:tauri::AppHandle,id:String,username:String,memory:u32,prepare_only:bool,expected_mode:Option<String>,session:Option<PathBuf>)->Result<(),String>{
     let rt=&runtime;
     if username.is_empty()||username.len()>16||!username.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'){return Err("Local name must be 1–16 letters, numbers or underscores".into())}
     let dir=profile_dir(&rt,&id)?;
     let mut profile:Value=serde_json::from_slice(&fs::read(dir.join("profile.json")).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
-    profile["unboxWorldSession"]=json!(session);
     if unpvp::clean_test(&profile){return Err("Clean Test has been retired. Choose 1.8.9 unpvp Beta.".into())}
     {let job=rt.job.lock().unwrap();if job["busy"]==true{return Err("A game or preparation is already running".into())}catalog::recover(&dir)?;}
     world_library::ensure(rt,&id)?;
@@ -257,5 +252,5 @@ fn main() {
             tauri::async_runtime::spawn(async move {let result=launcher::run(&copy,&profile,"UnboxTest",4096,false,true,Some(&handle)).await;println!("UNBOX_SMOKE_RESULT: {:?}",result);if let Err(e)=result{*copy.job.lock().unwrap()=json!({"busy":false,"stage":"Failed","error":e});}});
         }
         social::start(rt.clone());skin_library::start(rt.clone());app.manage(rt);Ok(())
-    }).invoke_handler(tauri::generate_handler![graphics::graphics_api,fabric_api::fabric_api_update,game_catalog::game_versions,launch_modes::launch_modes,set_desktop_blur,collaboration::community,catalog::catalog_compatible,catalog::catalog_project,catalog::catalog_search,catalog::catalog_categories,catalog::catalog_plan,catalog::catalog_install,catalog::catalog_status,catalog::catalog_cancel,news::news_feed,wardrobe::browse_skins,wardrobe::wardrobe,content::install_unbox_capes,skin_library::skin_library_list,skin_library::skin_library_rename,skin_library::skin_library_folder,skin_library::skin_library_import,skin_library::skin_library_delete,skin_library::skin_library_apply,party::party,party_rtc::party_rtc_open,party_rtc::party_rtc,profile_worlds::profile_worlds,profile_worlds::export_profile_world,shared_worlds::shared_world,world_library::list_worlds, world_library::preflight_world, world_library::set_profile_environment, updates::set_beta_updates,updates::check_update,updates::install_update,updates::update_status,auth::auth_local_rename,auth::auth_info,auth::auth_accounts,auth::auth_select,auth::auth_local,auth::auth_unbox_password,auth::auth_unbox_link,auth::auth_refresh_profile,auth::auth_upload_skin,auth::auth_begin,auth::auth_open,auth::auth_poll,auth::auth_cancel,auth::auth_sign_out,bootstrap,save_state,create_profile,save_modules,read_modules,status,start_game,list_content,open_folder,open_licenses,official_mods::edit_official_mods,removal::remove_content,removal::remove_profile,removal::restore_removed,content::import_content,content::install_viewmodel,content::open_content_folder,social::social_status,social::social_action,social::asset_action]).run(tauri::generate_context!()).expect("Unable to start Unbox Client");
+    }).invoke_handler(tauri::generate_handler![graphics::graphics_api,fabric_api::fabric_api_update,game_catalog::game_versions,launch_modes::launch_modes,set_desktop_blur,collaboration::community,catalog::catalog_compatible,catalog::catalog_project,catalog::catalog_search,catalog::catalog_categories,catalog::catalog_plan,catalog::catalog_install,catalog::catalog_status,catalog::catalog_cancel,news::news_feed,wardrobe::export_cape,wardrobe::browse_skins,wardrobe::wardrobe,content::install_unbox_capes,skin_library::skin_library_list,skin_library::skin_library_rename,skin_library::skin_library_folder,skin_library::skin_library_import,skin_library::skin_library_delete,skin_library::skin_library_apply,party::party,party_rtc::party_rtc_open,party_rtc::party_rtc,profile_worlds::profile_worlds,profile_worlds::export_profile_world,world_library::list_worlds, world_library::preflight_world, world_library::set_profile_environment, updates::set_beta_updates,updates::check_update,updates::install_update,updates::update_status,auth::auth_local_rename,auth::auth_info,auth::auth_accounts,auth::auth_select,auth::auth_local,auth::auth_unbox_password,auth::auth_unbox_link,auth::auth_refresh_profile,auth::auth_upload_skin,auth::auth_begin,auth::auth_open,auth::auth_poll,auth::auth_cancel,auth::auth_sign_out,bootstrap,save_state,create_profile,save_modules,read_modules,status,start_game,list_content,open_folder,open_licenses,official_mods::edit_official_mods,removal::remove_content,removal::remove_profile,removal::restore_removed,content::import_content,content::install_viewmodel,content::open_content_folder,social::social_status,social::social_action,social::asset_action]).run(tauri::generate_context!()).expect("Unable to start Unbox Client");
 }
