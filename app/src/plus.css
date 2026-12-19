@@ -1,0 +1,30 @@
+.plus-mark{position:relative;display:inline-block;flex:none;color:#e66a13}
+.plus-mark>.plus-box{display:block;width:100%;height:100%;fill:none;stroke:currentColor}
+.plus-mark>.plus-sign{position:absolute;width:42%;height:42%;right:-19%;top:-19%;stroke:currentColor}
+.modal>header .go-pro{display:inline-flex;align-items:center;gap:9px;margin:0 12px 0 auto;padding:8px 15px 8px 12px;border-radius:24px;color:#70320d;background:linear-gradient(120deg,#ffe9ca,#ffcf92);font-weight:700;font-size:15px;line-height:20px;box-shadow:inset 0 1px #fff9,0 3px 9px #9e53101c}
+.go-pro .pro-icon{width:20px;height:20px;color:#ad4706}
+.modal>header .go-pro:hover{background:#ffcb84}
+@keyframes pro-bounce{0%{transform:translateY(2px) scale(.92)}34%{transform:translateY(-6px)}59%{transform:translateY(1px)}79%{transform:translateY(-2px)}100%{transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ .shell:not(.reduced-motion):not(.paused) .go-pro:not(.active){animation:pro-bounce .65s .1s both}
+ .shell:not(.reduced-motion):not(.paused) .go-pro:hover>.pro-icon{animation:pro-bounce .5s}
+}
+dialog.modal.plus-dialog{width:400px;max-width:94vw;padding:30px;color:#2e2534;background:radial-gradient(ellipse 85% 145px at 10% 0%,#ffe6c4,transparent),#fbf8fb;text-align:center;border:none}
+.plus-dialog .icon-btn{position:absolute;top:15px;right:15px;color:#4b3e50}
+.plus-dialog .icon-btn:focus-visible,.plus-dialog .icon-btn:hover{background:#eee7f3;color:#482e59}
+.plus-dialog h2{display:flex;align-items:center;gap:14px;font-size:23px;font-weight:700;margin:0 0 21px}
+.plus-dialog h2>.plus-mark{width:32px;height:32px}
+.plus-price{font-size:16px;font-weight:600;color:#514457}
+.plus-price strong{font-size:40px;line-height:1.15;letter-spacing:-1px;margin-right:4px;color:#302136}
+.plus-dialog p,.plus-dialog label{font-size:14px;line-height:1.38;margin:8px 0 0;color:#65596a;overflow-wrap:anywhere}
+.plus-dialog ul{list-style:none;padding:17px 19px;display:grid;gap:14px;background:#f0eaf4;border-radius:15px;margin:20px 0}
+.plus-dialog li{display:flex;align-items:center;gap:13px;font-weight:600;font-size:16px}
+.plus-dialog li svg,.plus-dialog li img{width:23px;height:23px;color:#794999}
+.plus-dialog li small{font-size:13px;color:#65596a;font-weight:500;margin-left:auto}
+.plus-dialog .primary{display:flex;gap:6px;align-items:center;justify-content:center;width:100%;border-radius:24px;font-size:16px;background:#673886;color:white;min-height:44px}
+.plus-dialog .primary:hover{background:#542871}
+.plus-dialog .plus-link{background:none;color:#693b8a;font-size:15px;font-weight:600;padding:8px 10px;margin:6px auto -8px}
+.plus-dialog .plus-link:hover{text-decoration:underline}
+.plus-dialog input{margin:9px 0 12px;width:100%;border-radius:10px;background:#eee9f0;color:#29232c;padding:11px 12px}
+.plus-dialog p[role=alert]{color:#972a2a}
+.plus-dialog p[role=status],.plus-dialog .plus-auth{color:#482659;font-weight:600}

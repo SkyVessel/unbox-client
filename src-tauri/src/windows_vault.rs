@@ -6,7 +6,7 @@ use windows_sys::Win32::{Foundation::LocalFree,Security::Cryptography::{CryptPro
 fn path(service:&str,name:&str)->Result<PathBuf,String>{
     let root=std::env::var_os("LOCALAPPDATA").ok_or("Windows local app data is unavailable")?;
     let key=format!("{:x}",Sha256::digest(format!("{service}\0{name}").as_bytes()));
-    Ok(PathBuf::from(root).join("Unbox/credentials").join(format!("{key}.dpapi")))
+    Ok(PathBuf::from(root).join("UnboxCommunity/credentials").join(format!("{key}.dpapi")))
 }
 fn crypt(bytes:&[u8],context:&str,encrypt:bool)->Result<Vec<u8>,String>{
     let input=CRYPT_INTEGER_BLOB{cbData:bytes.len().try_into().map_err(|_|"Account data is too large")?,pbData:bytes.as_ptr() as *mut u8};
@@ -37,7 +37,7 @@ pub fn write(service:&str,name:&str,bytes:&[u8])->Result<(),String>{
         let last=encoded.len()-1;encoded[last]^=1;assert!(crypt(&encoded,"unbox-test",false).is_err());
     }
     #[test]fn encrypted_store_creates_reloads_and_replaces(){
-        let name=uuid::Uuid::new_v4().to_string();let service="dev.unbox.tests";
+        let name=uuid::Uuid::new_v4().to_string();let service="dev.unbox.community.tests";
         assert!(read(service,&name).unwrap().is_none());
         write(service,&name,b"first").unwrap();assert_eq!(read(service,&name).unwrap().unwrap(),b"first");
         write(service,&name,b"replacement").unwrap();assert_eq!(read(service,&name).unwrap().unwrap(),b"replacement");

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare pinned compilation dependencies in .cache/26.3 only.
+"""Prepare pinned compilation dependencies for Fabric and NeoForge.
 
 Usage: python3 scripts/prepare-version-deps.py 26.3 [fabric|neoforge|all]
 Verified downloads in .cache/26.3/mods or .cache/benchmark-mods are reused.
@@ -58,11 +58,11 @@ def prepare(version, loader):
     cache = ROOT / ".cache" / version
     prefix = "neoforge-" if loader == "neoforge" else ""
     lock = json.loads((ROOT / "src-tauri/resources" /
-                       f"{prefix}performance-lock-{version}.json").read_text())
+                       f"{prefix}performance-lock{'' if version == '26.1' else '-' + version}.json").read_text())
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     for slug, alias, nested_dir in TARGETS[loader]:
         matches = [item for item in lock if item["slug"] == slug]
-        if len(matches) != 1 or version not in matches[0]["gameVersions"]:
+        if len(matches) != 1 or version not in matches[0].get("gameVersions", [version]):
             raise SystemExit(f"Missing unique {loader} / {version} pin: {slug}")
         item = matches[0]
         name = basename(item["filename"])
@@ -101,7 +101,7 @@ def prepare(version, loader):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("version", choices=("26.3",))
+    parser.add_argument("version", choices=("26.1", "26.1.2", "26.3"))
     parser.add_argument("loader", nargs="?", default="all", choices=("fabric", "neoforge", "all"))
     args = parser.parse_args()
     for loader in TARGETS if args.loader == "all" else (args.loader,):

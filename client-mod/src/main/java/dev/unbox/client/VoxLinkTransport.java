@@ -29,6 +29,7 @@ public final class VoxLinkTransport {
   private final AtomicBoolean closed=new AtomicBoolean(),retired=new AtomicBoolean(),chosen=new AtomicBoolean();
   private final long until=System.currentTimeMillis()+DEADLINE;
   private final boolean fixture;private final List<String> stunServers;
+  private volatile boolean offered,peerReceived;
   private volatile int mappedPort;private final TcpHolePuncher tcpPunch=new TcpHolePuncher();private volatile ServerSocket listener;
   public Session(String invite,String attempt,String secret,boolean host,int gamePort,Supplier<JsonObject> remote,Consumer<JsonObject> publish,Consumer<String> diagnostic){this(invite,attempt,secret,host,gamePort,remote,publish,diagnostic,false,STUN);}
   // Explicit fixture injection. Production never enables loopback candidates or replaces STUN through room data.
@@ -58,15 +59,16 @@ public final class VoxLinkTransport {
     }
     if(fixture&&Boolean.getBoolean("unbox.testTcpCandidate"))add(candidates,"tcp","127.0.0.1",listener.getLocalPort(),0,0);
     if(!negotiating())return;
-    JsonObject offer=new JsonObject();offer.add("candidates",candidates);publish.accept(offer);diagnostic.accept("candidates_ready");
+    JsonObject offer=new JsonObject();offer.add("candidates",candidates);publish.accept(offer);offered=true;diagnostic.accept("candidates_ready");diagnostic.accept("local_candidates_"+candidates.size());
     JsonObject peer=null;
-    while(negotiating()){peer=remote.get();if(peer!=null&&peer.has("candidates"))break;Thread.sleep(100);}
+    while(negotiating()){peer=remote.get();if(peer!=null&&peer.has("candidates")){peerReceived=true;break;}Thread.sleep(100);}
     if(peer==null||!peer.has("candidates")||!negotiating())return;
+    diagnostic.accept("peer_candidates_"+peer.getAsJsonArray("candidates").size());
     Set<Integer> used=new HashSet<>();int count=0;
     for(var value:peer.getAsJsonArray("candidates")){
      if(++count>8)break;var c=value.getAsJsonObject();String ip=c.get("host").getAsString(),kind=c.get("kind").getAsString();int port=c.get("port").getAsInt();if(!allowed(ip,fixture)||port<1||port>65535)continue;
      if(kind.equals("tcp-punch")){diagnostic.accept("tcp_punch");tcpPunch.punchAsync(ip,port,4,closed).whenComplete((socket,error)->{if(socket!=null){track(socket,pending);Thread.ofVirtual().name("unbox-route-tcp-punch").start(()->{try{socket.setSoTimeout(6000);establish(new Link(socket.getInputStream(),socket.getOutputStream(),socket),"tcp_punch");}catch(Exception e){discard(socket);}});}});}
-     else if(kind.equals("tcp")){Thread.ofVirtual().name("unbox-route-tcp").start(()->dial(ip,port));}
+     else if(kind.equals("tcp")){diagnostic.accept("tcp_connect");Thread.ofVirtual().name("unbox-route-tcp").start(()->dial(ip,port));}
      else if(kind.equals("udp")){int slot=c.get("slot").getAsInt();if(slot<0||slot>=punches.size()||!used.add(slot))continue;UdpHolePuncher punch=punches.get(slot);int range=Math.min(16,Math.max(0,c.get("range").getAsInt()));
       diagnostic.accept(range>0?"udp_prediction":"udp_punch");
       punch.punchWithPortPrediction(ip,port,range).whenComplete((r,e)->{if(e==null&&r!=null&&r.isSuccess()&&negotiating()){
@@ -74,7 +76,7 @@ public final class VoxLinkTransport {
       }});
      }
     }
-   }catch(Exception e){diagnostic.accept("candidate_failure");} // bounded deadline still permits inbound/reverse candidates
+   }catch(Exception e){diagnostic.accept("candidate_failure");diagnostic.accept("candidate_error_"+e.getClass().getSimpleName());} // bounded deadline still permits inbound/reverse candidates
   }
   private void accept(){while(negotiating()){try{Socket socket=listener.accept();socket.setTcpNoDelay(true);socket.setSoTimeout(6000);track(socket,pending);Thread.ofVirtual().name("unbox-route-reverse").start(()->{try{establish(new Link(socket.getInputStream(),socket.getOutputStream(),socket),"tcp");}catch(IOException e){discard(socket);}});}catch(SocketTimeoutException ignored){}catch(IOException e){break;}}}
   private void dial(String ip,int port){Socket socket=new Socket();track(socket,pending);try{socket.setTcpNoDelay(true);socket.connect(new InetSocketAddress(ip,port),2500);socket.setSoTimeout(6000);establish(new Link(socket.getInputStream(),socket.getOutputStream(),socket),ip.contains(":")?"ipv6":"tcp");}catch(Exception e){discard(socket);}}
@@ -103,7 +105,7 @@ public final class VoxLinkTransport {
   private void track(AutoCloseable c,Set<AutoCloseable> set){set.add(c);if(closed.get()||(set==pending&&!negotiating())){set.remove(c);quiet(c);}}
   private void discard(AutoCloseable c){pending.remove(c);active.remove(c);quiet(c);}
   private static void quiet(AutoCloseable c){try{c.close();}catch(Exception ignored){}}
-  public void retire(){if(!retired.compareAndSet(false,true))return;tcpPunch.cancel();for(var p:punches)p.cancel();pending.forEach(Session::quiet);pending.clear();if(active.isEmpty())unmap();if(!host&&!chosen.get()){diagnostic.accept("direct_exhausted");result.complete(null);}}
+  public void retire(){if(!retired.compareAndSet(false,true))return;if(!closed.get()&&!chosen.get()&&active.isEmpty())diagnostic.accept(!offered?"candidate_prepare_timeout":!peerReceived?"peer_offer_timeout":"route_attempts_finished");tcpPunch.cancel();for(var p:punches)p.cancel();pending.forEach(Session::quiet);pending.clear();if(active.isEmpty())unmap();if(!host&&!chosen.get()){diagnostic.accept("direct_exhausted");result.complete(null);}}
   private synchronized void unmap(){if(mappedPort>0){int port=mappedPort;mappedPort=0;Thread.ofVirtual().name("unbox-upnp-cleanup").start(()->UPnPManager.closePort(port));}}
   public boolean negotiating(){return !closed.get()&&!retired.get()&&System.currentTimeMillis()<until;}
   public boolean idle(){return active.isEmpty()&&!negotiating();}

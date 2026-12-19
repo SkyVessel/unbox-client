@@ -34,13 +34,18 @@ fn disable_early_window(config:&str)->Result<String,String>{
  #[test]fn other_game_versions_do_not_write_configuration(){let root=std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());prepare_profile_config(&root,"26.1").unwrap();prepare_profile_config(&root,"26.1.2").unwrap();assert!(!root.exists());}
 }
 // Use the upstream installer so its patching and library verification stay authoritative.
-pub async fn prepare(rt:&Runtime,java:&Path,client:&reqwest::Client,meta:&Value)->Result<Value,String>{
+pub async fn prepare(rt:&Runtime,java:&Path,client:&reqwest::Client,meta:&Value,pin:Option<&str>)->Result<Value,String>{
  let minecraft=meta["id"].as_str().ok_or("Missing Minecraft version")?;
- let (version,installer_sha1)=crate::versions::neoforge(minecraft).ok_or("Unsupported Minecraft version for NeoForge")?;
+ let known=crate::versions::neoforge(minecraft);
+ let version=pin.or_else(||known.map(|(v,_)|v)).filter(|v|crate::game_catalog::safe_pin(v)).ok_or("Invalid NeoForge version")?;
  let root=rt.root.join("runtime/neoforge").join(version);
- let output=root.join("versions").join(format!("neoforge-{version}/neoforge-{version}.json"));
+ let legacy=minecraft=="1.20.1";
+ let distribution=if legacy {"forge"} else {"neoforge"};
+ let id=if legacy {format!("1.20.1-forge-{}",version.trim_start_matches("1.20.1-"))} else {format!("neoforge-{version}")};
+ let patched=if legacy {format!("libraries/net/neoforged/forge/{version}/forge-{version}-client.jar")} else {format!("libraries/net/neoforged/minecraft-client-patched/{version}/minecraft-client-patched-{version}.jar")};
+ let output=root.join("versions").join(&id).join(format!("{id}.json"));
  let ready=fs::read(&output).ok().and_then(|b|serde_json::from_slice::<Value>(&b).ok()).is_some_and(|v|
-  v["libraries"].as_array().is_some_and(|libs|libs.iter().all(|l|l["downloads"]["artifact"]["path"].as_str().and_then(|p|crate::launcher::safe_path(&root.join("libraries"),p).ok()).is_some_and(|p|p.exists())))&&root.join(format!("libraries/net/neoforged/minecraft-client-patched/{version}/minecraft-client-patched-{version}.jar")).exists());
+  v["libraries"].as_array().is_some_and(|libs|libs.iter().all(|l|l["downloads"]["artifact"]["path"].as_str().and_then(|p|crate::launcher::safe_path(&root.join("libraries"),p).ok()).is_some_and(|p|p.exists())))&&(root.join(&patched).is_file() || root.join(format!("libraries/net/neoforged/{distribution}/{version}/{distribution}-{version}-client.jar")).is_file()));
  if !ready{
   fs::create_dir_all(&root).map_err(|e|e.to_string())?;
   let vanilla=root.join(format!("versions/{minecraft}"));fs::create_dir_all(&vanilla).map_err(|e|e.to_string())?;
@@ -48,14 +53,20 @@ pub async fn prepare(rt:&Runtime,java:&Path,client:&reqwest::Client,meta:&Value)
   atomic(&vanilla.join(format!("{minecraft}.json")),&serde_json::to_vec(meta).unwrap())?;
   atomic(&root.join("launcher_profiles.json"),br#"{"profiles":{}}"#)?;
   let installer=root.join("installer.jar");
-  crate::launcher::download(client,&format!("https://maven.neoforged.net/releases/net/neoforged/neoforge/{version}/neoforge-{version}-installer.jar"),&installer,Some(installer_sha1)).await?;
+  let url=format!("https://maven.neoforged.net/releases/net/neoforged/{distribution}/{version}/{distribution}-{version}-installer.jar");
+  let hash=match known.filter(|(v,_)|*v==version){
+   Some((_,sha))=>sha.to_owned(),
+   None=>client.get(format!("{url}.sha1")).send().await.map_err(|e|e.to_string())?.error_for_status().map_err(|e|e.to_string())?.text().await.map_err(|e|e.to_string())?.trim().to_string(),
+  };
+  if hash.len()!=40||!hash.bytes().all(|b|b.is_ascii_hexdigit()){return Err("Invalid NeoForge installer checksum".into())}
+  crate::launcher::download(client,&url,&installer,Some(&hash)).await?;
   let log=fs::File::create(root.join("install.log")).map_err(|e|e.to_string())?;
   let mut command=crate::process::async_command(java);command.arg("-jar").arg(&installer).arg("--installClient").arg(&root).current_dir(&root).stdout(log.try_clone().map_err(|e|e.to_string())?).stderr(log).kill_on_drop(true);
   let status=tokio::time::timeout(Duration::from_secs(600),command.status()).await.map_err(|_|"NeoForge installation timed out. Retry to resume verified downloads.")?.map_err(|e|e.to_string())?;
   if !status.success(){return Err(format!("NeoForge installation failed. See {}",root.join("install.log").display()))}
  }
  let mut v:Value=serde_json::from_slice(&fs::read(output).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
- if v["inheritsFrom"]!=minecraft||v["id"]!=format!("neoforge-{version}"){return Err("Unexpected NeoForge metadata".into())}
+ if v["inheritsFrom"]!=minecraft||v["id"]!=id{return Err("Unexpected NeoForge metadata".into())}
  v["libraryRoot"]=json!(root.join("libraries"));Ok(v)
 }
 pub fn classpath(base:&Value,neo:&Value,base_root:&Path)->Result<Vec<String>,String>{

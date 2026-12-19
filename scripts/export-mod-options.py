@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as temp:
  for(var m:ModOptions.MODS){var tabs=new LinkedHashMap<String,Object>();for(var tab:ModOptions.tabs(m.id()))tabs.put(tab,ModOptions.options(m.id(),tab));
  if(m.id().equals("particles")){var variants=new LinkedHashMap<String,Object>();for(var name:ModOptions.options("particles","Types").getFirst().choices()){UnboxClient.CONFIG.setProperty("particles.family",name);variants.put(name,ModOptions.options("particles","Types"));}tabs.put("families",variants);}
  result.put(m.id(),tabs);}System.out.print(new Gson().toJson(result));}}''')
- cp=str(root/'.cache/libs/*')
+ cp=str(next((root/'.cache/runtime-26.3/libraries/com/google/code/gson/gson').glob('*/*.jar')))
  subprocess.run(['javac','-cp',cp,'-d',temp,*map(str,d.glob('*.java'))],check=True)
  result=json.loads(subprocess.check_output(['java','-cp',temp+':'+cp,'dev.unbox.client.Export']))
  (root/'app/src/mod-options.json').write_text(json.dumps({'sourceSha256':hashlib.sha256(source.read_bytes()).hexdigest(),'modules':result},indent=2)+'\n')

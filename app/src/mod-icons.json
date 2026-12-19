@@ -1,0 +1,730 @@
+{
+  "minimap": {
+    "asset": "minimap",
+    "title": "Minimap",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "6194a7e39861156b05e246cbe2e9d274e67bc71882823bbc3fa6f1dc1d81de46"
+  },
+  "ping": {
+    "asset": "ping",
+    "title": "Latency",
+    "preserved": true,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "188539489165f056ddb50381972c0287c23740943974f4f026adbe060c3c1ea5"
+  },
+  "fps": {
+    "asset": "fps",
+    "title": "FPS",
+    "preserved": true,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "8dc49e40a720e45acaa6ac9bd4abd0108df3481d1ca05e530c4e7aa38df0c809"
+  },
+  "cps": {
+    "asset": "cps",
+    "title": "CPS",
+    "preserved": true,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "727045981e8002cf8cea8c405891791142e05340c1cfc903694d243c92a8a374"
+  },
+  "keystrokes": {
+    "asset": "keystrokes",
+    "title": "Keystrokes",
+    "preserved": true,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "2790f42ec3c8a567c6d9486e6449c498fffd9a393219ec21b3319de7260c6bf2"
+  },
+  "coordinates": {
+    "asset": "coordinates",
+    "title": "Coordinates",
+    "preserved": true,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "b595ed1900112b01d8ce5677187d09bcafe9b6fc2b81c01e70005b546567519e"
+  },
+  "armor": {
+    "asset": "armor",
+    "title": "Armor Status",
+    "preserved": true,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "d9f6fc553dd8015b26a33c6b09a34ec83d5d34b5f2c140eb5e4492160ef32a40"
+  },
+  "crosshair": {
+    "asset": "crosshair",
+    "title": "Crosshair",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "ba43f42f38a60b7a0127c5e2fcafef03d6c36ea4ebd211541ce409ae2d57afbe"
+  },
+  "sprint": {
+    "asset": "sprint",
+    "title": "Auto Sprint",
+    "preserved": true,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "2591d763a490f409ab08219b13a7af439dc813bfa37d3459ccfcfd4157be9724"
+  },
+  "zoom": {
+    "asset": "zoom",
+    "title": "Zoom",
+    "preserved": true,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "cb5cf68eb1e66988b3df09cca361c2cdeb8fbcd49c8e104245c410a02a6bd261"
+  },
+  "chat": {
+    "asset": "chat",
+    "title": "Chat",
+    "preserved": true,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "70a7814b74b0a74187e652b019f36c7b730a1ef2d6ee71cf348761e45a95f0b5"
+  },
+  "freelook": {
+    "asset": "freelook",
+    "title": "Freelook",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "886d25b06f46642f3a70fa1674c036b9cd71aa08d82e8a745e36d797b7929c91"
+  },
+  "veinminer": {
+    "asset": "veinminer",
+    "title": "VeinMiner",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "2196b4fb30874d61f5234b826724b95c15049008f39fde6fb84bc8fc860c2366"
+  },
+  "fallingtree": {
+    "asset": "fallingtree",
+    "title": "FallingTree",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "f8284fc5b5ecf2327370df01227dc12ca78c43e9e39790fe00d032f56fbb164a"
+  },
+  "gravestones": {
+    "asset": "gravestones",
+    "title": "Gravestones",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "ea49e8a7538ad5f7644aec3446656715482895dd9ecbfbb2e55ffec76982573d"
+  },
+  "inventory": {
+    "asset": "inventory",
+    "title": "Inventory Sort",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "ea2f935ddb64fcf955f242e1f8ab5796b96f32048d6cf39a77b47293254837a2"
+  },
+  "items": {
+    "asset": "items",
+    "title": "Dropped Items",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "ca4af5dc3ec68610dae610acfb9ded216b11b8dcd03a56a29a8eb6bf95d5fb3e"
+  },
+  "dynamiclight": {
+    "asset": "dynamiclight",
+    "title": "Dynamic Lights",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "2123a51018da66139b61e6287d85d0391d2eb5c7e005ab59f4b978ebc0130040"
+  },
+  "nickname": {
+    "asset": "nickname",
+    "title": "Nickname",
+    "preserved": true,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "f76c748a2025a9cb04940fba323ce8c4541efb4ebf4235917c0c2c85b1afd4d4"
+  },
+  "scoreboard": {
+    "asset": "scoreboard",
+    "title": "Scoreboard",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "a53fcadd4962a93d1c44d8f7c6451408dba2abd5febe73736834d711b0ef5006"
+  },
+  "freecam": {
+    "asset": "freecam",
+    "title": "Freecam",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "fb1dd9b92ba3ca35e963cab638df7b51d4351f9a4b9aabe15a8a007e1edc6d6b"
+  },
+  "mousetweaks": {
+    "asset": "mousetweaks",
+    "title": "Mouse Tweaks",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "0bc8bb90d89f5fa20d9720d6d537d56c93141abebe8c24d446e689e6644bd7d0"
+  },
+  "shulker": {
+    "asset": "shulker",
+    "title": "Easy Shulker Boxes",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "cb39f4e30d6a8e644eaadefed9b0a4058e4179423d859de04ee640aac3eda7c0"
+  },
+  "effectbars": {
+    "asset": "effectbars",
+    "title": "Status Effect Bars",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "3f5c94221dc9d0be74898c6c03fa5c27ac6c16dad929bbc4af501fd485c0d24e"
+  },
+  "bookshelf": {
+    "asset": "bookshelf",
+    "title": "Bookshelf Visualizer",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "b7de964395406d2a692c0eee444842460e9c09e3b8cfb6cf379f63df0d4ca678"
+  },
+  "resources": {
+    "asset": "resources",
+    "title": "Resourcify",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "b63d0c70e90363646e7cfd0d1305d2364331d8b4ef9bcac081366ea33734a15b"
+  },
+  "spatial": {
+    "asset": "spatial",
+    "title": "Spatial GUI",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "e4a16448cec2b023de9eeca582a00515962cf735b7ed820798776e82c75650d2"
+  },
+  "ghast": {
+    "asset": "ghast",
+    "title": "Happy Ghast",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11"
+    ],
+    "sha256": "effcea2cda0ed2d55dd4678252814aa29a71b65a0b5c65ff7323de0b2fbe5072"
+  },
+  "building": {
+    "asset": "building",
+    "title": "Effortless Building",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "9b297f25f1c9cfceb0ea1fded467a1fa89712877dabec7ff1d23ba91c6d73ad3"
+  },
+  "variants": {
+    "asset": "variants",
+    "title": "Block Shapes",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "cb8a70eb34e871d5bcb4b2eeb1bbc94a234638ff6a1e049e8cf69b24601486a8"
+  },
+  "cape": {
+    "asset": "cape",
+    "title": "OptiFine Cape",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1"
+    ],
+    "sha256": "42d098e0774eb034c64fe1449a68deeb6d7c55c8cb767c786d5297e5fefdb54b"
+  },
+  "performance": {
+    "asset": "performance",
+    "title": "Performance",
+    "preserved": false,
+    "versions": [
+      "26.1",
+      "26.1.2",
+      "26.3",
+      "1.21.11",
+      "1.20.1",
+      "1.8.9"
+    ],
+    "sha256": "5bb7663133070c674afec9c4387347a8e44e50ef8fb95ed30bbf9633edc2b7ae"
+  },
+  "potions": {
+    "asset": "potions",
+    "title": "Potion Effects",
+    "preserved": true,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "7c2116d9ee89169fb4ef17b42ad2649f1875df481146e0294c25b3ced6958375"
+  },
+  "fullbright": {
+    "asset": "fullbright",
+    "title": "Fullbright",
+    "preserved": true,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "7a68217d7d9cdc2859d719d471f6d70c4404f0816d623c61e9b81529d7a5e632"
+  },
+  "sneak": {
+    "asset": "sneak",
+    "title": "Toggle Sneak",
+    "preserved": true,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "af7c8534e1a44cb17f2862e4c9854efd5d415d8d36b98fac0848d3b03ab9a858"
+  },
+  "hitcolor": {
+    "asset": "hitcolor",
+    "title": "Hit Color",
+    "preserved": false,
+    "versions": [
+      "1.8.9",
+      "1.21.11 Fabric"
+    ],
+    "sha256": "885aa1e8715a8b9c9ee934b4b20f69663b247010fb77bad40a4bbef2787ea960"
+  },
+  "particles": {
+    "asset": "particles",
+    "title": "Particles",
+    "preserved": false,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "5ff838532365d37bcf8a8cebac44f83665eb0437c9aa8500339c494f32b093d7"
+  },
+  "classic": {
+    "asset": "classic",
+    "title": "Classic Animations",
+    "preserved": false,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "df50be62d5e214769072d31c10f25f843c17396ec805747e19d046e5eb8f98e4"
+  },
+  "hand": {
+    "asset": "hand",
+    "title": "Hand Animations",
+    "preserved": false,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "6e2a4c4c0490a10dace6fdc24c02165a41b4d7ff662d76cc9482a43ceeb05943"
+  },
+  "hurtcam": {
+    "asset": "hurtcam",
+    "title": "Hurt Camera",
+    "preserved": true,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "468bcfe7d6bbcd31d08e3954c847c67b24bf1aa310392b94e17e6e71269e7eee"
+  },
+  "bobbing": {
+    "asset": "bobbing",
+    "title": "View Bobbing",
+    "preserved": true,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "5220ddc4a123cac9aecff4c205be7787bf3012801924f4a84c0dfba29b622a39"
+  },
+  "time": {
+    "asset": "daytime",
+    "title": "Time Changer",
+    "preserved": false,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "20f686c7174aa6fc854606c8db40421e1c0e587f0cc81cacf80c669eeb1b65b7"
+  },
+  "lookback": {
+    "asset": "lookback",
+    "title": "Look Back",
+    "preserved": true,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "acb7730106b26c3a8683de3e7c267c4e172095975389465e0bef0ab0a9cc73b0"
+  },
+  "blur": {
+    "asset": "naturalmotionblur",
+    "title": "Motion Blur",
+    "preserved": false,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "c71f785a4a6957cf913ef48b65dfde9a0a7d4c9358d35dd51570b460852e96c4"
+  },
+  "hotbar": {
+    "asset": "hotbar",
+    "title": "Hotbar",
+    "preserved": false,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "362f81495975dd4abcd1e95c7c9e7cf2e32ac7c59ccbc6cbfb9d820a54430dd3"
+  },
+  "tab": {
+    "asset": "tab",
+    "title": "Player List",
+    "preserved": false,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "242bc1b4e654bc3ba86a3fbb4a0919e11b9bff8a7ae47a66ce2ce72fb83eef1f"
+  },
+  "itemphysics": {
+    "asset": "items",
+    "title": "Item Physics",
+    "preserved": false,
+    "versions": [
+      "1.8.9"
+    ],
+    "sha256": "ca4af5dc3ec68610dae610acfb9ded216b11b8dcd03a56a29a8eb6bf95d5fb3e"
+  },
+  "viewmodel": {
+    "asset": "viewmodel",
+    "title": "Viewmodel",
+    "preserved": false,
+    "versions": [
+      "1.8.9",
+      "1.21.11 Fabric"
+    ],
+    "sha256": "fe4154a34e202ea7539034c855d2cba7f90e73071cd3e759c12878dd2a7c3af0"
+  },
+  "daytime": {
+    "asset": "daytime",
+    "title": "Daytime",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "20f686c7174aa6fc854606c8db40421e1c0e587f0cc81cacf80c669eeb1b65b7"
+  },
+  "eatingpack": {
+    "asset": "eatingpack",
+    "title": "Eating Animation Pack",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "362967726fd06084a2b19ac7ce1993c7362f7a5075a823bceac46e96f9b3aec6"
+  },
+  "crosshairaddons": {
+    "asset": "crosshairaddons",
+    "title": "Crosshair Addons Public",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "09bf3e8d1c14d143d427cb7f3d20cc30399bb3af37b46b47e5ee13794f2d2d2f"
+  },
+  "shieldfixes": {
+    "asset": "shieldfixes",
+    "title": "Shield Fixes",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "e151fb2db24b6a0ec517cdce1ef9cc6b5b4ca48aae61e79480be4d086879c74f"
+  },
+  "bettertotemcounter": {
+    "asset": "bettertotemcounter",
+    "title": "Better Totem Counter",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "abf376742e48bb7be08d3cd85d8ffc42b8d12917ec7ca484c42720430109be8a"
+  },
+  "statuseffecttimer": {
+    "asset": "statuseffecttimer",
+    "title": "Status Effect Timer",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "90f67763e20737924eb9d76c159d4c478d98780a027b22aa8f291599f70ea485"
+  },
+  "appleskin": {
+    "asset": "appleskin",
+    "title": "AppleSkin",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "298b3092d2d06474cdf2159209bc89147feba03f048008b882a9721e74d26cca"
+  },
+  "combat-hitboxes": {
+    "asset": "combat-hitboxes",
+    "title": "Combat Hitboxes",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "eebad0ec290235cb47c644a56fc4b4640a0082b74f5e94438b9b1ebe437d457a"
+  },
+  "naturalmotionblur": {
+    "asset": "naturalmotionblur",
+    "title": "Natural Motion Blur",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "c71f785a4a6957cf913ef48b65dfde9a0a7d4c9358d35dd51570b460852e96c4"
+  },
+  "bactromod": {
+    "asset": "bactromod",
+    "title": "BactroMod",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "4e5ce9dbfa1ad0bca15a8181d98fa6fe5f76c52ee2740171b6ab078e5bde87c4"
+  },
+  "shulkerboxtooltip": {
+    "asset": "shulkerboxtooltip",
+    "title": "Shulker Box Tooltip",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "8767406d8a0d6dfc665475b5b1d9110325f96e92727052b24525548e730dd525"
+  },
+  "elytraswapperplus": {
+    "asset": "elytraswapperplus",
+    "title": "Elytra Swapper +",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "4fbb68ebe102b2b59b1e3e8fbba4b310979b784b8585fc6e70314dee72657143"
+  },
+  "elytrapitch": {
+    "asset": "elytrapitch",
+    "title": "Elytra Pitch",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "6a4ec262ae37cff471740194780205a303353be4e3c32aed40c5a650cdb0d828"
+  },
+  "handtweaks": {
+    "asset": "handtweaks",
+    "title": "TweakHands",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "53a17c9a2b1a2ba9c612fa6e5c0d42d7624c1d76765b2458a2739a05a039bc7f"
+  },
+  "lookbehind": {
+    "asset": "lookback",
+    "title": "Look Behind",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "acb7730106b26c3a8683de3e7c267c4e172095975389465e0bef0ab0a9cc73b0"
+  },
+  "shieldreturn": {
+    "asset": "shieldreturn",
+    "title": "Shield Cooldown HUD",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "653ea93797d5dd11683223ee00ad4969e017347bc861f89451ff3e9f350cea23"
+  },
+  "betterhitreg": {
+    "asset": "betterhitreg",
+    "title": "Better Hitreg",
+    "preserved": false,
+    "versions": [
+      "1.21.11 Fabric"
+    ],
+    "sha256": "8e2a09fbc6ac7aa6ea7d9e03b1a94c36fb51ade668fa1c5c16a0b4f7ec9468d9"
+  }
+}

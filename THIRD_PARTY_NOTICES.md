@@ -1,6 +1,6 @@
 # Third-party asset notices
 
-This development repository contains project-created assets and the following third-party materials. Their respective licenses and trademark rights remain in effect. A general license for Unbox's original code has not yet been selected; publication does not relicense third-party works.
+This development repository contains project-created assets and the following third-party materials. Their respective licenses and trademark rights remain in effect. Original Unbox Community client code is licensed under GPL-3.0-only. Upstream projects retain their individual licenses. See [licensing and branding](LICENSING.md).
 
 - **Barlow / Barlow Condensed:** font files in `app/public/assets` and `client-mod/src/main/resources/assets/unbox/font`, under the SIL Open Font License. Notices are included beside the fonts.
 - **Lucide:** interface icons and raster derivatives, under the ISC license. The notice is retained in `client-mod/src/main/resources/lucide-license.txt`.
@@ -30,4 +30,4 @@ The 26.3 native dependencies are pinned in `src-tauri/resources/performance-lock
 
 Iris's Modrinth metadata for `Ag5S66CF` identifies Sodium `VHtnT9Q4` (`0.9.2`) as its required version. That Sodium build fails on the pinned NeoForge `26.3.0.86`: its platform-specific `LevelExtractorMixin` targets a removed `Frustum` argument. Sodium `0.9.3-beta.1` incorporates the upstream [NeoForge compatibility fix, PR #3948](https://github.com/CaffeineMC/sodium/pull/3948), which removes that obsolete mixin after NeoForge `26.3.0.65-beta` changed the API.
 
-Iris's embedded `neoforge.mods.toml` accepts Sodium `[0.6,)`. The local lock therefore resolves Iris's required Sodium dependency to the verified beta artifact `SS023RVV`, while retaining the upstream Iris binary. This is an explicit locally validated resolution of the upstream metadata disagreement. With Minecraft `26.3`, NeoForge `26.3.0.86`, Sodium `0.9.3-beta.1`, Iris `1.11.7`, and `earlyWindowControl=false` on this Mac, the complete performance group passed 25 home checks and exited with code 0. Evidence: `.cache/benchmarks/version263-neohome-02/logs/launch-sodium093beta-iris.log` and `home-test-conditions.json` in the same directory. This check covers startup/home behavior; shader-pack rendering and remote gameplay require their own verification.
+Iris's embedded `neoforge.mods.toml` accepts Sodium `[0.6,)`. The local lock therefore resolves Iris's required Sodium dependency to the verified beta artifact `SS023RVV`, while retaining the upstream Iris binary.

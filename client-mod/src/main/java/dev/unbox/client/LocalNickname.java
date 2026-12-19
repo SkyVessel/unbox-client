@@ -30,7 +30,7 @@ public final class LocalNickname {
     public static Component render(UUID player, Component original) {
         Minecraft mc = Minecraft.getInstance();
         UUID own = mc.player == null ? mc.getUser().getProfileId() : mc.player.getUUID();
-        if (!UnboxClient.enabled("nickname") || !own.equals(player)) return original;
+        if (!own.equals(player) || !UnboxClient.enabled("nickname")) return original;
         String alias = get();
         return alias.isEmpty() ? original : Component.literal(alias).withStyle(original.getStyle());
     }

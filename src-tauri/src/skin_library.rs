@@ -127,13 +127,14 @@ pub fn skin_library_folder(rt:tauri::State<Runtime>)->Result<(),String>{
  crate::process::command(program).arg(path).spawn().map_err(|e|e.to_string())?;Ok(())
 }
 pub fn decorate(rt:&Runtime,account:&mut Value){
- if account["type"]!="local"{return}let Ok(v)=index(rt)else{return};let Some(e)=v.selected.get(&account_key(account)).and_then(|id|v.skins.iter().find(|e|&e.id==id))else{return};if let Ok(skin)=public(rt,e){account["skin"]=skin["skin"].clone();account["skinModel"]=json!(e.model);}
+ if account["type"]=="microsoft"{return}let Ok(v)=index(rt)else{return};let Some(e)=v.selected.get(&account_key(account)).and_then(|id|v.skins.iter().find(|e|&e.id==id))else{return};if let Ok(skin)=public(rt,e){account["skin"]=skin["skin"].clone();account["skinModel"]=json!(e.model);}
 }
 #[tauri::command]
 pub fn skin_library_import(
     rt: tauri::State<Runtime>,
     name: String,
     png_base64: String,
+    preserve_variant: Option<bool>,
     model: String,
 ) -> Result<Value, String> {
     if png_base64.len() > 1_400_000 {
@@ -142,6 +143,13 @@ pub fn skin_library_import(
     let bytes = STANDARD
         .decode(png_base64)
         .map_err(|_| "Invalid PNG data")?;
+    if preserve_variant==Some(true) {
+        let id=format!("{:x}",Sha256::digest(&bytes));
+        if let Some(entry)=index(&rt)?.skins.iter().find(|e|e.id==id && e.model!=model){
+            save_variant(&rt,entry,bytes,&model)?;
+            return list(&rt)
+        }
+    }
     import_bytes(&rt, &name, bytes, &model)
 }
 fn import_bytes(rt: &Runtime, name: &str, bytes: Vec<u8>, model: &str) -> Result<Value, String> {
@@ -249,7 +257,7 @@ pub async fn skin_library_apply(
     if let Some(g) = game(&rt) {
         publish(&rt, &g)?
     }
-    if selected["type"]=="local"{return auth::account_snapshot(&rt)}
+    if selected["type"]!="microsoft"{return auth::account_snapshot(&rt)}
     Ok(result)
 }
 
@@ -272,10 +280,12 @@ fn account_key(a: &Value) -> String {
 
 fn game(rt: &Runtime) -> Option<PathBuf> {
     let j = rt.job.lock().unwrap();
-    if j["stage"] != "Playing" {
+    if j["stage"] != "Playing" || j["cleanTest"]==true {
         return None;
     }
-    profile_dir(rt, j["profileId"].as_str()?).ok()
+    let dir=profile_dir(rt,j["profileId"].as_str()?).ok()?;
+    let profile:Value=serde_json::from_slice(&fs::read(dir.join("profile.json")).ok()?).ok()?;
+    crate::game_dir(rt,&profile).ok()
 }
 fn publish(rt: &Runtime, g: &Path) -> Result<(), String> {
     let account = auth::restore_account(rt, &Value::Null)?;
@@ -291,7 +301,18 @@ fn publish(rt: &Runtime, g: &Path) -> Result<(), String> {
         .skins
         .iter()
         .into_iter()
-        .map(|e| {let face=public(rt,e).ok().and_then(|s|crate::social::face(&s));json!({"id":e.id,"name":e.name,"model":e.model,"created":e.created,"face":face})})
+        .map(|e| {
+            // Content-addressed previews let the game select without applying a skin.
+            if let Ok(source) = file(rt, &e.id) {
+                let previews = g.join("unbox-skin-previews");
+                let destination = previews.join(format!("{}.png", e.id));
+                if !destination.is_file() {
+                    if fs::create_dir_all(&previews).is_ok() {
+                        if let Ok(bytes) = fs::read(source) { let _ = atomic(&destination, &bytes); }
+                    }
+                }
+            }
+            let face=public(rt,e).ok().and_then(|s|crate::social::face(&s));json!({"id":e.id,"name":e.name,"model":e.model,"created":e.created,"face":face})})
         .collect::<Vec<_>>();
     let active_json = if let Some(e) = active {
         let bytes = fs::read(file(rt, &e.id)?).map_err(|_| "A saved skin file is missing")?;

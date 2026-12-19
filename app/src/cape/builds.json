@@ -1,0 +1,10 @@
+{
+  "26.3":    { "fabric": "unbox-capes.jar", "neoforge": "unbox-capes.jar" },
+  "26.2":    { "fabric": "unbox-capes-26.2.jar", "neoforge": "unbox-capes-26.2.jar" },
+  "26.1.2":  { "fabric": "unbox-capes.jar", "neoforge": "unbox-capes.jar" },
+  "26.1":    { "fabric": "unbox-capes.jar", "neoforge": "unbox-capes.jar" },
+  "1.21.11": { "fabric": "unbox-capes-1.21.11-fabric.jar", "neoforge": "unbox-capes-1.21.11-neoforge.jar" },
+  "1.20.1":  { "fabric": "unbox-capes-1.20.1-fabric.jar", "neoforge": "unbox-capes-1.20.1-neoforge.jar" },
+  "1.16.5":  { "fabric": "unbox-capes-1.16.5-fabric.jar" },
+  "1.8.9":   { "forge": "unbox-capes-1.8.9-forge.jar" }
+}

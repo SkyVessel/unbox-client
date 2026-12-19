@@ -2,8 +2,8 @@
 """Prepare a hash-verified development runtime without touching player profiles.
 
 Usage: python3 scripts/prepare-game-runtime.py 26.3 [--neoforge]
-Requires the official metadata and client at .cache/VERSION.json and
-.cache/client-VERSION.jar. Downloads are isolated under .cache/runtime-VERSION.
+Downloads Mojang client libraries and Fabric under the project cache.
+Pass --compile-only to omit audio and other game assets.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -33,7 +33,13 @@ def sha1(path):
 
 
 def fetch(url):
-    return OPENER.open(urllib.request.Request(url, headers={'User-Agent': 'Unbox-development-runtime'}), timeout=120).read()
+    for attempt in range(3):
+        try:
+            with OPENER.open(urllib.request.Request(url, headers={'User-Agent': 'Unbox-development-runtime'}), timeout=60) as response:
+                return response.read()
+        except OSError as error:
+            if attempt == 2:
+                raise RuntimeError(f'Cannot download {url}') from error
 
 
 def verified(target, url, expected, cached=None):
@@ -71,20 +77,30 @@ def allowed(library):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('version', choices=NEOFORGE)
+    parser.add_argument('version', choices=(*NEOFORGE, '1.21.11', '1.20.1'))
     parser.add_argument('--neoforge', action='store_true')
-    parser.add_argument('--reuse-runtime', type=Path, default=Path.home() / 'Library/Application Support/dev.unbox.client/runtime')
+    parser.add_argument('--reuse-runtime', type=Path, default=ROOT / '.cache/reuse')
+    parser.add_argument('--compile-only', action='store_true')
     args = parser.parse_args()
     version = args.version
+    if args.neoforge and version not in NEOFORGE:
+        parser.error('No verified NeoForge installer is pinned for ' + version)
     runtime = ROOT / f'.cache/runtime-{version}'
     runtime.mkdir(parents=True, exist_ok=True)
     meta_path = ROOT / f'.cache/{version}.json'
+    if version in NEOFORGE:
+        digest = {
+            '26.1': '4607379d733dc2fdf463c113091332f5549dde54',
+            '26.1.2': 'b3013c0ca7ee49df3f76426290d178dab9bfd01e',
+            '26.3': '8a56e718e635b6285e362744be29149f3402cc6c',
+        }[version]
+        verified(meta_path, f'https://piston-meta.mojang.com/v1/packages/{digest}/{version}.json', digest)
     meta = json.loads(meta_path.read_text())
     if meta['id'] != version:
         raise ValueError('Unexpected Minecraft metadata version')
     client = ROOT / f'.cache/client-{version}.jar'
-    if sha1(client) != meta['downloads']['client']['sha1']:
-        raise ValueError('Minecraft client SHA-1 mismatch')
+    download = meta['downloads']['client']
+    verified(client, download['url'], download['sha1'])
     shutil.copy2(meta_path, runtime / f'{version}.json')
     jobs = []
     for lib in meta['libraries']:
@@ -102,19 +118,20 @@ def main():
         group, artifact, release = lib['name'].split(':')
         rel = f'{group.replace(".", "/")}/{artifact}/{release}/{artifact}-{release}.jar'
         url = lib['url'].rstrip('/') + '/' + rel
-        digest = lib.get('sha1') or fetch(url + '.sha1').decode().strip().split()[0]
+        digest = 'ff9e65cffca4a67f31523e1807fe0855940fcbfa' if (group, artifact, release) == ('net.fabricmc', 'fabric-loader', '0.19.5') else lib['sha1']
         jobs.append((runtime / 'libraries' / rel, url, digest, args.reuse_runtime / 'libraries' / rel))
     index = meta['assetIndex']
     index_rel = Path('assets/indexes') / f'{index["id"]}.json'
-    verified(runtime / index_rel, index['url'], index['sha1'], args.reuse_runtime / index_rel)
-    assets = json.loads((runtime / index_rel).read_text())['objects']
+    assets = {}
+    if not args.compile_only:
+        verified(runtime / index_rel, index['url'], index['sha1'], args.reuse_runtime / index_rel)
+        assets = json.loads((runtime / index_rel).read_text())['objects']
     for digest in sorted({obj['hash'] for obj in assets.values()}):
         rel = Path('assets/objects') / digest[:2] / digest
         jobs.append((runtime / rel, f'https://resources.download.minecraft.net/{digest[:2]}/{digest}', digest, args.reuse_runtime / rel))
     with ThreadPoolExecutor(max_workers=12) as pool:
         results = list(pool.map(lambda job: verified(*job), jobs))
-    report = {'minecraft': version, 'clientSha1': sha1(client), 'runtime': str(runtime), 'assetIndex': index['id'], 'assetCount': len(assets), 'verifiedFiles': len(jobs), 'files': {key: results.count(key) for key in ('existing', 'reused', 'downloaded')}}
-    print(json.dumps(report), flush=True)
+    report = {'minecraft': version, 'clientSha1': sha1(client), 'runtime': str(runtime.relative_to(ROOT)), 'assetIndex': index['id'], 'assetCount': len(assets), 'verifiedFiles': len(jobs), 'files': {key: results.count(key) for key in ('existing', 'reused', 'downloaded')}}
     if args.neoforge:
         neo_version, installer_sha1 = NEOFORGE[version]
         neo_root = ROOT / ('.cache/neoforge/runtime' if version == '26.1' else f'.cache/neoforge-{version}/runtime')
@@ -149,7 +166,7 @@ def main():
             if not path.is_file() or (artifact.get('sha1') and sha1(path) != artifact['sha1']):
                 raise ValueError(f'NeoForge library verification failed: {path}')
         patched = neo_root / f'libraries/net/neoforged/minecraft-client-patched/{neo_version}/minecraft-client-patched-{neo_version}.jar'
-        report['neoforge'] = {'version': neo_version, 'installerSha1': installer_sha1, 'patchedSha1': sha1(patched), 'libraries': len(installed['libraries']), 'runtime': str(neo_root)}
+        report['neoforge'] = {'version': neo_version, 'installerSha1': installer_sha1, 'patchedSha1': sha1(patched), 'libraries': len(installed['libraries']), 'runtime': str(neo_root.relative_to(ROOT))}
     (runtime / 'preparation-report.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report, indent=2), flush=True)
 

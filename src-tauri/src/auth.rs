@@ -7,17 +7,24 @@ use std::{io::Cursor, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 const TOKEN: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
 const DEVICE: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode";
 const SCOPE: &str = "XboxLive.signin offline_access";
-const SERVICE: &str = "dev.unbox.client.microsoft";
+// A build pointed at another social service must never forward a previous
+// installation's cloud sessions to that service.
+static SERVICE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    format!("dev.unbox.community.microsoft:{}", crate::social::configured_origin().as_deref().unwrap_or("local"))
+});
 const VAULT: &str = "accounts-v2";
-// Public application identifier shared by debug and release builds; never a secret.
-const UNBOX_CLIENT_ID: &str = "0136aeab-bc7a-41b1-988e-08bf665fd53c";
+// Community builds use the distributor's public application ID, never a client secret.
+fn configured_id() -> Option<&'static str> {
+    option_env!("UNBOX_MICROSOFT_CLIENT_ID")
+        .filter(|id| uuid::Uuid::parse_str(id).is_ok_and(|id| !id.is_nil()))
+}
 const MAX_SKIN: usize = 1024 * 1024;
 #[derive(Default)] pub struct AuthState { pending: Option<Pending>, generation: u64 }
 struct Pending { id:String, device:String, client_id:String, expires:Instant, next:Instant, interval:u64, polling:bool }
 #[derive(Clone, Serialize, Deserialize)]
 struct Stored { refresh:String, access:String, expires:u64, client_id:String, xuid:String, account:Value }
 #[derive(Clone, Default, Serialize, Deserialize)]
-struct Vault { accounts:Vec<Stored>, selected:Option<String>, local:Option<String>, #[serde(default)] unbox:Vec<UnboxStored>, #[serde(skip)] offline:Vec<Value> }
+struct Vault { accounts:Vec<Stored>, selected:Option<String>, local:Option<String>, #[serde(default)] unbox:Vec<UnboxStored>, #[serde(default)] cloud:Vec<UnboxStored>, #[serde(skip)] offline:Vec<Value> }
 #[derive(Clone,Serialize,Deserialize)]
 struct UnboxStored { id:String, token:String, expires:u64, account:Value }
 pub struct Session { pub name:String, pub uuid:String, pub token:String, pub xuid:String, pub client_id:String }
@@ -31,8 +38,11 @@ fn field<'a>(v:&'a Value,k:&str)->Result<&'a str,String>{v[k].as_str().filter(|s
 fn canonical_uuid(id:&str)->Result<String,String>{uuid::Uuid::parse_str(id).map(|u|u.simple().to_string()).map_err(|_|"Invalid Minecraft profile ID".into())}
 fn key(s:&Stored)->String{format!("{}:{}",s.client_id,s.account["uuid"].as_str().unwrap_or_default())}
 // Ignore legacy auth-config.json so an upgrade cannot keep using another application's grants.
-fn client_id(_rt:&Runtime)->Result<String,String>{Ok(UNBOX_CLIENT_ID.into())}
-fn provider_name(id:&str)->&'static str{if id==UNBOX_CLIENT_ID{"Unbox"}else{"Previous application"}}
+fn client_id(_rt: &Runtime) -> Result<String, String> {
+    configured_id().map(str::to_owned)
+        .ok_or_else(|| "Microsoft sign-in is not configured for this community build.".into())
+}
+fn provider_name(id:&str)->&'static str{if Some(id)==configured_id(){"Unbox Community"}else{"Previous application"}}
 fn public_account(s:&Stored,current:Option<&str>)->Value{
     let mut a=json!({"accountId":key(s),"name":s.account["name"],"uuid":s.account["uuid"],"type":"microsoft","skinModel":s.account["skinModel"],"provider":provider_name(&s.client_id),"needsSignIn":s.refresh.is_empty()||current!=Some(s.client_id.as_str())});
     for k in ["skin","skinStatus"]{if !s.account[k].is_null(){a[k]=s.account[k].clone();}}a
@@ -40,27 +50,27 @@ fn public_account(s:&Stored,current:Option<&str>)->Value{
 impl Vault {
     fn selected_account(&self,current:Option<&str>)->Value{
         if let Some(name)=&self.local{return json!({"name":name,"type":"local"})}
-        if let Some(a)=self.offline.iter().find(|a|a["accountId"].as_str()==self.selected.as_deref()){return a.clone()}
-        self.accounts.iter().find(|a|Some(key(a))==self.selected).map(|a|public_account(a,current)).unwrap_or(Value::Null)
+        if let Some(a)=self.offline.iter().find(|a|a["accountId"].as_str()==self.selected.as_deref()){return self.with_cloud(a.clone())}
+        self.accounts.iter().find(|a|Some(key(a))==self.selected).map(|a|self.with_cloud(public_account(a,current))).unwrap_or(Value::Null)
     }
     fn upsert(&mut self,s:Stored,select:bool){let id=key(&s);self.accounts.retain(|a|key(a)!=id);self.accounts.push(s);if select{self.selected=Some(id);self.local=None;}}
     // Replace the same Minecraft identity only after fresh Unbox authorization has succeeded.
     fn authorize(&mut self,s:Stored){self.accounts.retain(|a|a.account["uuid"]!=s.account["uuid"]);self.upsert(s,true);}
     fn remove(&mut self,id:&str){self.unbox.retain(|s|s.account["accountId"]!=id);self.accounts.retain(|s|key(s)!=id);if self.selected.as_deref()==Some(id){self.selected=None;}}
-    fn snapshot(&self,current:Option<&str>)->Value{json!({"accounts":self.accounts.iter().map(|s|public_account(s,current)).chain(self.offline.iter().cloned()).collect::<Vec<_>>(),"account":self.selected_account(current)})}
+    fn snapshot(&self,current:Option<&str>)->Value{json!({"accounts":self.accounts.iter().map(|s|public_account(s,current)).chain(self.offline.iter().cloned()).map(|a|self.with_cloud(a)).collect::<Vec<_>>(),"account":self.selected_account(current)})}
 }
 #[cfg(target_os="macos")]
-fn read_secure(name:&str)->Result<Option<Vec<u8>>,String>{crate::credential_cache::read(SERVICE,name,||match security_framework::passwords::get_generic_password(SERVICE,name){Ok(b)=>Ok(Some(b)),Err(e) if e.code()==-25300=>Ok(None),Err(_)=>Err("macOS Keychain is locked or access was denied. Allow Unbox access and retry.".into())})}
+fn read_secure(name:&str)->Result<Option<Vec<u8>>,String>{crate::credential_cache::read(&SERVICE,name,||match security_framework::passwords::get_generic_password(&SERVICE,name){Ok(b)=>Ok(Some(b)),Err(e) if e.code()==-25300=>Ok(None),Err(_)=>Err("macOS Keychain is locked or access was denied. Allow Unbox access and retry.".into())})}
 #[cfg(target_os="macos")]
-fn save_vault(v:&Vault)->Result<(),String>{let bytes=serde_json::to_vec(v).map_err(|_|"Could not encode accounts")?;crate::credential_cache::write(SERVICE,VAULT,&bytes,||security_framework::passwords::set_generic_password(SERVICE,VAULT,&bytes).map_err(|_|"macOS Keychain could not save accounts. Allow Unbox access and retry.".into()))}
+fn save_vault(v:&Vault)->Result<(),String>{let bytes=serde_json::to_vec(v).map_err(|_|"Could not encode accounts")?;crate::credential_cache::write(&SERVICE,VAULT,&bytes,||security_framework::passwords::set_generic_password(&SERVICE,VAULT,&bytes).map_err(|_|"macOS Keychain could not save accounts. Allow Unbox access and retry.".into()))}
 #[cfg(not(any(target_os="macos",target_os="windows")))]
 fn read_secure(_: &str)->Result<Option<Vec<u8>>,String>{Err("Secure account storage is currently supported on macOS only".into())}
 #[cfg(not(any(target_os="macos",target_os="windows")))]
 fn save_vault(_: &Vault)->Result<(),String>{Err("Secure account storage is currently supported on macOS only".into())}
 #[cfg(target_os="windows")]
-fn read_secure(name:&str)->Result<Option<Vec<u8>>,String>{crate::windows_vault::read(SERVICE,name)}
+fn read_secure(name:&str)->Result<Option<Vec<u8>>,String>{crate::windows_vault::read(&SERVICE,name)}
 #[cfg(target_os="windows")]
-fn save_vault(v:&Vault)->Result<(),String>{crate::windows_vault::write(SERVICE,VAULT,&serde_json::to_vec(v).map_err(|_|"Could not encode accounts")?)}
+fn save_vault(v:&Vault)->Result<(),String>{crate::windows_vault::write(&SERVICE,VAULT,&serde_json::to_vec(v).map_err(|_|"Could not encode accounts")?)}
 fn load_vault()->Result<Vault,String>{
     if let Some(b)=read_secure(VAULT)?{return serde_json::from_slice(&b).map_err(|_|"Saved account storage is invalid; it has not been overwritten.".into())}
     let mut v=Vault::default();
@@ -89,7 +99,7 @@ fn load_accounts(rt:&Runtime)->Result<Vault,String>{
 }
 fn remove_legacy()->Result<(),String>{
     #[cfg(target_os="macos")]
-    match security_framework::passwords::delete_generic_password(SERVICE,"primary"){Ok(())=>{},Err(e) if e.code()==-25300=>{},Err(_)=>return Err("Could not remove the legacy credential from Keychain. Retry removing the account.".into())}
+    match security_framework::passwords::delete_generic_password(&SERVICE,"primary"){Ok(())=>{},Err(e) if e.code()==-25300=>{},Err(_)=>return Err("Could not remove the legacy credential from Keychain. Retry removing the account.".into())}
     Ok(())
 }
 pub fn restore_account(rt:&Runtime,previous:&Value)->Result<Value,String>{
@@ -98,9 +108,84 @@ pub fn restore_account(rt:&Runtime,previous:&Value)->Result<Value,String>{
     if account.is_null()&&read_secure(VAULT)?.is_none()&&previous["type"]=="local"{let mut migrated=v;migrated.local=Some(field(previous,"name")?.to_owned());save_vault(&migrated)?;return Ok(load_accounts(rt)?.selected_account(None))}Ok(account)
 }
 #[tauri::command]
-pub fn auth_info()->Value{json!({"configured":true,"clientId":UNBOX_CLIENT_ID,"provider":"Unbox"})}
+pub fn auth_info()->Value{json!({"configured":configured_id().is_some(),"clientId":configured_id(),"provider":"Unbox Community","socialConfigured":crate::social::configured_origin().is_some()})}
 #[tauri::command]
 pub async fn auth_accounts(rt:tauri::State<'_,Runtime>)->Result<Value,String>{let _guard=rt.auth.lock().await;Ok(snapshot(&rt,&load_accounts(&rt)?))}
+async fn unbox_request(rt: &Runtime, action: &str, body: Value, token: Option<&str>) -> Result<Value,String> {
+ let mut request=client()?.post(format!("{}/v1/accounts/v2/{action}",crate::social::endpoint(rt)?)).json(&body);
+ if let Some(token)=token{request=request.bearer_auth(token);}
+ let response=request.send().await.map_err(|_|"Unbox account service is unreachable")?;
+ let status=response.status();
+ let value:Value=response.json().await.map_err(|_|"Invalid account service response")?;
+ if !status.is_success(){return Err(value["error"].as_str().unwrap_or("Account request failed").chars().take(180).collect())}
+ Ok(value)
+}
+
+impl Vault {
+ fn with_cloud(&self, mut account:Value)->Value {
+  if account.is_null(){return account}
+  let microsoft=account["type"]=="microsoft";
+  let matched=self.cloud.iter().find(|entry|if microsoft{entry.account["microsoftUuid"]==account["uuid"]}else{entry.account["accountId"]==account["accountId"]});
+  if let Some(cloud)=matched{
+   account["unboxId"]=json!(cloud.id);
+   account["microsoftUuid"]=cloud.account["microsoftUuid"].clone();
+   if !microsoft{
+    account["type"]=json!("unbox");account["provider"]=json!("Unbox");account["name"]=cloud.account["name"].clone();
+    account["cloudSessionExpired"]=json!(cloud.expires<=now()*1000);
+   }
+  }
+  account
+ }
+ fn accept_cloud(&mut self, mut cloud:UnboxStored)->Result<(),String>{
+  let uuid=canonical_uuid(field(&cloud.account,"uuid")?)?;
+  if cloud.account["type"]!="unbox"||cloud.account["unboxId"]!=cloud.id||!local_name(field(&cloud.account,"name")?)||
+    cloud.token.len()!=64||!cloud.token.bytes().all(|c|c.is_ascii_hexdigit()){return Err("Invalid Unbox account response".into())}
+  let existing=self.offline.iter_mut().find(|entry|entry["uuid"]==uuid);
+  let id=if let Some(local)=existing{
+   local["name"]=cloud.account["name"].clone();field(local,"accountId")?.to_owned()
+  }else{
+   let id=field(&cloud.account,"accountId")?.to_owned();
+   self.offline.push(json!({"accountId":id,"uuid":uuid,"name":cloud.account["name"],"type":"local","provider":"Local"}));
+   id
+  };
+  cloud.account["accountId"]=json!(id);
+  self.cloud.retain(|entry|entry.id!=cloud.id);self.cloud.push(cloud);
+  self.selected=Some(id);self.local=None;Ok(())
+ }
+}
+
+pub(crate) fn unbox_identity(account:&Value)->Result<(String,String),String>{
+ let vault=load_vault()?;
+ let entry=vault.cloud.iter().find(|s|account["unboxId"]==s.id).ok_or("Sign in to Unbox again")?;
+ if entry.expires<=now()*1000{return Err("Unbox session expired. Sign in again to use online features.".into())}
+ Ok((entry.id.clone(),entry.token.clone()))
+}
+#[tauri::command]
+pub async fn auth_unbox_password(rt:tauri::State<'_,Runtime>,mode:String,email:String,password:String)->Result<Value,String>{
+ if !matches!(mode.as_str(),"register"|"login"){return Err("Invalid account action".into())}
+ let selected={let _guard=rt.auth.lock().await;restore_account(&rt,&Value::Null)?};
+ let proof=if selected["type"]=="local"&&mode=="register"{Some(crate::social::authenticated_token(&rt,&selected).await?)}else if selected["type"]=="local"{Some(crate::social::local_token(&selected)?)}else{None};
+ let mut state=rt.auth.lock().await;
+ let mut vault=load_accounts(&rt)?;
+ if vault.selected_account(client_id(&rt).ok().as_deref())["accountId"]!=selected["accountId"]{return Err("Account changed. Try again.".into())}
+ let response=unbox_request(&rt,&mode,json!({"email":email,"password":password,"name":selected["name"]}),proof.as_deref()).await?;
+ let cloud:UnboxStored=serde_json::from_value(response).map_err(|_|"Invalid account response")?;
+ if mode=="register"&&proof.is_some()&&cloud.account["uuid"]!=selected["uuid"]{return Err("Account upgrade did not retain your player identity.".into())}
+ vault.accept_cloud(cloud)?;save_offline(&rt,&vault.offline)?;save_vault(&vault)?;
+ state.generation+=1;state.pending=None;Ok(snapshot(&rt,&vault))
+}
+#[tauri::command]
+pub async fn auth_unbox_link(rt:tauri::State<'_,Runtime>,unbox_id:String)->Result<Value,String>{
+ let selected={let _guard=rt.auth.lock().await;restore_account(&rt,&Value::Null)?};
+ if selected["type"]!="microsoft"{return Err("Select the Minecraft account you want to link.".into())}
+ let verified=crate::social::authenticated_token(&rt,&selected).await?;
+ let _guard=rt.auth.lock().await;let mut vault=load_accounts(&rt)?;
+ if vault.selected_account(client_id(&rt).ok().as_deref())["accountId"]!=selected["accountId"]{return Err("Account changed. Try again.".into())}
+ let cloud=vault.cloud.iter_mut().find(|s|s.id==unbox_id).ok_or("Sign in to the Unbox account you want to link.")?;
+ unbox_request(&rt,"link",json!({"session":cloud.token}),Some(&verified)).await?;
+ cloud.account["microsoftUuid"]=selected["uuid"].clone();save_vault(&vault)?;Ok(snapshot(&rt,&vault))
+}
+
 #[tauri::command]
 pub async fn auth_select(rt:tauri::State<'_,Runtime>,account_id:String)->Result<Value,String>{
     let mut a=rt.auth.lock().await;let mut v=load_accounts(&rt)?;
@@ -117,6 +202,10 @@ pub async fn auth_local_rename(rt:tauri::State<'_,Runtime>,account_id:String,nam
  if rt.job.lock().unwrap()["busy"]==true{return Err("Close Minecraft before changing your name".into())}
  if !local_name(&name){return Err("Use 1–16 letters, numbers or underscores".into())}
  let _guard=rt.auth.lock().await;let mut v=load_accounts(&rt)?;
+ if let Some(cloud)=v.cloud.iter_mut().find(|s|s.account["accountId"]==account_id){
+  unbox_request(&rt,"rename",json!({"name":name}),Some(&cloud.token)).await?;
+  cloud.account["name"]=json!(name);save_vault(&v)?;
+ }
  let p=v.offline.iter_mut().find(|a|a["accountId"]==account_id).ok_or("Only local identities can be renamed here")?;p["name"]=json!(name);save_offline(&rt,&v.offline)?;Ok(snapshot(&rt,&v))
 }
 #[tauri::command]
@@ -241,7 +330,7 @@ pub(crate) async fn apply_skin_bytes(
     Ok(v.snapshot(client_id(rt).ok().as_deref()))
 }
 pub(crate) fn account_snapshot(rt: &Runtime) -> Result<Value, String> {
-    let mut result=load_accounts(&rt)?.snapshot(client_id(rt).ok().as_deref());crate::skin_library::decorate(rt,&mut result["account"]);Ok(result)
+    Ok(snapshot(rt, &load_accounts(rt)?))
 }
 pub(crate) fn validate_local_skin(bytes: &[u8]) -> Result<(), String> {
     validate_png(bytes, "classic")?;
@@ -254,7 +343,22 @@ pub(crate) fn validate_local_skin(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 async fn refresh(api:&Api,s:&Stored)->Result<Stored,String>{
-    let r=api.c.post(&api.microsoft).form(&[("client_id",s.client_id.as_str()),("grant_type","refresh_token"),("refresh_token",s.refresh.as_str()),("scope",SCOPE)]).send().await.map_err(|_|"Could not refresh your account. Check your connection.")?;
+    let form=[("client_id",s.client_id.as_str()),("grant_type","refresh_token"),("refresh_token",s.refresh.as_str()),("scope",SCOPE)];
+    let send=|| api.c.post(&api.microsoft).form(&form).send();
+    let first=send().await;
+    // Only retry a connection failure. After delivery, Microsoft may have rotated the token.
+    let response=match first {
+        Err(e) if e.is_connect()=>{
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            send().await
+        }
+        other=>other,
+    };
+    let r=response.map_err(|e| {
+        if e.is_timeout() {"Microsoft account refresh timed out. Try Launch again."}
+        else if e.is_connect() {"Could not connect to Microsoft sign-in. Check your connection and try Launch again."}
+        else {"The connection ended before Microsoft account refresh completed. Try Launch again."}
+    })?;
     let mut oauth=checked(r,"Microsoft session refresh").await?;
     if oauth["refresh_token"].is_null(){oauth["refresh_token"]=json!(s.refresh)}
     Ok(Stored{refresh:field(&oauth,"refresh_token")?.into(),access:field(&oauth,"access_token")?.into(),..s.clone()})
@@ -306,7 +410,12 @@ pub async fn auth_upload_skin(rt:tauri::State<'_,Runtime>,account_id:String,png_
 }
 #[tauri::command]
 pub async fn auth_sign_out(rt:tauri::State<'_,Runtime>,account_id:String)->Result<Value,String>{
-    let mut a=rt.auth.lock().await;a.generation+=1;a.pending=None;let mut v=load_accounts(&rt)?;v.offline.retain(|p|p["accountId"]!=account_id);save_offline(&rt,&v.offline)?;remove_legacy()?;v.remove(&account_id);save_vault(&v)?;Ok(snapshot(&rt,&v))
+    let mut a=rt.auth.lock().await;a.generation+=1;a.pending=None;let mut v=load_accounts(&rt)?;if let Some(index)=v.cloud.iter().position(|c|c.account["accountId"]==account_id){
+      let session=v.cloud.remove(index);
+      if session.expires>now()*1000{let _=unbox_request(&rt,"logout",json!({}),Some(&session.token)).await;}
+      save_vault(&v)?;return Ok(snapshot(&rt,&v))
+    }
+    v.offline.retain(|p|p["accountId"]!=account_id);save_offline(&rt,&v.offline)?;remove_legacy()?;v.remove(&account_id);save_vault(&v)?;Ok(snapshot(&rt,&v))
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn skin_origin_is_restricted(){assert!(skin_url("https://textures.minecraft.net/texture/abc"));for u in ["http://textures.minecraft.net/texture/abc","https://textures.minecraft.net.evil.example/texture/x","https://example.com/x","https://textures.minecraft.net:444/texture/x","https://user@textures.minecraft.net/texture/x"]{assert!(!skin_url(u));}}}
 
@@ -335,6 +444,7 @@ pub async fn auth_sign_out(rt:tauri::State<'_,Runtime>,account_id:String)->Resul
 #[cfg(test)]
 mod lifecycle_tests {
     use super::*;
+    const UNBOX_CLIENT_ID:&str="00000000-0000-4000-8000-000000000011";
     const PLAYER:&str="00000000000040008000000000000001";
     fn saved(id:&str,provider:&str)->Stored { Stored{refresh:"refresh-private".into(),access:"mc-private".into(),expires:now()+3600,client_id:provider.into(),xuid:"xuid".into(),account:json!({"name":"Fixture","uuid":id,"skinModel":"classic","access_token":"must-not-leak"})} }
     fn png_skin(w:u32,h:u32)->Vec<u8>{let mut bytes=Vec::new();{let mut e=png::Encoder::new(&mut bytes,w,h);e.set_color(png::ColorType::Rgba);e.set_depth(png::BitDepth::Eight);e.write_header().unwrap().write_image_data(&vec![180;(w*h*4)as usize]).unwrap();}bytes}
@@ -353,12 +463,13 @@ mod lifecycle_tests {
     async fn unbox_registration_ignores_old_config_and_requires_fresh_authorization(){
         let root=std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());std::fs::create_dir_all(&root).unwrap();
         let rt=Runtime{root:root.clone(),resources:root.clone(),job:std::sync::Arc::default(),auth:std::sync::Arc::default(),social:std::sync::Arc::default()};
-        assert_eq!(client_id(&rt).unwrap(),UNBOX_CLIENT_ID);
-        std::fs::write(root.join("auth-config.json"),r#"{"clientId":"170105bd-9573-4222-b09c-6f24c3b77cd8"}"#).unwrap();
-        assert_eq!(client_id(&rt).unwrap(),UNBOX_CLIENT_ID);assert_eq!(auth_info()["configured"],true);
-        let old=saved(PLAYER,"170105bd-9573-4222-b09c-6f24c3b77cd8");let mut v=Vault::default();v.upsert(old.clone(),true);
+        assert_eq!(client_id(&rt).ok().as_deref(),configured_id());
+        std::fs::write(root.join("auth-config.json"),r#"{"clientId":"previous-app"}"#).unwrap();
+        assert_eq!(client_id(&rt).ok().as_deref(),configured_id());assert_eq!(auth_info()["configured"],configured_id().is_some());
+        let old=saved(PLAYER,"previous-app");let mut v=Vault::default();v.upsert(old.clone(),true);
         assert_eq!(v.selected_account(Some(UNBOX_CLIENT_ID))["needsSignIn"],true);
-        assert!(usable(&rt,&mut v,&key(&old),&Api::new().unwrap()).await.err().unwrap().contains("authorize Unbox"));
+        let error=usable(&rt,&mut v,&key(&old),&Api::new().unwrap()).await.err().unwrap();
+        assert!(error.contains(if configured_id().is_some() {"authorize Unbox"} else {"not configured"}));
         assert_eq!(v.accounts.len(),1);assert_eq!(v.accounts[0].refresh,"refresh-private");
         v.upsert(saved("00000000000040008000000000000002","old-app"),false);
         v.authorize(saved(PLAYER,UNBOX_CLIENT_ID));assert_eq!(v.accounts.len(),2);
@@ -403,6 +514,29 @@ mod lifecycle_tests {
         let result=upload_skin(&api,&saved(PLAYER,UNBOX_CLIENT_ID),bytes.clone(),"slim").await.unwrap();assert_eq!(result["skinModel"],"slim");assert_eq!(result["skin"],format!("data:image/png;base64,{}",STANDARD.encode(&bytes)));
         let req=request.await.unwrap().remove(0);let text=String::from_utf8_lossy(&req);assert!(text.starts_with("POST /minecraft/profile/skins"));assert!(text.contains("Bearer mc-private"));assert!(text.contains("name=\"variant\"\r\n\r\nslim"));assert!(text.contains("filename=\"skin.png\""));assert!(!text.contains("refresh-private"));assert!(req.windows(bytes.len()).any(|w|w==bytes));
         let(api,task)=mock(vec![(200,json!({"id":"00000000000040008000000000000002"}))]).await;assert!(upload_skin(&api,&saved(PLAYER,UNBOX_CLIENT_ID),bytes,"classic").await.unwrap_err().contains("different account"));task.await.unwrap();
+    }
+    #[tokio::test]
+    async fn refresh_recovers_when_the_first_connection_cannot_resolve() {
+        use reqwest::dns::{Addrs, Name, Resolve, Resolving};
+        use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+        struct Resolver(AtomicUsize);
+        impl Resolve for Resolver {
+            fn resolve(&self, _: Name) -> Resolving {
+                let first=self.0.fetch_add(1,Ordering::SeqCst)==0;
+                Box::pin(async move {
+                    if first {return Err(std::io::Error::other("Temporary DNS failure").into())}
+                    Ok(Box::new(std::iter::once("127.0.0.1:0".parse().unwrap())) as Addrs)
+                })
+            }
+        }
+        let (mut api,requests)=mock(vec![(200,json!({"access_token":"ms-new","refresh_token":"rotated"}))]).await;
+        let resolver=Arc::new(Resolver(AtomicUsize::new(0)));
+        api.c=reqwest::Client::builder().no_proxy().dns_resolver(resolver.clone()).build().unwrap();
+        api.microsoft=api.microsoft.replace("127.0.0.1","microsoft.test");
+        let result=refresh(&api,&saved(PLAYER,UNBOX_CLIENT_ID)).await.unwrap();
+        assert_eq!(result.refresh,"rotated");
+        assert_eq!(resolver.0.load(Ordering::SeqCst),2);
+        assert_eq!(requests.await.unwrap().len(),1);
     }
     #[tokio::test]
     async fn refresh_revocation_and_missing_entitlement_are_actionable(){
@@ -451,10 +585,16 @@ fn make_social_proof(cert:&Value,challenge:&str,id:&str,token:&str,uuid:&str)->R
  #[test]fn proof_signs_bound_challenge_and_contains_no_private_credentials(){
   use sha2::{Digest,Sha256};
   use ring::signature::{RsaKeyPair,UnparsedPublicKey,RSA_PKCS1_2048_8192_SHA256};
-  let cert:Value=serde_json::from_str(include_str!("../test-data/player-proof-key.json")).unwrap();
-  let proof=make_social_proof(&cert,&"b".repeat(32),"test-id","test-social-token",&"c".repeat(32)).unwrap();
+  // Generate a disposable in-memory fixture, never commit player credentials.
+  let output=crate::process::command("openssl")
+      .args(["genpkey","-algorithm","RSA","-pkeyopt","rsa_keygen_bits:2048"])
+      .output().expect("Install OpenSSL to run the player proof test");
+  assert!(output.status.success());
+  let mut cert=json!({"keyPair":{"privateKey":String::from_utf8(output.stdout).unwrap()},"publicKeySignatureV2":"fixture","expiresAt":"2030-01-01T00:00:00Z"});
   let private=STANDARD.decode(cert["keyPair"]["privateKey"].as_str().unwrap().lines().filter(|l|!l.starts_with("-----")).collect::<String>()).unwrap();
   let key=RsaKeyPair::from_pkcs8(&private).unwrap();
+  cert["keyPair"]["publicKey"]=json!(STANDARD.encode(key.public().as_ref()));
+  let proof=make_social_proof(&cert,&"b".repeat(32),"test-id","test-social-token",&"c".repeat(32)).unwrap();
   let message=format!("Unbox friends certificate proof v1\ntest-id\n{:x}\n{}\n{}",Sha256::digest(b"test-social-token"),"b".repeat(32),"c".repeat(32));
   let signature=STANDARD.decode(proof["signature"].as_str().unwrap()).unwrap();
   let verifier=UnparsedPublicKey::new(&RSA_PKCS1_2048_8192_SHA256,key.public().as_ref());
@@ -476,4 +616,22 @@ fn make_social_proof(cert:&Value,challenge:&str,id:&str,token:&str,uuid:&str)->R
   v.offline[0]["name"]=json!("NewName");assert_eq!(v.selected_account(None)["uuid"],p["uuid"]);
  }
  #[test]fn old_local_profile_keeps_java_uuid_and_previous_skin_selection_key(){let mut v=Vault::default();v.local=Some("Notch".into());assert!(migrate_offline(&mut v));let p=v.selected_account(None);assert_eq!(p["uuid"],"b50ad385829d3141a2167e7d7539ba7f");assert_eq!(p["accountId"],"local:Notch");assert!(!migrate_offline(&mut v));}
+}
+
+#[cfg(test)]
+mod registered_accounts {
+ use super::*;
+
+ #[test]
+ fn cloud_login_retains_the_original_profile_key_and_game_uuid(){
+  let id="00000000-0000-4000-8000-000000000001";let uuid="00000000000040008000000000000001";
+  let local=json!({"accountId":"local:legacy","uuid":uuid,"name":"User","type":"local","skinModel":"slim"});
+  let mut vault=Vault::default();vault.offline.push(local);vault.selected=Some("local:legacy".into());
+  let cloud=UnboxStored{id:id.into(),token:"a".repeat(64),expires:(now()+3600)*1000,account:json!({"accountId":format!("unbox:{id}"),"uuid":uuid,"name":"User","type":"unbox","unboxId":id})};
+  vault.accept_cloud(cloud).unwrap();
+  let selected=vault.selected_account(None);
+  assert_eq!(selected["type"],"unbox");assert_eq!(selected["uuid"],uuid);assert_eq!(selected["accountId"],"local:legacy");assert_eq!(selected["skinModel"],"slim");assert_eq!(vault.offline.len(),1);
+  assert!(!vault.snapshot(None).to_string().contains(&"a".repeat(64)));
+  vault.cloud.clear();assert_eq!(vault.selected_account(None)["type"],"local");assert_eq!(vault.selected_account(None)["uuid"],uuid);
+ }
 }

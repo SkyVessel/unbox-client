@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Unbox Client",
-  "version": "0.2.18",
-  "identifier": "dev.unbox.client",
+  "productName": "Unbox Community",
+  "version": "0.2.31",
+  "identifier": "dev.unbox.community",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -12,17 +12,22 @@
   "app": {
     "windows": [
       {
-        "title": "Unbox Client",
+        "title": "Unbox Community",
         "width": 1280,
         "height": 820,
         "minWidth": 1000,
         "minHeight": 720,
-        "backgroundColor": "#28292D"
+        "transparent": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "theme": "Light",
+        "resizable": true
       }
     ],
     "security": {
       "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src ipc: http://ipc.localhost"
-    }
+    },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,
@@ -42,10 +47,8 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVFMTc2REMxNEE5RjY0NkIKUldSclpKOUt3VzBYN2xlajdWVGFpSC9zNkU3SnVDS0xTLytJNHJmQzVjSHRaa0lSNHZDc29PUHAK",
-      "endpoints": [
-        "https://github.com/SkyVessel/unbox-client/releases/latest/download/latest.json"
-      ]
+      "pubkey": "",
+      "endpoints": []
     }
   }
 }

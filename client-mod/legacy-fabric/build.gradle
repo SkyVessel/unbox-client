@@ -1,0 +1,22 @@
+plugins { id 'fabric-loom' version '1.14.10' }
+group = 'dev.unbox'
+version = '1.0'
+base.archivesName = 'unbox-client-1.16.5'
+repositories { maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } } }
+dependencies {
+    minecraft 'com.mojang:minecraft:1.16.5'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.19.5'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.42.0+1.16'
+    modImplementation 'maven.modrinth:modmenu:1.16.23'
+}
+tasks.compileJava { options.release = 8 }
+tasks.processResources {
+    from('../src/main/resources') {
+        include 'assets/unbox/textures/ui/logo.png', 'assets/unbox/textures/ui/logo.png.mcmeta'
+    }
+}
+
+tasks.compileJava {
+    source file('../src/main/java/dev/unbox/client/OfficialFeatures.java')
+}

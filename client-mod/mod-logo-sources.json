@@ -1,0 +1,87 @@
+{
+  "legacy": [
+    {
+      "module": "hitcolor",
+      "upstreamPath": "DamageTint/src/main/resources/icon.png",
+      "sha256": "73f3a87f8ceee8e25fff28ec5edd833e08477bb1a1f4e3ea64beb2fd2cdb60cc"
+    },
+    {
+      "module": "particles",
+      "upstreamPath": "OverflowParticles/src/main/resources/icon.png",
+      "sha256": "a95dd38b16be15b23c5ef32d0292eee049d49f22935ce1785cbd18c420eb3484"
+    },
+    {
+      "module": "scoreboard",
+      "upstreamPath": "VanillaHUD/src/main/resources/assets/vanillahud/icon.png",
+      "sha256": "f394f0692eb6c9a2090e43ac24cfa8efa6d994d22d03784997a502f9d5d3ea4e"
+    },
+    {
+      "module": "tab",
+      "upstreamPath": "VanillaHUD/src/main/resources/assets/vanillahud/icon.png",
+      "sha256": "f394f0692eb6c9a2090e43ac24cfa8efa6d994d22d03784997a502f9d5d3ea4e"
+    },
+    {
+      "module": "hotbar",
+      "upstreamPath": "VanillaHUD/src/main/resources/assets/vanillahud/icon.png",
+      "sha256": "f394f0692eb6c9a2090e43ac24cfa8efa6d994d22d03784997a502f9d5d3ea4e"
+    },
+    {
+      "module": "hand",
+      "upstreamPath": "Antimations/src/main/resources/assets/antimations/antimations.png",
+      "sha256": "49994cf7ad53000cf8f8c6295d814e4e76c7cedd0b625b656ee89a9740f0997f"
+    },
+    {
+      "module": "blur",
+      "upstreamPath": "PolyBlur/src/main/resources/icon.png",
+      "sha256": "5b727e66cbfb9798ae96d05fc3542a062bf227eb69a93204102ac685431e5b04"
+    },
+    {
+      "module": "time",
+      "upstreamPath": "PolyTime/src/main/resources/icon.png",
+      "sha256": "c3616336ffbed49f505563baa84174972c745ff0a2bf412ccc03966ee19c7ab7"
+    },
+    {
+      "module": "classic",
+      "upstreamPath": "OverflowAnimationsV2/src/main/resources/overflowanimations_dark.svg",
+      "sha256": "095c25e843fd9570aec1cdd814f072f6bd057a821354bafe1a3ef8f045eeb6bb",
+      "renderedPngSha256": "d0b4dd066c2a4b0f8f14821a12c97871e11da0252c76886abf99d5199a7c7105",
+      "conversion": "Unchanged SVG rendered at its native 128 x 128 dimensions with transparent background."
+    },
+    {
+      "module": "itemphysics",
+      "upstreamPath": "ItemPhysicLite-112/src/main/resources/itemphysic.png",
+      "sha256": "27fa8459b31dd84e4fb1aecc79ed1a6f2261303c6620a407c8c0179855dd303e"
+    }
+  ],
+  "upstreams": "ports/pvp-independent/UPSTREAM.json",
+  "note": "Original project icons, unchanged. Identity and licensing remain with the upstream authors.",
+  "modern": [
+    {
+      "module": "handtweaks",
+      "url": "https://cdn.modrinth.com/data/kSdQkquZ/e67b846e0ef9acede4d781d2625b30adcd280fab.png",
+      "sha256": "dc3f78553030943e1bbf8cff6f555b5ee771f0d5e211c34af7c400141d7914e8"
+    },
+    {
+      "module": "lookbehind",
+      "project": "PgTT7cgt",
+      "url": "https://cdn.modrinth.com/data/PgTT7cgt/d05a76683b4d702853af159d884dd2915f9853ee.png",
+      "sha256": "28d49c397fa48f16edc2c652f5fb9e13cc29e0b7167285355d8083e331a6f183",
+      "license": {
+        "id": "GPL-3.0-or-later",
+        "name": "GNU General Public License v3.0 or later",
+        "url": null
+      }
+    },
+    {
+      "module": "shieldreturn",
+      "url": "https://cdn.modrinth.com/data/iMC3E00e/a417e7a89c5915bd8c6b17f8ed399ac1f60aaf49.png",
+      "sha256": "7297788109324478462c2138aac1b316b17a34621278b2da2d81cb8ecc391559"
+    },
+    {
+      "module": "colourscroller",
+      "sourceJar": "colourscroller-1.1.0_1.21.11.jar",
+      "sourcePath": "assets/colourscroller/icon.png",
+      "sha256": "4f76d2b4cbd64c3a19b1c84746a90e90b32fa6a0b2b98938e7241eb253a829c3"
+    }
+  ]
+}

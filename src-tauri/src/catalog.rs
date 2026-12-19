@@ -23,7 +23,7 @@ fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str, String> {
     v[k].as_str()
         .ok_or_else(|| format!("Modrinth response is missing {k}"))
 }
-fn identifier(s: &str) -> Result<(), String> {
+pub(crate) fn identifier(s: &str) -> Result<(), String> {
     if s.is_empty()
         || s.len() > 128
         || !s
@@ -35,10 +35,10 @@ fn identifier(s: &str) -> Result<(), String> {
         Ok(())
     }
 }
-fn client() -> Result<reqwest::Client, String> {
+pub(crate) fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent(concat!(
-            "SkyVessel/UnboxClient/",
+            "SkyVessel/UnboxCommunity/",
             env!("CARGO_PKG_VERSION"),
             " (https://github.com/SkyVessel/unbox-client)"
         ))
@@ -46,7 +46,7 @@ fn client() -> Result<reqwest::Client, String> {
         .timeout(Duration::from_secs(120))
         .redirect(reqwest::redirect::Policy::none())
         .build()
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("Modrinth setup: {e}"))
 }
 async fn response(r: reqwest::Response) -> Result<Value, String> {
     if !r.status().is_success() {
@@ -67,13 +67,13 @@ async fn response(r: reqwest::Response) -> Result<Value, String> {
     }
     serde_json::from_slice(&b).map_err(|_| "Invalid Modrinth response".into())
 }
-async fn get(c: &reqwest::Client, path: &str, query: &[(&str, String)]) -> Result<Value, String> {
+pub(crate) async fn get(c: &reqwest::Client, path: &str, query: &[(&str, String)]) -> Result<Value, String> {
     response(
         c.get(format!("{API}/{path}"))
             .query(query)
             .send()
             .await
-            .map_err(|_| "Could not reach Modrinth. Check your connection and retry.")?,
+            .map_err(|e| format!("Modrinth: {e}"))?,
     )
     .await
 }
@@ -85,10 +85,11 @@ fn project_type(kind: &str) -> Result<&'static str, String> {
         _ => Err("Unknown content type".into()),
     }
 }
-fn profile(rt: &Runtime, id: &str) -> Result<Value, String> {
+pub(crate) fn profile(rt: &Runtime, id: &str) -> Result<Value, String> {
     let p = profile_dir(rt, id)?.join("profile.json");
-    serde_json::from_slice(&fs::read(p).map_err(|_| "Profile no longer exists")?)
-        .map_err(|_| "Invalid profile".into())
+    let mut value = serde_json::from_slice(&fs::read(&p).map_err(|_| "Profile no longer exists")?).map_err(|_| "Invalid profile")?;
+    crate::launch_modes::read(p.parent().unwrap(), &mut value)?;
+    Ok(value)
 }
 pub(crate) fn writable(rt: &Runtime, id: &str) -> Result<Value, String> {
     let p = profile(rt, id)?;
@@ -97,6 +98,7 @@ pub(crate) fn writable(rt: &Runtime, id: &str) -> Result<Value, String> {
     }
     Ok(p)
 }
+fn shader_loader(p:&Value)->&'static str {if p["version"]=="1.8.9"{"optifine"}else{"iris"}}
 fn compatible(v: &Value, p: &Value, kind: &str) -> bool {
     v["game_versions"]
         .as_array()
@@ -108,11 +110,15 @@ fn compatible(v: &Value, p: &Value, kind: &str) -> bool {
         && (kind != "Shaders"
             || v["loaders"]
                 .as_array()
-                .is_some_and(|a| a.iter().any(|x| x == "iris")))
+                .is_some_and(|a| a.iter().any(|x| x == shader_loader(p))))
+}
+pub(crate) fn art_url(s:&str)->Option<reqwest::Url>{
+ let u=reqwest::Url::parse(s).ok()?;
+ (u.scheme()=="https"&&matches!(u.host_str(),Some("cdn.modrinth.com"|"cdn-raw.modrinth.com"))&&u.port().is_none()&&u.username().is_empty()&&u.password().is_none()).then_some(u)
 }
 fn safe_image(v: &Value) -> Value {
     v.as_str()
-        .filter(|s| cdn(s).is_ok())
+        .filter(|s| art_url(s).is_some())
         .map(|s| json!(s))
         .unwrap_or(Value::Null)
 }
@@ -139,8 +145,8 @@ fn facets(p: &Value, kind: &str, category: &str) -> Result<Value, String> {
     if kind == "Mods" && p["loader"].is_string() {
         v.push(json!([format!("categories:{}", field(p, "loader")?)]))
     }
-    if kind == "Shaders" {
-        v.push(json!(["categories:iris"]))
+    if kind == "Shaders" && p["loader"].is_string() {
+        v.push(json!([format!("categories:{}",shader_loader(p))]))
     }
     if category.len() > 1024 || category.split(',').count() > 12 {
         return Err("Too many categories".into());
@@ -160,12 +166,18 @@ pub async fn catalog_search(
     category: String,
     sort: String,
     offset: u32,
+    version_filter:Option<String>,
+    loader_filter:Option<String>,
 ) -> Result<Value, String> {
-    let p = if id.is_empty() { Value::Null } else { profile(&rt, &id)? };
+    let mut p = if id.is_empty() { json!({}) } else { profile(&rt, &id)? };
+    if id.is_empty(){
+     if let Some(v)=version_filter.filter(|v|!v.is_empty()){if !crate::game_catalog::safe_id(&v){return Err("Unsupported version filter".into())}p["version"]=json!(v);}
+     if let Some(v)=loader_filter.filter(|v|!v.is_empty()){if !["fabric","neoforge","forge"].contains(&v.as_str()){return Err("Unsupported loader filter".into())}p["loader"]=json!(v);}
+    }
     if (kind == "Mods" || kind == "Shaders") && p["loader"] == "vanilla" {
         return Err("Choose a Fabric or NeoForge profile to browse mods or shaders.".into());
     }
-    if query.chars().count() > 200 || offset > 10000 {
+    if query.chars().count() > 200 {
         return Err("Search is too long".into());
     }
     if !["relevance", "downloads", "updated", "newest"].contains(&sort.as_str()) {
@@ -191,13 +203,24 @@ pub async fn catalog_search(
             if h["featured_gallery"].is_null() {
                 h["featured_gallery"] = h["gallery"]
                     .as_array()
-                    .and_then(|a| a.first())
-                    .map(safe_image)
+                    .and_then(|a| a.iter().map(safe_image).find(|v| !v.is_null()))
                     .unwrap_or(Value::Null)
             }
         }
     }
     Ok(v)
+}
+#[tauri::command]
+pub async fn catalog_project(project: String) -> Result<Value, String> {
+    identifier(&project)?;
+    let mut v = get(&client()?, &format!("project/{project}"), &[]).await?;
+    v["icon_url"] = safe_image(&v["icon_url"]);
+    if let Some(gallery) = v["gallery"].as_array_mut() {
+        gallery.retain(|g| !safe_image(&g["url"]).is_null());
+        gallery.sort_by_key(|g| (!g["featured"].as_bool().unwrap_or(false), g["ordering"].as_i64().unwrap_or(0)));
+    }
+    // The frontend renders body as sanitized Markdown/HTML, never as a remote document.
+    Ok(json!({"id":v["id"],"slug":v["slug"],"title":v["title"],"description":v["description"],"body":v["body"],"icon_url":v["icon_url"],"gallery":v["gallery"],"downloads":v["downloads"],"license":v["license"],"source_url":v["source_url"],"issues_url":v["issues_url"],"wiki_url":v["wiki_url"],"game_versions":v["game_versions"],"loaders":v["loaders"]}))
 }
 #[tauri::command]
 pub async fn catalog_categories(kind: String) -> Result<Value, String> {
@@ -232,7 +255,7 @@ pub(crate) fn hash(path: &Path) -> Result<String, String> {
     Ok(format!("{:x}", h.finalize()))
 }
 pub(crate) fn decorate(index: &Value, path: &Path, name: &str, item: &mut Value) {
-    let e = &index[name];
+    let e = &index[name.strip_suffix(".disabled").unwrap_or(name)];
     if e["sha512"]
         .as_str()
         .is_some_and(|expected| hash(path).is_ok_and(|digest| digest == expected))
@@ -245,8 +268,10 @@ pub(crate) fn decorate(index: &Value, path: &Path, name: &str, item: &mut Value)
         item["source"] = json!("Modrinth");
     }
 }
-fn snapshot(game: &Path) -> Result<String, String> {
+fn snapshot(game: &Path, profile:&Value) -> Result<String, String> {
     let mut entries = BTreeMap::new();
+    let excluded=crate::official_mods::removed(game,profile)?;
+    entries.insert("official selection".into(),serde_json::to_string(&excluded).unwrap());
     for k in ["Mods", "Packs", "Shaders"] {
         let dir = game.join(content::folder(k)?);
         if dir.is_dir() {
@@ -263,12 +288,26 @@ fn snapshot(game: &Path) -> Result<String, String> {
         Sha512::digest(serde_json::to_vec(&entries).unwrap())
     ))
 }
-fn bundled(p: &Value) -> Result<Vec<Value>, String> {
-    if p["loader"] == "vanilla" {
+pub(crate) fn bundled(p: &Value) -> Result<Vec<Value>, String> {
+    let mut entries = bundled_defaults(p)?;
+    crate::fabric_api::override_pack(&mut entries,p);
+    Ok(entries)
+}
+fn bundled_defaults(p: &Value) -> Result<Vec<Value>, String> {
+    match crate::launch_modes::selected(p) {
+        "own" => return Ok(vec![]),
+        "fps" => return Ok(crate::launch_modes::performance(p)?.as_array().unwrap().clone()),
+        _ => {}
+    }
+    if matches!(p["version"].as_str(),Some("1.16.5"|"1.20.1"|"1.21.11")) && p["channel"]=="beta" {
+        return crate::beta::entries(p["version"].as_str().unwrap(),p["loader"].as_str().ok_or("Missing loader")?);
+    }
+    if p["loader"] == "vanilla" || p["version"]=="1.8.9" {
         return Ok(vec![]);
     }
-    let mut v = crate::launcher::performance_lock(field(p, "loader")?, field(p, "version")?)?
-        .as_array()
+    let mut perf = crate::launcher::performance_lock(field(p, "loader")?, field(p, "version")?)?;
+    crate::launcher::append_wick(&mut perf,field(p,"loader")?,field(p,"version")?)?;
+    let mut v = perf.as_array()
         .cloned()
         .unwrap_or_default();
     let lock: Value = serde_json::from_str(include_str!("../resources/survival-mods-lock.json"))
@@ -277,7 +316,9 @@ fn bundled(p: &Value) -> Result<Vec<Value>, String> {
         a.iter()
             .find(|t| t["minecraft"] == p["version"] && t["loader"] == p["loader"])
     }) {
-        v.extend(t["mods"].as_array().cloned().unwrap_or_default())
+        v.extend(t["mods"].as_array().into_iter().flatten()
+            .filter(|e| crate::launcher::community_survival_entry(p["loader"].as_str().unwrap_or(""), e))
+            .cloned())
     }
     Ok(v)
 }
@@ -287,7 +328,8 @@ async fn installed(
     p: &Value,
 ) -> Result<HashMap<String, Value>, String> {
     let mut map = HashMap::new();
-    for m in bundled(p)? {
+    let excluded=crate::official_mods::removed(game,p)?;
+    for m in bundled(p)?.into_iter().filter(|m|crate::official_mods::keep(m,&excluded)) {
         if let Some(id) = m["projectId"].as_str() {
             map.insert(
                 id.into(),
@@ -337,7 +379,7 @@ async fn versions(c: &reqwest::Client, id: &str, p: &Value, kind: &str) -> Resul
         q.push(("loaders", json!([p["loader"]]).to_string()))
     }
     if kind == "Shaders" {
-        q.push(("loaders", json!(["iris"]).to_string()))
+        q.push(("loaders", json!([shader_loader(p)]).to_string()))
     }
     get(c, &format!("project/{id}/version"), &q).await
 }
@@ -349,7 +391,7 @@ fn choose(versions: &Value, p: &Value, kind: &str) -> Result<Value, String> {
         .cloned()
         .ok_or("No compatible file for this profile's exact version and loader".into())
 }
-fn filename<'a>(f: &'a Value, kind: &str) -> Result<&'a str, String> {
+pub(crate) fn filename<'a>(f: &'a Value, kind: &str) -> Result<&'a str, String> {
     let n = field(f, "filename")?;
     if n.is_empty()
         || n.len() > 180
@@ -397,11 +439,14 @@ fn file(v: &Value, kind: &str) -> Result<Value, String> {
     Ok(f)
 }
 async fn make_plan(rt: &Runtime, id: &str, kind: &str, project: &str) -> Result<Value, String> {
+ make_plan_version(rt,id,kind,project,None).await
+}
+pub(crate) async fn make_plan_version(rt: &Runtime, id: &str, kind: &str, project: &str, pinned_version:Option<String>) -> Result<Value, String> {
     let p = writable(rt, id)?;
     {
         let job = rt.job.lock().unwrap();
         if job["busy"] != true {
-            recover(&profile_dir(rt, id)?)?;
+            recover(&crate::launch_modes::directory(&profile_dir(rt,id)?,&p)?)?;
         }
     }
     project_type(kind)?;
@@ -409,11 +454,13 @@ async fn make_plan(rt: &Runtime, id: &str, kind: &str, project: &str) -> Result<
     if (kind == "Mods" || kind == "Shaders") && p["loader"] == "vanilla" {
         return Err("Choose a Fabric or NeoForge profile first".into());
     }
-    let game = profile_dir(rt, id)?;
-    let before = snapshot(&game)?;
+    let game = crate::launch_modes::prepare_directory(&profile_dir(rt,id)?,&p)?;
+    let before = snapshot(&game,&p)?;
     let c = client()?;
+    let excluded=crate::official_mods::removed(&game,&p)?;
+    let removed_projects:Vec<_>=bundled(&p)?.into_iter().filter(|e|!crate::official_mods::keep(e,&excluded)).collect();
     let existing = installed(&c, &game, &p).await?;
-    let mut queue = VecDeque::from([(project.to_owned(), None::<String>, kind.to_owned())]);
+    let mut queue = VecDeque::from([(project.to_owned(), pinned_version, kind.to_owned())]);
     let mut selected: HashMap<String, String> = HashMap::new();
     let mut entries = vec![];
     let mut provided = vec![];
@@ -440,6 +487,9 @@ async fn make_plan(rt: &Runtime, id: &str, kind: &str, project: &str) -> Result<
                 return Err("Dependencies require conflicting versions".into());
             }
             continue;
+        }
+        if removed_projects.iter().any(|e|e["projectId"]==pid || e["slug"]==project["slug"]) {
+            return Err(format!("{} was removed from this official pack. Reset official mods before installing it or a mod that requires it.",project["title"]));
         }
         if let Some(e) = existing.get(&pid) {
             if e["managed"] != true && !compatible(e, &p, kind) {
@@ -529,6 +579,27 @@ async fn make_plan(rt: &Runtime, id: &str, kind: &str, project: &str) -> Result<
     )?;
     Ok(plan)
 }
+pub(crate) async fn project_art(client:&reqwest::Client,ids:Vec<String>)->Result<std::collections::HashMap<String,String>,String>{
+    let mut urls=std::collections::HashMap::new();
+    for batch in ids.chunks(100){
+        let list=get(client,"projects",&[("ids",json!(batch).to_string())]).await?;
+        for p in list.as_array().ok_or("Invalid Modrinth project list")?{
+            if let (Some(id),Some(url))=(p["id"].as_str(),p["icon_url"].as_str().and_then(art_url)){
+                urls.insert(id.to_owned(),url.to_string());
+            }
+        }
+    }
+    Ok(urls)
+}
+pub(crate) async fn identify_hashes(hashes:&[String])->Result<Value,String>{
+ let c=client()?;let mut found=serde_json::Map::new();for batch in hashes.chunks(100){let values=response(c.post(format!("{API}/version_files")).json(&json!({"hashes":batch,"algorithm":"sha512"})).send().await.map_err(|e|format!("Modrinth: {e}"))?).await?;if let Some(values)=values.as_object(){found.extend(values.clone());}}Ok(Value::Object(found))
+}
+#[tauri::command]
+pub async fn catalog_compatible(rt:tauri::State<'_,Runtime>,project:String)->Result<Value,String>{
+ identifier(&project)?;let c=client()?;let v=get(&c,&format!("project/{project}/version"),&[]).await?;
+ let state:Value=serde_json::from_slice(&fs::read(rt.root.join("state.json")).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+ let profiles=state["profiles"].as_array().ok_or("Missing profiles")?.iter().filter(|p|!p["sharedHost"].is_string()&&choose(&v,p,"Mods").and_then(|v|file(&v,"Mods")).is_ok()).map(|p|p["id"].clone()).collect::<Vec<_>>();Ok(json!({"profiles":profiles}))
+}
 #[tauri::command]
 pub async fn catalog_plan(
     rt: tauri::State<'_, Runtime>,
@@ -596,7 +667,7 @@ async fn download(
     }
     let request = c.get(cdn(field(f, "url")?)?);
     let res = tokio::select! {
-        response = request.send() => response.map_err(|_| "Download failed. Check your connection and retry.")?,
+        response = request.send() => response.map_err(|e| format!("Modrinth download: {e}"))?,
         _ = wait_cancel(token) => return Err("Installation canceled. No profile files were changed.".into()),
     };
     if !res.status().is_success() {
@@ -662,7 +733,7 @@ pub(crate) fn recover(game: &Path) -> Result<(), String> {
     }
     fs::remove_file(journal).map_err(|e| e.to_string())
 }
-fn validate_archives(rt: &Runtime, game: &Path, entries: &[Value]) -> Result<(), String> {
+fn validate_archives(rt: &Runtime, game: &Path, p: &Value, entries: &[Value]) -> Result<(), String> {
     let mut ids = HashSet::new();
     let mut destinations = HashSet::new();
     let mods = game.join("mods");
@@ -693,7 +764,7 @@ fn validate_archives(rt: &Runtime, game: &Path, entries: &[Value]) -> Result<(),
         }
         if k == "Mods" {
             for id in crate::launcher::jar_mod_ids(&path)? {
-                if crate::sharing::managed_id(&id) {
+                if crate::launch_modes::reserved(p,&id) {
                     return Err(format!(
                         "{id} is managed by Unbox; this file cannot be installed"
                     ));
@@ -715,18 +786,18 @@ fn commit(rt: &Runtime, plan: &Value) -> Result<(), String> {
         return Err("Close Minecraft before installing content".into());
     }
     let p = writable(rt, id)?;
-    if p["version"] != plan["profile"]["version"] || p["loader"] != plan["profile"]["loader"] {
+    if p["version"] != plan["profile"]["version"] || p["loader"] != plan["profile"]["loader"] || crate::launch_modes::selected(&p) != crate::launch_modes::selected(&plan["profile"]) {
         return Err("Profile environment changed. Review the installation again.".into());
     }
-    let game = profile_dir(rt, id)?;
+    let game = crate::launch_modes::prepare_directory(&profile_dir(rt,id)?,&p)?;
     recover(&game)?;
-    if snapshot(&game)? != plan["snapshot"] {
+    if snapshot(&game,&p)? != plan["snapshot"] {
         return Err("Profile files changed. Review the installation again.".into());
     }
     let entries = plan["entries"]
         .as_array()
         .ok_or("Invalid installation plan")?;
-    validate_archives(rt, &game, entries)?;
+    validate_archives(rt, &game, &p, entries)?;
     let mut indexes = json!({});
     for e in entries {
         let k = field(e, "kind")?;
@@ -771,7 +842,7 @@ fn commit(rt: &Runtime, plan: &Value) -> Result<(), String> {
     let _ = fs::remove_file(journal);
     Ok(())
 }
-async fn install(rt: &Runtime, token: &str) -> Result<Value, String> {
+pub(crate) async fn install(rt: &Runtime, token: &str) -> Result<Value, String> {
     static LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
     let _guard = LOCK
         .get_or_init(Default::default)
@@ -792,7 +863,7 @@ async fn install(rt: &Runtime, token: &str) -> Result<Value, String> {
         if job["busy"] == true {
             return Err("Close Minecraft before installing content".into());
         }
-        recover(&profile_dir(rt, field(&plan, "profileId")?)?)?;
+        recover(&crate::launch_modes::directory(&profile_dir(rt, field(&plan,"profileId")?)?,&plan["profile"])?)?;
     }
     statuses().lock().unwrap().remove(token);
     progress(
@@ -827,6 +898,9 @@ async fn install(rt: &Runtime, token: &str) -> Result<Value, String> {
             json!({"stage":"Installing","downloaded":done,"total":done}),
         );
         commit(rt, &plan)?;
+        let icons=plan["entries"].as_array().into_iter().flatten().filter(|e|e["kind"]=="Mods").filter_map(|e|e["icon"].as_str());
+        let cache_icons=futures_util::stream::iter(icons).for_each_concurrent(6,|url|async {let _=crate::mod_art::cache_project(rt,&c,url).await;});
+        let _=tokio::time::timeout(Duration::from_secs(4),cache_icons).await;
         Ok(json!({"installed":plan["entries"].as_array().map(Vec::len).unwrap_or(0)}))
     }
     .await;
@@ -895,7 +969,20 @@ mod tests {
             json!({"kind":kind,"title":"Demo","projectId":"demo","versionId":"v1","icon":"https://cdn.modrinth.com/data/demo/icon.png","sha512":h,"file":{"filename":name,"hashes":{"sha512":h},"size":bytes.len(),"url":"https://cdn.modrinth.com/data/demo/file.jar"}})
         }
         fn plan(&self, entries: Vec<Value>) -> Value {
-            json!({"token":uuid::Uuid::new_v4().to_string(),"profileId":self.id,"profile":profile(&self.rt,&self.id).unwrap(),"snapshot":snapshot(&profile_dir(&self.rt,&self.id).unwrap()).unwrap(),"entries":entries})
+            json!({"token":uuid::Uuid::new_v4().to_string(),"profileId":self.id,"profile":profile(&self.rt,&self.id).unwrap(),"snapshot":snapshot(&profile_dir(&self.rt,&self.id).unwrap(),&profile(&self.rt,&self.id).unwrap()).unwrap(),"entries":entries})
+        }
+        fn archive_entry(&self, name: &str, descriptors: &[(&str, &[u8])]) -> Value {
+            let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            for (path, bytes) in descriptors {
+                z.start_file(*path, zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(bytes).unwrap();
+            }
+            self.cached_archive(name, &z.finish().unwrap().into_inner())
+        }
+        fn cached_archive(&self, name: &str, bytes: &[u8]) -> Value {
+            let hash = format!("{:x}", Sha512::digest(bytes));
+            atomic(&self.rt.root.join("catalog-cache").join(&hash), bytes).unwrap();
+            json!({"kind":"Mods","title":"WorldEdit","projectId":"worldedit","versionId":"7.4.6","sha512":hash,"file":{"filename":name,"size":bytes.len()}})
         }
     }
     impl Drop for Fixture {
@@ -904,10 +991,80 @@ mod tests {
         }
     }
     #[test]
+    fn multiline_existing_mod_and_universal_jar_install_without_rewriting_archives() {
+        let f = Fixture::new();
+        let existing = f.archive_entry("spatial.jar", &[("fabric.mod.json", b"{\"id\":\"spatial-gui\",\"name\":\"Spatial GUI\",\"description\":\"First line\nSecond line\"}")]);
+        let game = profile_dir(&f.rt, &f.id).unwrap();
+        let bytes = fs::read(f.rt.root.join("catalog-cache").join(field(&existing,"sha512").unwrap())).unwrap();
+        atomic(&game.join("mods/spatial.jar"), &bytes).unwrap();
+        let entry = f.archive_entry("worldedit.jar", &[
+            ("fabric.mod.json", br#"{"id":"worldedit","provides":["worldedit","worldedit_alias"]}"#),
+            ("META-INF/neoforge.mods.toml", b"[[mods]]\nmodId='worldedit'\n")]);
+        let original = fs::read(f.rt.root.join("catalog-cache").join(field(&entry,"sha512").unwrap())).unwrap();
+        commit(&f.rt, &f.plan(vec![entry.clone()])).unwrap();
+        assert_eq!(fs::read(game.join("mods/worldedit.jar")).unwrap(), original);
+        assert_eq!(fs::read(game.join("mods/spatial.jar")).unwrap(), bytes);
+        assert_eq!(content::metadata(&game.join("mods/spatial.jar"),"Mods").unwrap()["title"], "Spatial GUI");
+        assert_eq!(crate::launcher::jar_mod_ids(&game.join("mods/worldedit.jar")).unwrap(), vec!["worldedit", "worldedit_alias"]);
+        let mut duplicate = entry; duplicate["file"]["filename"] = json!("renamed.jar");
+        assert!(commit(&f.rt, &f.plan(vec![duplicate])).unwrap_err().contains("Duplicate mod worldedit"));
+        assert!(!game.join("mods/renamed.jar").exists());
+    }
+    #[test]
+    fn distinct_archives_with_same_id_are_still_rejected_before_installing() {
+        let f = Fixture::new();
+        let a = f.entry("one.jar", "Mods", "worldedit");
+        let b = f.entry("two.jar", "Mods", "worldedit");
+        assert!(commit(&f.rt, &f.plan(vec![a,b])).unwrap_err().contains("Duplicate mod worldedit"));
+        assert!(!profile_dir(&f.rt,&f.id).unwrap().join("mods/one.jar").exists());
+    }
+    #[test]
+    fn invalid_existing_descriptor_names_the_jar_and_leaves_profile_untouched() {
+        let f = Fixture::new();
+        let bad = f.archive_entry("broken.jar", &[("fabric.mod.json",br#"{"id":"broken",}"#)]);
+        let bytes = fs::read(f.rt.root.join("catalog-cache").join(field(&bad,"sha512").unwrap())).unwrap();
+        let game = profile_dir(&f.rt,&f.id).unwrap();
+        atomic(&game.join("mods/broken.jar"),&bytes).unwrap();
+        let entry = f.entry("new.jar","Mods","newmod");
+        let error = commit(&f.rt,&f.plan(vec![entry])).unwrap_err();
+        assert!(error.contains("broken.jar") && error.contains("fabric.mod.json"));
+        assert_eq!(fs::read(game.join("mods/broken.jar")).unwrap(), bytes);
+        assert!(!game.join("mods/new.jar").exists());
+    }
+    #[test]
+    #[ignore = "Explicit local copies of the checksum-verified published Spatial GUI and WorldEdit JARs"]
+    fn published_spatial_worldedit_install_regression() {
+        let f = Fixture::new();
+        let spatial = fs::read(std::env::var("UNBOX_SPATIAL_JAR").unwrap()).unwrap();
+        let worldedit = fs::read(std::env::var("UNBOX_WORLDEDIT_JAR").unwrap()).unwrap();
+        let game = profile_dir(&f.rt,&f.id).unwrap();
+        atomic(&game.join("mods/spatial.jar"),&spatial).unwrap();
+        let entry = f.cached_archive("worldedit.jar",&worldedit);
+        commit(&f.rt,&f.plan(vec![entry.clone()])).unwrap();
+        assert_eq!(crate::launcher::jar_mod_ids(&game.join("mods/worldedit.jar")).unwrap(),vec!["worldedit"]);
+        assert_eq!(fs::read(game.join("mods/worldedit.jar")).unwrap(),worldedit);
+        assert_eq!(fs::read(game.join("mods/spatial.jar")).unwrap(),spatial);
+        let mut duplicate = entry; duplicate["file"]["filename"] = json!("duplicate.jar");
+        assert!(commit(&f.rt,&f.plan(vec![duplicate])).unwrap_err().contains("Duplicate mod worldedit"));
+    }
+    #[test]
     fn browse_all_and_combined_filters_keep_profile_constraints() {
+        assert_eq!(facets(&Value::Null, "Mods", "").unwrap(), json!([["project_type:mod"]]));
+        assert_eq!(facets(&Value::Null, "Shaders", "").unwrap(), json!([["project_type:shader"]]));
+        assert_eq!(facets(&Value::Null, "Packs", "").unwrap(), json!([["project_type:resourcepack"]]));
         assert_eq!(facets(&Value::Null, "Mods", "adventure,decoration").unwrap(), json!([["project_type:mod"],["categories:adventure"],["categories:decoration"]]));
         assert!(facets(&Value::Null,"Mods","bad:filter").is_err());
         assert!(facets(&Value::Null,"Mods",&vec!["a";13].join(",")).is_err());
+    }
+    #[tokio::test]
+    #[ignore = "Explicit read-only public Modrinth API check"]
+    async fn live_project_description_without_a_profile() {
+        assert!(catalog_project("../search".into()).await.is_err());
+        let project = catalog_project("searchables".into()).await.unwrap();
+        assert_eq!(project["slug"], "searchables");
+        assert!(!project["body"].as_str().unwrap().is_empty());
+        assert!(!safe_image(&project["icon_url"]).is_null());
+        assert!(project["gallery"].is_array());
     }
     #[test]
     fn exact_environment_filters_and_no_cross_loader_fallback() {
@@ -952,9 +1109,9 @@ mod tests {
         commit(&f.rt, &p).unwrap();
         for k in ["Mods", "Packs", "Shaders"] {
             let list = content::list(&f.rt, &f.id, k).unwrap();
-            assert_eq!(list[0]["title"], "Demo");
-            assert_eq!(list[0]["projectId"], "demo");
-            assert!(list[0]["icon"]
+            let row=list.as_array().unwrap().iter().find(|r|r["projectId"]=="demo").unwrap();
+            assert_eq!(row["title"], "Demo");
+            assert!(row["icon"]
                 .as_str()
                 .unwrap()
                 .contains("cdn.modrinth.com"));
@@ -964,6 +1121,45 @@ mod tests {
             .join(".unbox-catalog-transaction.json")
             .exists());
         assert!(commit(&f.rt, &p).is_err());
+    }
+    #[tokio::test]
+    async fn catalog_mod_without_embedded_art_uses_original_in_both_panels_offline(){
+        let f=Fixture::new();
+        let entry=f.entry("demo.jar","Mods","demo");
+        let url=entry["icon"].as_str().unwrap();
+        let key=format!("{:x}.png",sha2::Sha256::digest(url.as_bytes()));
+        let mut image=std::io::Cursor::new(Vec::new());
+        image::DynamicImage::new_rgba8(32,32).write_to(&mut image,image::ImageFormat::Png).unwrap();
+        let png=image.into_inner();
+        atomic(&f.rt.root.join("catalog-artwork").join(key),&png).unwrap();
+        commit(&f.rt,&f.plan(vec![entry])).unwrap();
+        let game=profile_dir(&f.rt,&f.id).unwrap();
+        let dir=game.join("mods");
+        fs::rename(dir.join("demo.jar"),dir.join("demo.jar.disabled")).unwrap();
+        let rows=content::list(&f.rt,&f.id,"Mods").unwrap();
+        assert_eq!(rows.as_array().unwrap().iter().find(|r|r["name"]=="demo.jar.disabled").unwrap()["embeddedIcon"],crate::mod_art::icon_uri(&png));
+        let artwork=crate::mod_art::for_game(&f.rt,&game).await.unwrap();
+        assert_eq!(fs::read(artwork.path().join("demo.png")).unwrap(),png);
+        fs::remove_file(dir.join(INDEX)).unwrap();
+        let mut rows=content::list(&f.rt,&f.id,"Mods").unwrap();
+        crate::mod_art::fill_list(&f.rt,&dir,&mut rows).await;
+        assert_eq!(rows.as_array().unwrap().iter().find(|r|r["name"]=="demo.jar.disabled").unwrap()["embeddedIcon"],crate::mod_art::icon_uri(&png));
+    }
+    #[tokio::test]
+    #[ignore="requires official Modrinth and a local public JAR with no artwork"]
+    async fn resolves_real_modrinth_art_by_file_hash_for_both_panels(){
+        let f=Fixture::new();
+        let game=profile_dir(&f.rt,&f.id).unwrap();
+        let dir=game.join("mods");fs::create_dir_all(&dir).unwrap();
+        fs::copy(std::env::var("UNBOX_PUBLIC_ICON_TEST_JAR").unwrap(),dir.join("renamed.jar")).unwrap();
+        let mut rows=content::list(&f.rt,&f.id,"Mods").unwrap();
+        assert!(rows[0]["icon"].is_null());
+        crate::mod_art::fill_list(&f.rt,&dir,&mut rows).await;
+        let artwork=crate::mod_art::for_game(&f.rt,&game).await.unwrap();
+        let path=artwork.path().join(format!("{}.png",rows[0]["modId"].as_str().unwrap()));
+        let bytes=fs::read(&path).unwrap();
+        assert_eq!(rows[0]["embeddedIcon"],crate::mod_art::icon_uri(&bytes));
+        if let Some(dest)=std::env::var_os("UNBOX_TEST_ART_OUT"){fs::copy(path,dest).unwrap();}
     }
     #[test]
     fn refuses_friend_running_changed_and_duplicate_profiles() {
@@ -1008,10 +1204,12 @@ mod tests {
     #[test]
     fn invalid_managed_archives_and_addresses_never_write_files() {
         let f = Fixture::new();
-        let managed = f.entry("renamed.jar", "Mods", "mousetweaks");
-        assert!(commit(&f.rt, &f.plan(vec![managed]))
-            .unwrap_err()
-            .contains("managed"));
+        for id in ["mousetweaks", "freecam"] {
+            let managed = f.entry("renamed.jar", "Mods", id);
+            assert!(commit(&f.rt, &f.plan(vec![managed]))
+                .unwrap_err()
+                .contains("managed"));
+        }
         for url in [
             "http://cdn.modrinth.com/data/x",
             "https://evil.test/file.jar",

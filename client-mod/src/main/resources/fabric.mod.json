@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "unbox",
-  "version": "0.2.18",
+  "license": "GPL-3.0-only",
+  "version": "0.2.20",
   "name": "Unbox Client",
   "description": "Personal HUD, controls and visual settings for Unbox Client.",
   "environment": "client",
