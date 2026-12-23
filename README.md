@@ -33,6 +33,36 @@ sh scripts/build-mod.sh
 npm run tauri -- build --debug --no-sign --ci -- --locked
 ```
 
+## Linux x86_64 AppImage (experimental)
+
+On an x86_64 Linux build host, install the prerequisites above, the Fabric
+26.3 build tools, Bash, curl, dpkg-deb and sha256sum. From the repository root
+build the unsigned community client with the following commands.
+
+```sh
+npm ci
+sh scripts/build-mod.sh
+bash scripts/build-linux-appimage.sh
+```
+
+The output is under `src-tauri/target/release/bundle/appimage/`. The script
+verifies Ubuntu's amd64 libflite1 2.2-3 package before staging the English
+narrator libraries and their copyright file in `linux-flite/`. For a cached
+package, set `FLITE_DEB` to its absolute path. The same hash check applies.
+
+Run the AppImage as a regular desktop user with a default Secret Service
+keyring. The first 26.3 launch needs network access and tar with gzip support
+when a native Java 25 runtime is unavailable. Use a normal desktop audio
+session for OpenAL. On mixed Wayland and X11 desktops the launcher uses
+XWayland for the 26.3 game process to keep SDL and LWJGL on the same
+backend. An explicit `SDL_VIDEO_DRIVER=wayland` takes precedence.
+
+For a smoke test, create a disposable Fabric 26.3 profile and use Local play.
+Launch Client Mods, FpsBoostOnly and YourOwnMods in turn. Check the game
+menu, sound initialization and launcher restoration on exit. The two
+alternative modes have separate mod folders under `launch-modes/` and share
+the profile's saves. Use a disposable world when switching mod sets.
+
 ## Tests
 
 ```sh

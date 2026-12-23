@@ -17,6 +17,8 @@ use windows_vault as platform_vault;
 #[cfg(target_os="linux")]
 mod linux_vault;
 #[cfg(target_os="linux")]
+mod linux_desktop;
+#[cfg(target_os="linux")]
 use linux_vault as platform_vault;
 mod launcher;
 mod java_runtime;

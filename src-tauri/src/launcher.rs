@@ -198,13 +198,24 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
     let mut argv=args(&meta["arguments"]["jvm"],&vars);if let Some(dir)=&artwork{argv.push(format!("-Dunbox.artwork={}",dir.path().display()));}if let Some(id)=feedback_session{argv.push(format!("-Dunbox.feedbackSession={id}"));argv.push(format!("-Dunbox.clientVersion={}",env!("CARGO_PKG_VERSION")));}argv.extend(args(&json!(extra_jvm),&vars));argv.push(format!("-Xmx{memory}M"));argv.push("-Xms512M".into());if version=="26.3"||version=="1.21.11"{argv.push("-Djava.awt.headless=true".into());}argv.push(format!("-Dunbox.channel={}",crate::versions::channel(profile)));argv.push(format!("-Dunbox.sharedCache={}",rt.root.join("shared-cache").display()));argv.push(format!("-Dunbox.accountKind={}",if session.as_ref().is_some_and(|s|s.token!="0"){"microsoft"}else{"local"}));argv.push(main);argv.extend(args(&meta["arguments"]["game"],&vars));argv.extend(args(&extra_game,&vars));argv.extend(crate::graphics::launch_args(profile,&game)?);
     if argv.iter().any(|s|s.contains("${")){return Err("Unresolved launch argument".into())}
     let log=fs::File::create(game.join("logs/unbox-launch.log")).map_err(|e|e.to_string())?;
-    let mut child=crate::process::async_command(java).args(argv).current_dir(&game).stdout(log.try_clone().map_err(|e|e.to_string())?).stderr(log).spawn().map_err(|e|e.to_string())?;
+    #[cfg(target_os="linux")]
+    let mut command = crate::linux_desktop::game_command(rt, &java, version);
+    #[cfg(not(target_os="linux"))]
+    let mut command = crate::process::async_command(java);
+    let mut child=command.args(argv).current_dir(&game).stdout(log.try_clone().map_err(|e|e.to_string())?).stderr(log).spawn().map_err(|e|e.to_string())?;
     rt.job.lock().unwrap()["launchMode"]=json!(mode);
     phase(rt,"Playing",100);
     let minimize=fs::read(rt.root.join("state.json")).ok().and_then(|b|serde_json::from_slice::<Value>(&b).ok()).is_none_or(|s|s["settings"]["minimize"]!=false);
     if minimize{if let Some(w)=app.and_then(|a|a.get_webview_window("main")){let _=w.minimize();}}
     let _party_lan=child.id().map(|pid|crate::party_rtc::lan::monitor(&game.join("logs/unbox-launch.log"),pid));
-    let result=child.wait().await.map_err(|e|e.to_string())?;if let Some(w)=app.and_then(|a|a.get_webview_window("main")){let _=w.unminimize();}
+    let result = child.wait().await;
+    if let Some(window) = app.and_then(|a| a.get_webview_window("main")) {
+        #[cfg(target_os="linux")]
+        if minimize { crate::linux_desktop::restore(window); }
+        #[cfg(not(target_os="linux"))]
+        let _ = window.unminimize();
+    }
+    let result = result.map_err(|e| e.to_string())?;
     if !result.success(){return Err(format!("Minecraft exited with {}. Open the profile folder → logs/unbox-launch.log",result))}Ok(())
 }
 // Kept separate from performance mods: these include host-controlled gameplay modules.
