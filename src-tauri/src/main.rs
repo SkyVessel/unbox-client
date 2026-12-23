@@ -12,6 +12,12 @@ mod mod_art;
 mod credential_cache;
 #[cfg(target_os="windows")]
 mod windows_vault;
+#[cfg(target_os="windows")]
+use windows_vault as platform_vault;
+#[cfg(target_os="linux")]
+mod linux_vault;
+#[cfg(target_os="linux")]
+use linux_vault as platform_vault;
 mod launcher;
 mod java_runtime;
 mod launch_modes;
@@ -59,8 +65,9 @@ async fn bootstrap(rt: tauri::State<'_,Runtime>) -> Result<Value,String> {
     let _guard=rt.auth.lock().await;
     let mut saved=if path.exists(){serde_json::from_slice::<Value>(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?}else{json!({"profiles":[],"selected":null,"settings":{"memory":4096,"reducedMotion":false,"reducedTransparency":false,"minimize":true},"account":null})};
     let before=saved.clone();sharing::normalize_profiles(&mut saved);if saved!=before{atomic(&rt.root.join("state.json"),&serde_json::to_vec(&saved).unwrap())?;}
-    saved["account"]=auth::restore_account(&rt,&saved["account"])?;
-    Ok(json!({"state":saved,"dataDirectory":rt.root,"native":true,"version":"26.1"}))
+    let (account,storage_error)=auth::launcher_account(&rt,&saved["account"])?;
+    saved["account"]=account;
+    Ok(json!({"state":saved,"storageError":storage_error,"dataDirectory":rt.root,"native":true,"version":"26.1"}))
 }
 #[tauri::command]
 async fn save_state(rt: tauri::State<'_,Runtime>, mut state: Value) -> Result<Value,String> {
@@ -71,12 +78,23 @@ async fn save_state(rt: tauri::State<'_,Runtime>, mut state: Value) -> Result<Va
         if let Ok(bytes)=fs::read(dir.join("profile.json")){if let Ok(saved)=serde_json::from_slice::<Value>(&bytes){p["channel"]=json!(versions::channel(&saved));p["cleanTest"]=json!(unpvp::clean_test(&saved));}}
     }
     let _guard=rt.auth.lock().await;
-    state["account"]=auth::restore_account(&rt,&state["account"])?;
+    let (account,storage_error)=auth::launcher_account(&rt,&state["account"])?;
+    state["account"]=account;
+    // Preserve the last stored metadata on failure, never trust an IPC account.
+    if storage_error.is_some() {
+        state["account"]=match fs::read(rt.root.join("state.json")) {
+            Ok(bytes)=>serde_json::from_slice::<Value>(&bytes).map_err(|e|e.to_string())?["account"].clone(),
+            Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Value::Null,
+            Err(e)=>return Err(e.to_string()),
+        };
+    }
     state["profiles"].as_array_mut().unwrap().retain(|p|profile_dir(&rt,p["id"].as_str().unwrap()).is_ok_and(|d|d.join("profile.json").is_file()));
     if let Ok(bytes)=fs::read(rt.root.join("state.json")){if let Ok(saved)=serde_json::from_slice::<Value>(&bytes){sharing::merge_saved_profiles(&mut state,&saved);}}
     if !state["profiles"].as_array().unwrap().iter().any(|p|p["id"]==state["selected"]){state["selected"]=state["profiles"].get(0).map(|p|p["id"].clone()).unwrap_or(Value::Null)}
     collaboration::merge_saved_profiles(&rt,&mut state);
-    atomic(&rt.root.join("state.json"),serde_json::to_vec_pretty(&state).map_err(|e|e.to_string())?.as_slice())?;Ok(state)
+    atomic(&rt.root.join("state.json"),serde_json::to_vec_pretty(&state).map_err(|e|e.to_string())?.as_slice())?;
+    if storage_error.is_some(){state["account"]=Value::Null;}
+    Ok(state)
 }
 #[tauri::command]
 async fn create_profile(rt: tauri::State<'_, Runtime>, name: String, version: String, loader: String, icon: String, channel: Option<String>, clean_test: Option<bool>) -> Result<Value,String> {

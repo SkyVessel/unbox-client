@@ -94,14 +94,14 @@ fn identity(key: &str) -> Result<Identity, String> {
         })?;
         Ok(i)
     }
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows",target_os = "linux"))]
     {
-        if let Some(b)=crate::windows_vault::read("dev.unbox.community.social",&name)?{return serde_json::from_slice(&b).map_err(|_|"Saved friend identity is invalid".into())}
+        if let Some(b)=crate::platform_vault::read("dev.unbox.community.social",&name)?{return serde_json::from_slice(&b).map_err(|_|"Saved friend identity is invalid".into())}
         let i=Identity{id:uuid::Uuid::new_v4().to_string(),token:format!("{}{}",uuid::Uuid::new_v4().simple(),uuid::Uuid::new_v4().simple())};
-        crate::windows_vault::write("dev.unbox.community.social",&name,&serde_json::to_vec(&i).unwrap())?;
+        crate::platform_vault::write("dev.unbox.community.social",&name,&serde_json::to_vec(&i).unwrap())?;
         Ok(i)
     }
-    #[cfg(not(any(target_os = "macos",target_os = "windows")))]
+    #[cfg(not(any(target_os = "macos",target_os = "windows",target_os = "linux")))]
     Err("Secure friend identity storage is currently macOS only".into())
 }
 async fn account(rt: &Runtime) -> Result<Value, String> {

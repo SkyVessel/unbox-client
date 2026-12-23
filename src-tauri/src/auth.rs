@@ -63,16 +63,26 @@ impl Vault {
 fn read_secure(name:&str)->Result<Option<Vec<u8>>,String>{crate::credential_cache::read(&SERVICE,name,||match security_framework::passwords::get_generic_password(&SERVICE,name){Ok(b)=>Ok(Some(b)),Err(e) if e.code()==-25300=>Ok(None),Err(_)=>Err("macOS Keychain is locked or access was denied. Allow Unbox access and retry.".into())})}
 #[cfg(target_os="macos")]
 fn save_vault(v:&Vault)->Result<(),String>{let bytes=serde_json::to_vec(v).map_err(|_|"Could not encode accounts")?;crate::credential_cache::write(&SERVICE,VAULT,&bytes,||security_framework::passwords::set_generic_password(&SERVICE,VAULT,&bytes).map_err(|_|"macOS Keychain could not save accounts. Allow Unbox access and retry.".into()))}
-#[cfg(not(any(target_os="macos",target_os="windows")))]
+#[cfg(not(any(target_os="macos",target_os="windows",target_os="linux")))]
 fn read_secure(_: &str)->Result<Option<Vec<u8>>,String>{Err("Secure account storage is currently supported on macOS only".into())}
-#[cfg(not(any(target_os="macos",target_os="windows")))]
+#[cfg(not(any(target_os="macos",target_os="windows",target_os="linux")))]
 fn save_vault(_: &Vault)->Result<(),String>{Err("Secure account storage is currently supported on macOS only".into())}
-#[cfg(target_os="windows")]
-fn read_secure(name:&str)->Result<Option<Vec<u8>>,String>{crate::windows_vault::read(&SERVICE,name)}
-#[cfg(target_os="windows")]
-fn save_vault(v:&Vault)->Result<(),String>{crate::windows_vault::write(&SERVICE,VAULT,&serde_json::to_vec(v).map_err(|_|"Could not encode accounts")?)}
+#[cfg(any(target_os="windows",target_os="linux"))]
+fn read_secure(name:&str)->Result<Option<Vec<u8>>,String>{crate::platform_vault::read(&SERVICE,name)}
+#[cfg(any(target_os="windows",target_os="linux"))]
+fn save_vault(v:&Vault)->Result<(),String>{crate::platform_vault::write(&SERVICE,VAULT,&serde_json::to_vec(v).map_err(|_|"Could not encode accounts")?)}
+fn decode_vault(bytes: &[u8]) -> Result<Vault, String> {
+    serde_json::from_slice(bytes).map_err(|_|"Saved account storage is invalid; it has not been overwritten.".into())
+}
+#[test]
+fn corrupt_storage_is_not_an_empty_vault() {
+    for bytes in ["", "{", "null", "{}", r#"{"accounts":"invalid"}"#] {
+        assert!(decode_vault(bytes.as_bytes()).is_err());
+    }
+    assert!(decode_vault(&serde_json::to_vec(&Vault::default()).unwrap()).is_ok());
+}
 fn load_vault()->Result<Vault,String>{
-    if let Some(b)=read_secure(VAULT)?{return serde_json::from_slice(&b).map_err(|_|"Saved account storage is invalid; it has not been overwritten.".into())}
+    if let Some(b)=read_secure(VAULT)?{return decode_vault(&b)}
     let mut v=Vault::default();
     if let Some(b)=read_secure("primary")?{
         let mut s:Stored=serde_json::from_slice(&b).map_err(|_|"The previous account could not be migrated.".to_string())?;
@@ -102,15 +112,32 @@ fn remove_legacy()->Result<(),String>{
     match security_framework::passwords::delete_generic_password(&SERVICE,"primary"){Ok(())=>{},Err(e) if e.code()==-25300=>{},Err(_)=>return Err("Could not remove the legacy credential from Keychain. Retry removing the account.".into())}
     Ok(())
 }
+// Only the launcher shell may recover from storage errors. Authentication,
+// social and game launch keep using the strict paths below.
+pub fn launcher_account(rt:&Runtime,previous:&Value)->Result<(Value,Option<String>),String>{
+    match restore_account(rt,previous) {
+        Ok(account)=>Ok((account,None)),
+        #[cfg(target_os="linux")]
+        Err(message)=>Ok((Value::Null,Some(message))),
+        #[cfg(not(target_os="linux"))]
+        Err(message)=>Err(message),
+    }
+}
 pub fn restore_account(rt:&Runtime,previous:&Value)->Result<Value,String>{
     let v=load_accounts(&rt)?;let mut account=v.selected_account(client_id(rt).ok().as_deref());crate::skin_library::decorate(rt,&mut account);
     // Old local-only installations have no vault. Do not restore stale Microsoft metadata.
-    if account.is_null()&&read_secure(VAULT)?.is_none()&&previous["type"]=="local"{let mut migrated=v;migrated.local=Some(field(previous,"name")?.to_owned());save_vault(&migrated)?;return Ok(load_accounts(rt)?.selected_account(None))}Ok(account)
+    if account.is_null()&&previous["type"]=="local"&&read_secure(VAULT)?.is_none(){let mut migrated=v;migrated.local=Some(field(previous,"name")?.to_owned());save_vault(&migrated)?;return Ok(load_accounts(rt)?.selected_account(None))}Ok(account)
 }
 #[tauri::command]
 pub fn auth_info()->Value{json!({"configured":configured_id().is_some(),"clientId":configured_id(),"provider":"Unbox Community","socialConfigured":crate::social::configured_origin().is_some()})}
 #[tauri::command]
-pub async fn auth_accounts(rt:tauri::State<'_,Runtime>)->Result<Value,String>{let _guard=rt.auth.lock().await;Ok(snapshot(&rt,&load_accounts(&rt)?))}
+pub async fn auth_accounts(rt:tauri::State<'_,Runtime>)->Result<Value,String>{let _guard=rt.auth.lock().await;match load_accounts(&rt) {
+    Ok(v)=>Ok(snapshot(&rt,&v)),
+    #[cfg(target_os="linux")]
+    Err(message)=>Ok(json!({"accounts":[],"account":null,"storageError":message})),
+    #[cfg(not(target_os="linux"))]
+    Err(message)=>Err(message),
+}}
 async fn unbox_request(rt: &Runtime, action: &str, body: Value, token: Option<&str>) -> Result<Value,String> {
  let mut request=client()?.post(format!("{}/v1/accounts/v2/{action}",crate::social::endpoint(rt)?)).json(&body);
  if let Some(token)=token{request=request.bearer_auth(token);}

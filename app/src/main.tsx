@@ -73,7 +73,7 @@ function App(){
      if(stateRef.current.selected===profile.id)setModes({...result,key:profileKey});
    }catch(e){notify(String(e))}finally{setSavingMode(false)}
  };
- const boot=()=>{setStartupError('');return call<{state:State;dataDirectory:string}>('bootstrap').then(r=>{setState({...empty,...r.state});setDataDir(r.dataDirectory);setLoaded(true)}).catch(e=>setStartupError(String(e)))};
+ const boot=()=>{setStartupError('');return call<{state:State;dataDirectory:string;storageError?:string}>('bootstrap').then(r=>{setState({...empty,...r.state});setDataDir(r.dataDirectory);setLoaded(true);if(r.storageError)notify(r.storageError)}).catch(e=>setStartupError(String(e)))};
  useEffect(()=>{
   if(!native||!loaded||!visible||job.busy)return;
   const timer=setTimeout(()=>{warmMarket();if(state.account)warmSkins()},1200);
