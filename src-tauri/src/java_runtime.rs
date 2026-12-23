@@ -97,6 +97,7 @@ fn package(major: u32) -> Result<Value, String> {
     let platform = match (std::env::consts::OS, std::env::consts::ARCH) {
         ("macos", "aarch64") => "mac-aarch64",
         ("windows", "x86_64") => "windows-x64",
+        ("linux", "x86_64") => "linux-x64",
         _ => "",
     };
     let entry = match major {
@@ -253,6 +254,30 @@ mod tests {
             "aarch64"
         ));
     }
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn linux_java25_package_matches_release() {
+        let entry = package(25).unwrap();
+        let name = entry["name"].as_str().unwrap();
+        assert!(name.starts_with("OpenJDK25U-jre_x64_linux_hotspot_"));
+        assert!(name.ends_with(".tar.gz"));
+        assert_eq!(entry["directory"], "java25-linux-x64");
+        let tag = entry["release"].as_str().unwrap().replace('+', "%2B");
+        assert_eq!(
+            entry["url"],
+            format!(
+                "https://github.com/adoptium/temurin25-binaries/releases/download/{tag}/{name}"
+            )
+        );
+        let hash = entry["sha256"].as_str().unwrap();
+        assert!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert!(!properties_match(
+            "os.arch = aarch64\njava.specification.version = 25",
+            25,
+            "x86_64"
+        ));
+    }
+
     #[tokio::test]
     #[ignore = "downloads the signed-release Java archive on an empty profile runtime"]
     async fn first_launch_downloads_then_reuses_java_offline() {
@@ -272,5 +297,23 @@ mod tests {
             .build()
             .unwrap();
         assert_eq!(resolve_from(&rt, &offline, 25, vec![]).await.unwrap(), java);
+        #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+        {
+            let entry = package(25).unwrap();
+            let archive = rt
+                .root
+                .join("runtime/beta-java")
+                .join(entry["name"].as_str().unwrap());
+            fs::remove_file(&java).unwrap();
+            // A verified archive repairs a broken installation without the network.
+            assert_eq!(resolve_from(&rt, &offline, 25, vec![]).await.unwrap(), java);
+            assert!(usable(&java, 25));
+            fs::remove_file(&java).unwrap();
+            fs::write(&archive, b"truncated").unwrap();
+            assert!(resolve_from(&rt, &offline, 25, vec![]).await.is_err());
+            assert!(!java.exists());
+            assert_eq!(resolve_from(&rt, &client, 25, vec![]).await.unwrap(), java);
+            assert!(usable(&java, 25));
+        }
     }
 }
