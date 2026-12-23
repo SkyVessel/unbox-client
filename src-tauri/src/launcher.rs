@@ -195,13 +195,16 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
     if cfg!(target_os="macos") && version=="1.16.5" && profile["loader"]=="vanilla" {
         extra_jvm.push(format!("-Dorg.lwjgl.glfw.libname={}",rt.resources.join("resources/glfw-legacy-macos.dylib").display()));
     }
-    let mut argv=args(&meta["arguments"]["jvm"],&vars);if let Some(dir)=&artwork{argv.push(format!("-Dunbox.artwork={}",dir.path().display()));}if let Some(id)=feedback_session{argv.push(format!("-Dunbox.feedbackSession={id}"));argv.push(format!("-Dunbox.clientVersion={}",env!("CARGO_PKG_VERSION")));}argv.extend(args(&json!(extra_jvm),&vars));argv.push(format!("-Xmx{memory}M"));argv.push("-Xms512M".into());if version=="26.3"||version=="1.21.11"{argv.push("-Djava.awt.headless=true".into());}argv.push(format!("-Dunbox.channel={}",crate::versions::channel(profile)));argv.push(format!("-Dunbox.sharedCache={}",rt.root.join("shared-cache").display()));argv.push(format!("-Dunbox.accountKind={}",if session.as_ref().is_some_and(|s|s.token!="0"){"microsoft"}else{"local"}));argv.push(main);argv.extend(args(&meta["arguments"]["game"],&vars));argv.extend(args(&extra_game,&vars));argv.extend(crate::graphics::launch_args(profile,&game)?);
+    let mut argv=args(&meta["arguments"]["jvm"],&vars);if let Some(dir)=&artwork{argv.push(format!("-Dunbox.artwork={}",dir.path().display()));}if let Some(id)=feedback_session{argv.push(format!("-Dunbox.feedbackSession={id}"));argv.push(format!("-Dunbox.clientVersion={}",env!("CARGO_PKG_VERSION")));}argv.extend(args(&json!(extra_jvm),&vars));argv.push(format!("-Xmx{memory}M"));argv.push("-Xms512M".into());if version=="26.3"||version=="1.21.11"{argv.push("-Djava.awt.headless=true".into());}argv.push(format!("-Dunbox.channel={}",crate::versions::channel(profile)));argv.push(format!("-Dunbox.sharedCache={}",rt.root.join("shared-cache").display()));argv.push(format!("-Dunbox.accountKind={}",if session.as_ref().is_some_and(|s|s.token!="0"){"microsoft"}else{"local"}));argv.push(main);argv.extend(args(&meta["arguments"]["game"],&vars));argv.extend(args(&extra_game,&vars));let graphics=crate::graphics::launch_choice(profile,&game)?;
+    argv.extend(crate::graphics::arguments(&graphics));
     if argv.iter().any(|s|s.contains("${")){return Err("Unresolved launch argument".into())}
     let log=fs::File::create(game.join("logs/unbox-launch.log")).map_err(|e|e.to_string())?;
     #[cfg(target_os="linux")]
     let mut command = crate::linux_desktop::game_command(rt, &java, version);
     #[cfg(not(target_os="linux"))]
     let mut command = crate::process::async_command(java);
+    #[cfg(target_os="linux")]
+    if graphics=="software" { command.env("LIBGL_ALWAYS_SOFTWARE","1"); }
     let mut child=command.args(argv).current_dir(&game).stdout(log.try_clone().map_err(|e|e.to_string())?).stderr(log).spawn().map_err(|e|e.to_string())?;
     rt.job.lock().unwrap()["launchMode"]=json!(mode);
     phase(rt,"Playing",100);
@@ -271,10 +274,31 @@ pub(crate) fn jar_mod_ids(path:&Path)->Result<Vec<String>,String>{
     let mut seen=std::collections::HashSet::new();ids.retain(|id|seen.insert(id.clone()));
     Ok(ids)
 }
-// The community edition distributes no prebuilt add-ons. Fabric's
-// bundled-only entries are optional. Downloaded entries keep both hashes.
+// The public sources do not ship the four prebuilt 26.3 NeoForge add-ons.
+// Keep the catalog and installer consistent. Never relax validation of the
+// downloaded pack, host features, or unknown bundled dependencies.
 pub(crate) fn community_survival_entry(loader: &str, entry: &Value) -> bool {
-    loader != "fabric" || entry["resource"].is_null()
+    if loader == "fabric" { return entry["resource"].is_null(); }
+    !(cfg!(target_os="linux") && loader == "neoforge"
+        && entry["role"] == "client-feature"
+        && entry["gameVersions"] == json!(["26.3"])
+        && matches!(entry["resource"].as_str(), Some(
+            "status-effect-bars-neoforge-26.3.jar" | "resourcify-neoforge-26.3.jar"
+            | "colour-scroller-neoforge-26.3.jar" | "unbox-capes.jar")))
+}
+#[cfg(all(test,target_os="linux"))]
+#[test]
+fn linux_community_neo_pack_only_excludes_unshipped_addons() {
+    let lock:Value=serde_json::from_str(include_str!("../resources/survival-mods-lock.json")).unwrap();
+    let entries=lock["targets"].as_array().unwrap().iter().find(|t| t["loader"]=="neoforge" && t["minecraft"]=="26.3").unwrap()["mods"].as_array().unwrap();
+    let excluded:Vec<_>=entries.iter().filter(|e| !community_survival_entry("neoforge",e)).collect();
+    assert_eq!(excluded.len(),4);
+    for e in excluded {
+        assert!(e["dependencies"].as_array().unwrap().is_empty());
+        let mut required=e.clone();
+        required["role"]=json!("host-feature");
+        assert!(community_survival_entry("neoforge",&required));
+    }
 }
 async fn prepare_survival_mods(rt:&Runtime,client:&reqwest::Client,game:&Path,profile:&Value,loader:&str,version:&str,excluded:&crate::official_mods::Removed)->Result<(),String>{
     let lock:Value=serde_json::from_str(include_str!("../resources/survival-mods-lock.json")).map_err(|e|e.to_string())?;

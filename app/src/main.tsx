@@ -65,13 +65,17 @@ function App(){
    }).catch(e=>{if(live)notify(String(e))});
    return ()=>{live=false};
  },[profileKey]);
- const changeMode=async(mode:Mode)=>{
+ const [modeWarning,setModeWarning]=useState<{key:string;from:Mode;to:Mode}|null>(null);
+ const changeMode=async(mode:Mode,confirmFrom?:Mode)=>{
    if(!profile || !selection || selection.selected===mode || savingMode || job.busy)return;
    setSavingMode(true);
    try{
-     const result=await call<ModeSelection>('launch_modes',{id:profile.id,mode});
+     const result=await call<ModeSelection&{needsBackup?:boolean;backup?:string}>('launch_modes',{id:profile.id,mode,confirmFrom});
+     if(stateRef.current.selected!==profile.id)return;
+     if(result.needsBackup){setModeWarning({key:profileKey,from:result.selected,to:mode});return}
+     if(result.backup)notify('Worlds backed up to '+result.backup);
      if(stateRef.current.selected===profile.id)setModes({...result,key:profileKey});
-   }catch(e){notify(String(e))}finally{setSavingMode(false)}
+   }catch(e){notify(String(e))}finally{if(confirmFrom)setModeWarning(null);setSavingMode(false)}
  };
  const boot=()=>{setStartupError('');return call<{state:State;dataDirectory:string;storageError?:string}>('bootstrap').then(r=>{setState({...empty,...r.state});setDataDir(r.dataDirectory);setLoaded(true);if(r.storageError)notify(r.storageError)}).catch(e=>setStartupError(String(e)))};
  useEffect(()=>{
@@ -115,6 +119,12 @@ function App(){
   {page==='Skins'&&<section className="page-content skins-page">{!state.account&&<header className="page-header"><h1>SKINS</h1></header>}<div className={state.account?'skins-account':'skins-empty'}>{state.account?<SkinManager key={state.account.accountId||state.account.uuid||state.account.name} account={state.account} onAccount={async account=>{const latest=stateRef.current,next={...latest,account};await persist(next);setState(next)}} onSignIn={()=>setAccountOpen(true)}/>:<><Shirt size={42}/><h2>Sign in to see your skin</h2><button className="primary" onClick={()=>setAccountOpen(true)}>Sign in</button></>}</div></section>}
   </main>
   {wizard&&<ProfileWizard onClose={()=>setWizard(false)} onCreate={async(p,friends)=>{const current=stateRef.current;const next={...current,profiles:[...current.profiles.filter(existing=>existing.id!==p.id),p],selected:p.id,modules:{...current.modules,[p.id]:{...defaults}}};await saveModules(p.id,defaults);const saved=await persist(next);setState(saved||next);setWizard(false);if(friends.length){try{await community('share',{profileId:p.id,members:friends});notify('Shared profile created.')}catch(e){notify('Profile saved locally. Sharing failed: '+String(e)+'. Retry in Share with friends.')}}else notify('Profile created. Launch to download and play.')}}/>}
+  {modeWarning&&modeWarning.key===profileKey&&<Modal title="Protect shared worlds" onClose={()=>{if(!savingMode)setModeWarning(null)}}>
+    <p className="mode-backup-note">Switching to <strong>{{client:'Client Mods',fps:'FpsBoostOnly',own:'YourOwnMods'}[modeWarning.to]}</strong> changes which mods load. Opening a shared world without its mods can permanently remove blocks or items.</p>
+    <p className="mode-backup-note">Unbox will copy all worlds in this save folder to library/mode-backups before switching. Each copy takes extra disk space.</p>
+    <footer><button className="secondary" disabled={savingMode} onClick={()=>setModeWarning(null)}>Cancel</button>
+    <button className="primary" disabled={savingMode||job.busy} onClick={()=>void changeMode(modeWarning.to,modeWarning.from)}>{savingMode?'Backing up...':'Back up and switch'}</button></footer>
+  </Modal>}
   {partyReview&&<Modal title={partyReview.name} onClose={()=>{if(!party.running)setPartyReview(null)}}><p>{partyReview.version} · {partyReview.loader} · {partyReview.mode}</p><PartyFiles profile={partyReview}/><footer><span role="status">{party.progress}</span><button className="primary" disabled={party.running||partyReview!==hostProfile||!party.state.connected} onClick={()=>void launchParty()}>{party.running?'Syncing…':'Sync and launch'}</button></footer></Modal>}
   {accountOpen&&<Modal title="Your account" action={<GoPro/>} onClose={()=>setAccountOpen(false)}><AccountControls account={state.account} onAccount={async (account,close=true)=>{const next={...state,account};await persist(next);setState(next);if(close)setAccountOpen(false)}}/></Modal>}
   {deleting&&<Modal title={deleting.length===1?'Delete profile?':`Delete ${deleting.length} profiles?`} onClose={()=>{if(!deleteBusy)setDeleting(null)}}><p><strong>{deleting.map(p=>p.name).join(', ')}</strong> will be removed from your profiles. Their worlds, mods and settings are kept in Unbox’s <strong>removed</strong> folder. You can undo this.</p><footer><button className="secondary" disabled={deleteBusy} onClick={()=>setDeleting(null)}>Cancel</button><button className="primary destructive" disabled={deleteBusy} onClick={async()=>{

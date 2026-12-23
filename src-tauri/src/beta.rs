@@ -23,7 +23,19 @@ pub fn entries(version: &str, loader: &str) -> Result<Vec<Value>, String> {
         ("1.21.11", "neoforge") => include_str!("../resources/neoforge-mods-1.21.11.json"),
         _ => return Err("Unsupported beta pack".into()),
     };
-    serde_json::from_str(lock).map_err(|e|e.to_string())
+    let mut entries: Vec<Value> = serde_json::from_str(lock).map_err(|e|e.to_string())?;
+    // The public backport builds do not include these optional binary ports.
+    // Leave every other pinned dependency and its integrity checks intact.
+    if cfg!(target_os="linux") && loader=="fabric" && matches!(version,"1.20.1"|"1.21.11") {
+        entries.retain(|entry| !matches!(entry["resource"].as_str(), Some(
+            "colour-scroller-1.0.0-unbox.1-1.20.1-fabric.jar" |
+            "unbox-capes-1.20.1-fabric.jar" |
+            "beta-12111-colour-scroller-1.0.0-unbox.1-1.21.11-fabric.jar" |
+            "beta-12111-unbox-look-behind-1.0.2+unbox.1.21.11.jar" |
+            "unbox-capes-1.21.11-fabric.jar"
+        )));
+    }
+    Ok(entries)
 }
 pub async fn prepare(rt:&Runtime,client:&reqwest::Client,game:&Path,p:&Value,version:&str,loader:&str,excluded:&crate::official_mods::Removed)->Result<(),String>{
     let mut entries=entries(version,loader)?;
@@ -73,5 +85,20 @@ pub async fn prepare(rt:&Runtime,client:&reqwest::Client,game:&Path,p:&Value,ver
         let e=json!({"filename":"test.jar","sha512":format!("{:x}",Sha512::digest(b"mod")),"defaultEnabled":true});
         let disabled=dir.join("test.jar.disabled");fs::write(&disabled,b"mod").unwrap();assert_eq!(destination(&dir,&e).unwrap(),disabled);
         fs::write(&disabled,b"custom").unwrap();assert!(destination(&dir,&e).is_err());assert_eq!(fs::read(&disabled).unwrap(),b"custom");fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+
+#[cfg(all(test,target_os="linux"))]
+#[test]
+fn community_fabric_backports_keep_all_downloads() {
+    for (version,raw,count) in [
+        ("1.20.1",include_str!("../resources/beta-mods-1.20.1.json"),2),
+        ("1.21.11",include_str!("../resources/beta-mods-1.21.11.json"),3)
+    ] {
+        let all:Vec<Value>=serde_json::from_str(raw).unwrap();
+        let kept=entries(version,"fabric").unwrap();
+        assert_eq!(kept.len()+count,all.len());
+        assert_eq!(kept,all.into_iter().filter(|e|e["resource"].is_null()).collect::<Vec<_>>());
     }
 }

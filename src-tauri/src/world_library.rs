@@ -95,7 +95,7 @@ fn conflict_name(base: &str, suffix: &str, n: usize) -> String {
     }
 }
 
-fn copy_tree(source: &Path, target: &Path, allow_identical: bool) -> Result<(), String> {
+pub(crate) fn copy_tree(source: &Path, target: &Path, allow_identical: bool) -> Result<(), String> {
     fs::create_dir_all(target).map_err(|e| e.to_string())?;
     for entry in fs::read_dir(source).map_err(|e| e.to_string())? {
         let entry = entry.map_err(|e| e.to_string())?;

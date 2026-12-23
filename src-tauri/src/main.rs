@@ -23,6 +23,7 @@ use linux_vault as platform_vault;
 mod launcher;
 mod java_runtime;
 mod launch_modes;
+mod mode_backup;
 mod fabric_api;
 mod neoforge;
 mod versions;

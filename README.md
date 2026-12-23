@@ -63,6 +63,30 @@ menu, sound initialization and launcher restoration on exit. The two
 alternative modes have separate mod folders under `launch-modes/` and share
 the profile's saves. Use a disposable world when switching mod sets.
 
+For a multi-version Linux build, run `npm ci`, activate JDK 25 and set
+`JDK17_HOME` and `JDK21_HOME` to full JDK installations. Run
+`bash scripts/build-linux-ports.sh` to package Fabric 1.20.1, 1.21.11,
+26.3 and NeoForge 26.3. At play time the launcher can download and verify
+Linux x64 Temurin runtimes for Java 17, 21 and 25.
+
+The public Linux pack omits unavailable bundled add-ons. Both older Fabric
+ports omit Colour Scroller and Unbox Capes. Fabric 1.21.11 also omits Look
+Behind. NeoForge 26.3 omits Status Effect Bars, Resourcify, Colour Scroller
+and Unbox Capes. Downloaded dependencies still require verification.
+
+On Linux, select the graphics backend in Settings > Game for each 26.2 or
+26.3 profile and mode. Default leaves the choice to the game. OpenGL and
+software OpenGL are available in all modes. Software rendering requests
+Mesa software acceleration for the game process only. Vulkan is limited
+to YourOwnMods because bundled render mods can conflict with it.
+
+With nonempty saves, switching modes requires confirmation and a complete
+copy under `library/mode-backups/` in the launcher data directory. A
+cancelled or failed copy leaves the mode unchanged. Keep enough disk space
+for each copy. Backups are retained until manually removed. To restore,
+close the game and launcher, set aside the current saves and copy the
+snapshot contents back into the original saves directory.
+
 ## Tests
 
 ```sh

@@ -75,3 +75,5 @@ img[src="/assets/logos/unbox-fluttering-cash.svg"]{transform-origin:50% 100%;tra
 @media(max-width:1100px){.project-layout{grid-template-columns:minmax(0,1fr) 250px;gap:20px}.project-install{padding:16px}.project-page .market-header h1{font-size:24px}}
 @media(max-width:760px){.project-layout{display:block}.project-install{position:static;margin-top:24px;max-height:none}.project-page .market-header>.market-source{font-size:0}.project-page .market-header{gap:10px}}
 .project-install .market-install-list .market-icon{flex:none}
+
+.modal .mode-backup-note{margin:0 28px 12px;line-height:1.5;overflow-wrap:anywhere}

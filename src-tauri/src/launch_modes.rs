@@ -98,12 +98,15 @@ pub fn prepare_directory(root: &Path, p: &Value) -> Result<PathBuf, String> {
     Ok(game)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn launch_modes(
     rt: tauri::State<Runtime>,
     id: String,
     mode: Option<String>,
+    confirm_from: Option<String>,
 ) -> Result<Value, String> {
+    use crate::mode_backup::{protect, Protection};
+    let mut backup = None;
     let job = rt.job.lock().unwrap();
     let root = profile_dir(&rt, &id)?;
     let mut p = crate::catalog::profile(&rt, &id)?;
@@ -115,11 +118,18 @@ pub fn launch_modes(
         if !choices.contains(&mode.as_str()) {
             return Err("This launch mode is unavailable".into());
         }
+        let from = selected(&p);
+        match protect(&rt.root, &root, from, &mode, confirm_from.as_deref())
+            .map_err(|e| format!("Backup failed. Mode unchanged. {e}"))? {
+            Protection::Confirm => return Ok(json!({"modes":choices,"selected":from,"needsBackup":true})),
+            Protection::Saved(path) => backup = Some(path),
+            Protection::Empty => {}
+        }
         p["launchMode"] = json!(mode);
         prepare_directory(&root, &p)?;
         atomic(&root.join(SELECTION), mode.as_bytes())?;
     }
-    Ok(json!({"modes":choices,"selected":selected(&p)}))
+    Ok(json!({"modes":choices,"selected":selected(&p),"backup":backup}))
 }
 
 pub fn performance(p: &Value) -> Result<Value, String> {
