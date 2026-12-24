@@ -69,10 +69,12 @@ For a multi-version Linux build, run `npm ci`, activate JDK 25 and set
 26.3 and NeoForge 26.3. At play time the launcher can download and verify
 Linux x64 Temurin runtimes for Java 17, 21 and 25.
 
-The public Linux pack omits unavailable bundled add-ons. Both older Fabric
-ports omit Colour Scroller and Unbox Capes. Fabric 1.21.11 also omits Look
-Behind. NeoForge 26.3 omits Status Effect Bars, Resourcify, Colour Scroller
-and Unbox Capes. Downloaded dependencies still require verification.
+The multi-version script runs `python3 scripts/linux-addons.py` before
+packaging. It verifies the v0.2.27 beta-resources archive and checks six
+JARs against this checkout's SHA-512 pins. Set UNBOX_ADDONS_ZIP to a
+local copy for offline staging. The simple single-version build does not
+fetch these extras. The multi-version package still omits Unbox Capes
+and the 1.20.1 Colour Scroller build because those binaries are missing.
 
 On Linux, select the graphics backend in Settings > Game for each 26.2 or
 26.3 profile and mode. Default leaves the choice to the game. OpenGL and
@@ -83,9 +85,16 @@ to YourOwnMods because bundled render mods can conflict with it.
 With nonempty saves, switching modes requires confirmation and a complete
 copy under `library/mode-backups/` in the launcher data directory. A
 cancelled or failed copy leaves the mode unchanged. Keep enough disk space
-for each copy. Backups are retained until manually removed. To restore,
-close the game and launcher, set aside the current saves and copy the
-snapshot contents back into the original saves directory.
+for each copy. Backups are retained until manually removed.
+
+On Linux, open Settings > Game > World backups. Choose a snapshot and
+confirm Restore all worlds. This replaces the entire saves directory.
+Shared snapshots affect all linked profiles. The old directory is kept
+as a before-restore snapshot. The swap requires renameat2 exchange on
+the same filesystem. Close other programs editing worlds first.
+Earlier unscoped backups cannot be attributed to a profile safely.
+To recover those manually, close both programs, set aside the current
+saves and copy the snapshot contents back to the correct saves folder.
 
 ## Tests
 

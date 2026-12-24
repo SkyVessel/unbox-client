@@ -274,10 +274,14 @@ pub(crate) fn jar_mod_ids(path:&Path)->Result<Vec<String>,String>{
     let mut seen=std::collections::HashSet::new();ids.retain(|id|seen.insert(id.clone()));
     Ok(ids)
 }
-// The public sources do not ship the four prebuilt 26.3 NeoForge add-ons.
+pub(crate) fn bundled_addon(entry: &Value) -> bool {
+    cfg!(target_os="linux") && entry["resource"].as_str().is_some_and(|name|
+        env!("UNBOX_BUNDLED_JARS").split('|').any(|jar|jar==name))
+}
 // Keep the catalog and installer consistent. Never relax validation of the
 // downloaded pack, host features, or unknown bundled dependencies.
 pub(crate) fn community_survival_entry(loader: &str, entry: &Value) -> bool {
+    if bundled_addon(entry) { return true; }
     if loader == "fabric" { return entry["resource"].is_null(); }
     !(cfg!(target_os="linux") && loader == "neoforge"
         && entry["role"] == "client-feature"
@@ -292,7 +296,7 @@ fn linux_community_neo_pack_only_excludes_unshipped_addons() {
     let lock:Value=serde_json::from_str(include_str!("../resources/survival-mods-lock.json")).unwrap();
     let entries=lock["targets"].as_array().unwrap().iter().find(|t| t["loader"]=="neoforge" && t["minecraft"]=="26.3").unwrap()["mods"].as_array().unwrap();
     let excluded:Vec<_>=entries.iter().filter(|e| !community_survival_entry("neoforge",e)).collect();
-    assert_eq!(excluded.len(),4);
+    assert_eq!(excluded.len()+entries.iter().filter(|e|bundled_addon(e)).count(),4);
     for e in excluded {
         assert!(e["dependencies"].as_array().unwrap().is_empty());
         let mut required=e.clone();
@@ -561,12 +565,12 @@ pub(crate) fn md5_offline(name:&str)->String{
         let wrong="0".repeat(128);next["sha512"]=json!(wrong);atomic(&f.root.join(format!("runtime/survival-mods/{wrong}.jar")),b"new version").unwrap();
         assert!(prepare_survival_entries(&f.rt,&offline_client(),&f.game,&[next]).await.unwrap_err().contains("checksum"));assert_eq!(fs::read(f.game.join("mods/old.jar")).unwrap(),b"old version");assert!(!f.game.join("mods/new.jar").exists());
     }
-    #[test]fn community_fabric_pack_needs_no_bundled_addons(){
+    #[test]fn community_fabric_pack_uses_only_downloads_or_staged_addons(){
         for version in crate::versions::SUPPORTED{
             let profile=json!({"version":version,"loader":"fabric"});
             let entries=crate::catalog::bundled(&profile).unwrap();
             assert!(entries.iter().any(|e|e["slug"]=="fabric-api"));
-            assert!(entries.iter().all(|e|e["resource"].is_null()&&e["url"].is_string()));
+            assert!(entries.iter().all(|e|super::bundled_addon(e)||e["resource"].is_null()&&e["url"].is_string()));
             for e in &entries{
                 for d in e["dependencies"].as_array().into_iter().flatten().filter(|d|d["type"]=="required"){
                     assert!(entries.iter().any(|other|other["projectId"]==d["projectId"]));

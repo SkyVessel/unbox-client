@@ -27,7 +27,7 @@ pub fn entries(version: &str, loader: &str) -> Result<Vec<Value>, String> {
     // The public backport builds do not include these optional binary ports.
     // Leave every other pinned dependency and its integrity checks intact.
     if cfg!(target_os="linux") && loader=="fabric" && matches!(version,"1.20.1"|"1.21.11") {
-        entries.retain(|entry| !matches!(entry["resource"].as_str(), Some(
+        entries.retain(|entry| crate::launcher::bundled_addon(entry) || !matches!(entry["resource"].as_str(), Some(
             "colour-scroller-1.0.0-unbox.1-1.20.1-fabric.jar" |
             "unbox-capes-1.20.1-fabric.jar" |
             "beta-12111-colour-scroller-1.0.0-unbox.1-1.21.11-fabric.jar" |
@@ -98,7 +98,7 @@ fn community_fabric_backports_keep_all_downloads() {
     ] {
         let all:Vec<Value>=serde_json::from_str(raw).unwrap();
         let kept=entries(version,"fabric").unwrap();
-        assert_eq!(kept.len()+count,all.len());
-        assert_eq!(kept,all.into_iter().filter(|e|e["resource"].is_null()).collect::<Vec<_>>());
+        assert_eq!(kept.len()+count,all.len()+all.iter().filter(|e|crate::launcher::bundled_addon(e)).count());
+        assert_eq!(kept,all.into_iter().filter(|e|e["resource"].is_null() || crate::launcher::bundled_addon(e)).collect::<Vec<_>>());
     }
 }

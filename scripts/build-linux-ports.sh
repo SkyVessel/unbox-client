@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 : "${JDK17_HOME:?Set JDK17_HOME to a JDK 17 installation}"
 : "${JDK21_HOME:?Set JDK21_HOME to a JDK 21 installation}"
 export UNBOX_MINECRAFT_VERSION=26.3
+python3 scripts/linux-addons.py
 sh scripts/build-mod.sh
 python3 scripts/prepare-game-runtime.py 26.3 --compile-only --neoforge
 python3 scripts/build-neoforge-mod.py
