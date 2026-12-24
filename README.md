@@ -53,9 +53,13 @@ package, set `FLITE_DEB` to its absolute path. The same hash check applies.
 Run the AppImage as a regular desktop user with a default Secret Service
 keyring. The first 26.3 launch needs network access and tar with gzip support
 when a native Java 25 runtime is unavailable. Use a normal desktop audio
-session for OpenAL. On mixed Wayland and X11 desktops the launcher uses
-XWayland for the 26.3 game process to keep SDL and LWJGL on the same
-backend. An explicit `SDL_VIDEO_DRIVER=wayland` takes precedence.
+session for OpenAL. Minecraft 26.3 uses native SDL Wayland when WAYLAND_DISPLAY
+points to a socket (relative to XDG_RUNTIME_DIR or absolute). This avoids
+lost mouse look under XWayland. On mixed desktops with a missing socket,
+the game uses X11 and GLX. To force X11 on a desktop with DISPLAY set,
+run `SDL_VIDEO_DRIVER=x11 ./Unbox.AppImage`. Other explicit SDL driver
+choices are preserved. Test horizontal and vertical camera motion in a
+world, including after opening and closing the pause menu.
 
 For a smoke test, create a disposable Fabric 26.3 profile and use Local play.
 Launch Client Mods, FpsBoostOnly and YourOwnMods in turn. Check the game
