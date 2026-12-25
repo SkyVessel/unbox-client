@@ -33,6 +33,60 @@ sh scripts/build-mod.sh
 npm run tauri -- build --debug --no-sign --ci -- --locked
 ```
 
+## Linux x86_64 AppImage (experimental)
+
+On an x86_64 Linux build host, install the prerequisites above, the Fabric
+26.3 build tools, Bash, curl, dpkg-deb and sha256sum. From the repository root
+build the unsigned community client with the following commands.
+
+```sh
+npm ci
+sh scripts/build-mod.sh
+bash scripts/build-linux-appimage.sh
+```
+
+The output is under `src-tauri/target/release/bundle/appimage/`. The script
+verifies Ubuntu's amd64 libflite1 2.2-3 package before staging the English
+narrator libraries and their copyright file in `linux-flite/`. For a cached
+package, set `FLITE_DEB` to its absolute path. The same hash check applies.
+
+Run the AppImage as a regular desktop user with a default Secret Service
+keyring. The first 26.3 launch needs network access and tar with gzip support
+when a native Java 25 runtime is unavailable. Use a normal desktop audio
+session for OpenAL. Minecraft 26.3 uses native SDL Wayland when WAYLAND_DISPLAY
+points to a socket (relative to XDG_RUNTIME_DIR or absolute). This avoids
+lost mouse look under XWayland. On mixed desktops with a missing socket,
+the game uses X11 and GLX. To force X11 on a desktop with DISPLAY set,
+run `SDL_VIDEO_DRIVER=x11 ./Unbox.AppImage`. Other explicit SDL driver
+choices are preserved. Test horizontal and vertical camera motion in a
+world, including after opening and closing the pause menu.
+
+For a smoke test, create a disposable Fabric 26.3 profile and use Local play.
+Launch Client Mods, FpsBoostOnly and YourOwnMods in turn. Check the game
+menu, sound initialization and launcher restoration on exit. The two
+alternative modes have separate mod folders under `launch-modes/` and share
+the profile's saves. Use a disposable world when switching mod sets.
+
+For a multi-version Linux build, run `npm ci`, activate JDK 25 and set
+`JDK17_HOME` and `JDK21_HOME` to full JDK installations. Run
+`bash scripts/build-linux-ports.sh` to package Fabric 1.20.1, 1.21.11,
+26.3 and NeoForge 26.3. At play time the launcher can download and verify
+Linux x64 Temurin runtimes for Java 17, 21 and 25.
+
+The Linux public beta uses only the community modules built from source.
+It omits bundled-only add-ons including Unbox Capes, Colour Scroller,
+Look Behind and the NeoForge Resourcify and Status Effect Bars ports.
+Choose Local play. This build has no studio login, hosted friends or update feed.
+Report issues at https://github.com/SkyVessel/unbox-client/issues.
+Use a disposable world. Different launch modes can share saves and loading
+a world without its original mods can remove blocks or items.
+
+On Linux, select the graphics backend in Settings > Game for each 26.2 or
+26.3 profile and mode. Default leaves the choice to the game. OpenGL and
+software OpenGL are available in all modes. Software rendering requests
+Mesa software acceleration for the game process only. Vulkan is limited
+to YourOwnMods because bundled render mods can conflict with it.
+
 ## Tests
 
 ```sh

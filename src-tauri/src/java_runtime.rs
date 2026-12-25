@@ -97,6 +97,7 @@ fn package(major: u32) -> Result<Value, String> {
     let platform = match (std::env::consts::OS, std::env::consts::ARCH) {
         ("macos", "aarch64") => "mac-aarch64",
         ("windows", "x86_64") => "windows-x64",
+        ("linux", "x86_64") => "linux-x64",
         _ => "",
     };
     let entry = match major {
@@ -253,9 +254,48 @@ mod tests {
             "aarch64"
         ));
     }
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn linux_packages_match_releases() {
+        for major in [17, 21, 25] {
+            let entry = package(major).unwrap();
+            let name = entry["name"].as_str().unwrap();
+            assert!(name.starts_with(&format!("OpenJDK{major}U-jre_x64_linux_hotspot_")));
+            assert!(name.ends_with(".tar.gz"));
+            assert_eq!(entry["directory"], format!("java{major}-linux-x64"));
+            let tag = entry["release"].as_str().unwrap().replace('+', "%2B");
+            assert_eq!(
+                entry["url"],
+                format!(
+                "https://github.com/adoptium/temurin{major}-binaries/releases/download/{tag}/{name}"
+            )
+            );
+            let hash = entry["sha256"].as_str().unwrap();
+            assert!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+        }
+        assert!(!properties_match(
+            "os.arch = aarch64\njava.specification.version = 25",
+            25,
+            "x86_64"
+        ));
+    }
+
     #[tokio::test]
     #[ignore = "downloads the signed-release Java archive on an empty profile runtime"]
     async fn first_launch_downloads_then_reuses_java_offline() {
+        verify_install(25).await;
+    }
+
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[tokio::test]
+    #[ignore = "downloads the official Linux JRE archives"]
+    async fn linux_legacy_install_and_repair() {
+        for major in [17, 21] {
+            verify_install(major).await;
+        }
+    }
+
+    async fn verify_install(major: u32) {
         let tmp = tempfile::tempdir().unwrap();
         let rt = Runtime {
             root: tmp.path().into(),
@@ -265,12 +305,39 @@ mod tests {
             social: Default::default(),
         };
         let client = reqwest::Client::builder().no_proxy().build().unwrap();
-        let java = resolve_from(&rt, &client, 25, vec![]).await.unwrap();
-        assert!(usable(&java, 25));
+        let java = resolve_from(&rt, &client, major, vec![]).await.unwrap();
+        assert!(usable(&java, major));
         let offline = reqwest::Client::builder()
             .proxy(reqwest::Proxy::all("http://127.0.0.1:1").unwrap())
             .build()
             .unwrap();
-        assert_eq!(resolve_from(&rt, &offline, 25, vec![]).await.unwrap(), java);
+        assert_eq!(
+            resolve_from(&rt, &offline, major, vec![]).await.unwrap(),
+            java
+        );
+        #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+        {
+            let entry = package(major).unwrap();
+            let archive = rt
+                .root
+                .join("runtime/beta-java")
+                .join(entry["name"].as_str().unwrap());
+            fs::remove_file(&java).unwrap();
+            // A verified archive repairs a broken installation without the network.
+            assert_eq!(
+                resolve_from(&rt, &offline, major, vec![]).await.unwrap(),
+                java
+            );
+            assert!(usable(&java, major));
+            fs::remove_file(&java).unwrap();
+            fs::write(&archive, b"truncated").unwrap();
+            assert!(resolve_from(&rt, &offline, major, vec![]).await.is_err());
+            assert!(!java.exists());
+            assert_eq!(
+                resolve_from(&rt, &client, major, vec![]).await.unwrap(),
+                java
+            );
+            assert!(usable(&java, major));
+        }
     }
 }

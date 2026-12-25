@@ -1,6 +1,6 @@
 [package]
 name = "unbox-client"
-version = "0.2.31"
+version = "0.2.31-linux.1"
 edition = "2021"
 license = "GPL-3.0-only"
 publish = false
@@ -71,3 +71,7 @@ features = ["png", "jpeg", "webp", "gif"]
 
 [dependencies.tempfile]
 version = "3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+secret-service = { version = "6", default-features = false, features = ["rt-tokio", "crypto-rust"] }
+gtk = "0.18"

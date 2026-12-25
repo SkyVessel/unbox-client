@@ -203,6 +203,20 @@ def without_happy_ghast(name, text):
         text = text.replace('WorldFeatures.receive(false,false,false)', 'WorldFeatures.receive(false,false)')
         text = text.replace(',WorldFeatures.serverEnabled("ghast")', '')
         text = text.replace('survival_host_features_v2', 'survival_host_features_1201')
+        # Fabric 1.20.1 pins Veinminer 2.0.4. It reads ConfigManager.settings
+        # directly and uses a Kotlin companion instead of the newer host API.
+        start = text.index('            set(settings,"setAutoUpdate"')
+        text = text[:start] + """            if (Platform.loader().equals("fabric")) {
+                Object companion = Class.forName("de.miraculixx.veinminer.Veinminer").getField("Companion").get(null);
+                boolean enabled = ClientFeaturePolicy.configured("veinminer");
+                set(companion, "setActive", boolean.class, enabled);
+                if (!Boolean.valueOf(enabled).equals(call(companion, "getActive")))
+                    throw new IllegalStateException("Veinminer rejected host setting");
+                veinReady = true;
+                if (changed) System.out.println("[Unbox] Veinminer 2.0.4 host settings applied, active=" + enabled);
+                return;
+            }
+""" + text[start:]
     elif name == 'MapTransport.java':
         text = '\n'.join(line for line in text.split('\n') if 'HappyGhastRecall' not in line)
     elif name == 'FeatureSmokeTest.java':
