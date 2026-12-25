@@ -36,10 +36,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev patchelf libfuse2 squashfs-tools file xdg-utils
           rustup default stable
           npm ci --no-audit --no-fund
-      - name: Package the four game modules and Linux desktop
+      - name: Compile Fabric and NeoForge modules
         run: |
           export JDK17_HOME="$JAVA_HOME_17_X64" JDK21_HOME="$JAVA_HOME_21_X64"
-          bash scripts/build-linux-ports.sh
+          bash scripts/build-linux-ports.sh --modules-only
+      - name: Bundle Linux x86_64 AppImage
+        env:
+          VITE_LINUX_BETA: '1'
+        run: bash scripts/build-linux-appimage.sh
       - name: Collect AppImage and checksum
         run: |
           mkdir release

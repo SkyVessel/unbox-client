@@ -5,7 +5,6 @@ cd "$(dirname "$0")/.."
 : "${JDK17_HOME:?Set JDK17_HOME to a JDK 17 installation}"
 : "${JDK21_HOME:?Set JDK21_HOME to a JDK 21 installation}"
 export UNBOX_MINECRAFT_VERSION=26.3
-export VITE_LINUX_BETA=1
 sh scripts/build-mod.sh
 python3 scripts/prepare-game-runtime.py 26.3 --compile-only --neoforge
 python3 scripts/build-neoforge-mod.py
@@ -27,4 +26,6 @@ done
 for jar in unbox-client-{1.20.1,1.21.11,26.3,neoforge-26.3}-beta unbox-friends-{1.20.1-fabric,1.21.11-fabric,26.3-fabric,26.3-neoforge}; do
     [[ -s "src-tauri/resources/$jar.jar" ]] || { echo "Missing $jar.jar" >&2; exit 1; }
 done
-exec bash scripts/build-linux-appimage.sh
+if [[ ${1:-} != --modules-only ]]; then
+    VITE_LINUX_BETA=1 exec bash scripts/build-linux-appimage.sh
+fi
