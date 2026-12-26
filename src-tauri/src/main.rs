@@ -12,9 +12,18 @@ mod mod_art;
 mod credential_cache;
 #[cfg(target_os="windows")]
 mod windows_vault;
+#[cfg(target_os="windows")]
+use windows_vault as platform_vault;
+#[cfg(target_os="linux")]
+mod linux_vault;
+#[cfg(target_os="linux")]
+mod linux_desktop;
+#[cfg(target_os="linux")]
+use linux_vault as platform_vault;
 mod launcher;
 mod java_runtime;
 mod launch_modes;
+mod mode_backup;
 mod fabric_api;
 mod neoforge;
 mod versions;
@@ -59,8 +68,9 @@ async fn bootstrap(rt: tauri::State<'_,Runtime>) -> Result<Value,String> {
     let _guard=rt.auth.lock().await;
     let mut saved=if path.exists(){serde_json::from_slice::<Value>(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?}else{json!({"profiles":[],"selected":null,"settings":{"memory":4096,"reducedMotion":false,"reducedTransparency":false,"minimize":true},"account":null})};
     let before=saved.clone();sharing::normalize_profiles(&mut saved);if saved!=before{atomic(&rt.root.join("state.json"),&serde_json::to_vec(&saved).unwrap())?;}
-    saved["account"]=auth::restore_account(&rt,&saved["account"])?;
-    Ok(json!({"state":saved,"dataDirectory":rt.root,"native":true,"version":"26.1"}))
+    let (account,storage_error)=auth::launcher_account(&rt,&saved["account"])?;
+    saved["account"]=account;
+    Ok(json!({"state":saved,"storageError":storage_error,"dataDirectory":rt.root,"native":true,"version":"26.1"}))
 }
 #[tauri::command]
 async fn save_state(rt: tauri::State<'_,Runtime>, mut state: Value) -> Result<Value,String> {
@@ -71,12 +81,23 @@ async fn save_state(rt: tauri::State<'_,Runtime>, mut state: Value) -> Result<Va
         if let Ok(bytes)=fs::read(dir.join("profile.json")){if let Ok(saved)=serde_json::from_slice::<Value>(&bytes){p["channel"]=json!(versions::channel(&saved));p["cleanTest"]=json!(unpvp::clean_test(&saved));}}
     }
     let _guard=rt.auth.lock().await;
-    state["account"]=auth::restore_account(&rt,&state["account"])?;
+    let (account,storage_error)=auth::launcher_account(&rt,&state["account"])?;
+    state["account"]=account;
+    // Preserve the last stored metadata on failure, never trust an IPC account.
+    if storage_error.is_some() {
+        state["account"]=match fs::read(rt.root.join("state.json")) {
+            Ok(bytes)=>serde_json::from_slice::<Value>(&bytes).map_err(|e|e.to_string())?["account"].clone(),
+            Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Value::Null,
+            Err(e)=>return Err(e.to_string()),
+        };
+    }
     state["profiles"].as_array_mut().unwrap().retain(|p|profile_dir(&rt,p["id"].as_str().unwrap()).is_ok_and(|d|d.join("profile.json").is_file()));
     if let Ok(bytes)=fs::read(rt.root.join("state.json")){if let Ok(saved)=serde_json::from_slice::<Value>(&bytes){sharing::merge_saved_profiles(&mut state,&saved);}}
     if !state["profiles"].as_array().unwrap().iter().any(|p|p["id"]==state["selected"]){state["selected"]=state["profiles"].get(0).map(|p|p["id"].clone()).unwrap_or(Value::Null)}
     collaboration::merge_saved_profiles(&rt,&mut state);
-    atomic(&rt.root.join("state.json"),serde_json::to_vec_pretty(&state).map_err(|e|e.to_string())?.as_slice())?;Ok(state)
+    atomic(&rt.root.join("state.json"),serde_json::to_vec_pretty(&state).map_err(|e|e.to_string())?.as_slice())?;
+    if storage_error.is_some(){state["account"]=Value::Null;}
+    Ok(state)
 }
 #[tauri::command]
 async fn create_profile(rt: tauri::State<'_, Runtime>, name: String, version: String, loader: String, icon: String, channel: Option<String>, clean_test: Option<bool>) -> Result<Value,String> {
@@ -208,5 +229,5 @@ fn main() {
         let root=app.path().app_data_dir()?;fs::create_dir_all(&root)?;
         let rt=Runtime {root,resources:app.path().resource_dir()?,job:Arc::new(Mutex::new(json!({"busy":false,"stage":"Idle"}))),auth:Arc::new(tokio::sync::Mutex::new(auth::AuthState::default())),social:Arc::new(tokio::sync::Mutex::new(social::State::default()))};
         social::start(rt.clone());skin_library::start(rt.clone());app.manage(rt);Ok(())
-    }).invoke_handler(tauri::generate_handler![open_plus_checkout,graphics::graphics_api,fabric_api::fabric_api_update,game_catalog::game_versions,launch_modes::launch_modes,collaboration::community,catalog::catalog_compatible,catalog::catalog_project,catalog::catalog_search,catalog::catalog_categories,catalog::catalog_plan,catalog::catalog_install,catalog::catalog_status,catalog::catalog_cancel,news::news_feed,wardrobe::export_cape,wardrobe::browse_skins,wardrobe::wardrobe,content::install_unbox_capes,content::download_unbox_capes,skin_library::skin_library_list,skin_library::skin_library_rename,skin_library::skin_library_folder,skin_library::skin_library_import,skin_library::skin_library_delete,skin_library::skin_library_apply,party::party,party_rtc::party_rtc_open,party_rtc::party_rtc,profile_worlds::profile_worlds,profile_worlds::export_profile_world,world_library::list_worlds, world_library::preflight_world, world_library::set_profile_environment, updates::set_beta_updates,updates::check_update,updates::install_update,updates::update_status,auth::auth_local_rename,auth::auth_info,auth::auth_accounts,auth::auth_select,auth::auth_local,auth::auth_unbox_password,auth::auth_unbox_link,auth::auth_refresh_profile,auth::auth_upload_skin,auth::auth_begin,auth::auth_open,auth::auth_poll,auth::auth_cancel,auth::auth_sign_out,bootstrap,save_state,create_profile,save_modules,read_modules,status,start_game,list_content,open_folder,open_licenses,official_mods::edit_official_mods,removal::remove_content,removal::remove_profile,removal::restore_removed,content::import_content,content::install_viewmodel,content::open_content_folder,social::social_status,social::social_action,social::asset_action]).run(tauri::generate_context!()).expect("Unable to start Unbox Client");
+    }).invoke_handler(tauri::generate_handler![open_plus_checkout,graphics::graphics_api,fabric_api::fabric_api_update,game_catalog::game_versions,launch_modes::launch_modes,mode_backup::world_snapshots,collaboration::community,catalog::catalog_compatible,catalog::catalog_project,catalog::catalog_search,catalog::catalog_categories,catalog::catalog_plan,catalog::catalog_install,catalog::catalog_status,catalog::catalog_cancel,news::news_feed,wardrobe::export_cape,wardrobe::browse_skins,wardrobe::wardrobe,content::install_unbox_capes,content::download_unbox_capes,skin_library::skin_library_list,skin_library::skin_library_rename,skin_library::skin_library_folder,skin_library::skin_library_import,skin_library::skin_library_delete,skin_library::skin_library_apply,party::party,party_rtc::party_rtc_open,party_rtc::party_rtc,profile_worlds::profile_worlds,profile_worlds::export_profile_world,world_library::list_worlds, world_library::preflight_world, world_library::set_profile_environment, updates::set_beta_updates,updates::check_update,updates::install_update,updates::update_status,auth::auth_local_rename,auth::auth_info,auth::auth_accounts,auth::auth_select,auth::auth_local,auth::auth_unbox_password,auth::auth_unbox_link,auth::auth_refresh_profile,auth::auth_upload_skin,auth::auth_begin,auth::auth_open,auth::auth_poll,auth::auth_cancel,auth::auth_sign_out,bootstrap,save_state,create_profile,save_modules,read_modules,status,start_game,list_content,open_folder,open_licenses,official_mods::edit_official_mods,removal::remove_content,removal::remove_profile,removal::restore_removed,content::import_content,content::install_viewmodel,content::open_content_folder,social::social_status,social::social_action,social::asset_action]).run(tauri::generate_context!()).expect("Unable to start Unbox Client");
 }
