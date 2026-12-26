@@ -2,7 +2,7 @@
 
 Unbox is a Minecraft Java launcher with profile management, mod browsing and an in-game HUD. This repository contains the desktop and in-game **community client**. Bug fixes, platform ports and performance improvements are welcome.
 
-[Download the official client](https://unbox.hobing.link/) · [Review the code](TRANSPARENCY.md) · [Contribute](CONTRIBUTING.md)
+[Download the official client](https://unboxclient.com/) · [Review the code](TRANSPARENCY.md) · [Contribute](CONTRIBUTING.md)
 
 ## What you can build
 
