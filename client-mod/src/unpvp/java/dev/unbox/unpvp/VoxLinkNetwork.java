@@ -32,7 +32,7 @@ final class VoxLinkNetwork {
   if(ownRoom==null)return;
   JsonObject secrets=PrivateLogin.secrets();long now=System.currentTimeMillis();Set<String> live=new HashSet<>();
   for(JsonObject invite:SocialBridge.rows("invites"))try{
-   if(!SocialBridge.text(invite,"sender").equals(SocialBridge.text(SocialBridge.view.getAsJsonObject("self"),"id"))||invite.get("expires").getAsLong()<=now)continue;
+   if(!SocialBridge.acceptedFriend(SocialBridge.text(invite,"receiver"))||!SocialBridge.text(invite,"sender").equals(SocialBridge.text(SocialBridge.view.getAsJsonObject("self"),"id"))||invite.get("expires").getAsLong()<=now)continue;
    String id=SocialBridge.text(invite,"id"),person=SocialBridge.text(invite,"receiver");JsonObject room=invite.getAsJsonObject("room");
    if(!SocialBridge.text(room,"id").equals(SocialBridge.text(ownRoom,"id"))||!secrets.has(person))continue;live.add(id);
    if(!room.has("transport")||!room.get("transport").isJsonObject())continue;JsonObject transport=room.getAsJsonObject("transport");

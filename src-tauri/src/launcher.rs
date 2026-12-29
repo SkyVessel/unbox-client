@@ -181,6 +181,9 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
     for folder in ["resourcepacks","shaderpacks","logs"]{fs::create_dir_all(game.join(folder)).map_err(|e|e.to_string())?;}
     atomic(&game.join("unbox-ready.json"),&serde_json::to_vec(&json!({"version":version,"verified":true})).unwrap())?;
     if prepare_only{return Ok(())}
+    let saved=fs::read(rt.root.join("state.json")).ok().and_then(|b|serde_json::from_slice::<Value>(&b).ok());
+    let minimize=saved.as_ref().is_none_or(|s|s["settings"]["minimize"]!=false);
+    if let Some(arg)=friend_connection_arg(saved.as_ref()) { extra_jvm.push(arg.into()); }
     let sep=if cfg!(windows){";"}else{":"};
     let digest=session.as_ref().map(|s|s.uuid.clone()).unwrap_or_else(||md5_offline(&local_name));
     let player=session.as_ref().map(|s|s.name.as_str()).unwrap_or(&local_name);
@@ -201,7 +204,6 @@ pub async fn run(rt:&Runtime,profile:&Value,username:&str,memory:u32,prepare_onl
     let mut child=crate::process::async_command(java).args(argv).current_dir(&game).stdout(log.try_clone().map_err(|e|e.to_string())?).stderr(log).spawn().map_err(|e|e.to_string())?;
     rt.job.lock().unwrap()["launchMode"]=json!(mode);
     phase(rt,"Playing",100);
-    let minimize=fs::read(rt.root.join("state.json")).ok().and_then(|b|serde_json::from_slice::<Value>(&b).ok()).is_none_or(|s|s["settings"]["minimize"]!=false);
     if minimize{if let Some(w)=app.and_then(|a|a.get_webview_window("main")){let _=w.minimize();}}
     let _party_lan=child.id().map(|pid|crate::party_rtc::lan::monitor(&game.join("logs/unbox-launch.log"),pid));
     let result=child.wait().await.map_err(|e|e.to_string())?;if let Some(w)=app.and_then(|a|a.get_webview_window("main")){let _=w.unminimize();}
@@ -408,8 +410,18 @@ pub(crate) fn md5_offline(name:&str)->String{
     // Java UUID.nameUUIDFromBytes hashes raw bytes, without a UUID namespace.
     use md5::{Md5,Digest};let mut bytes:[u8;16]=Md5::digest(format!("OfflinePlayer:{name}").as_bytes()).into();bytes[6]=(bytes[6]&0x0f)|0x30;bytes[8]=(bytes[8]&0x3f)|0x80;uuid::Uuid::from_bytes(bytes).simple().to_string()
 }
+fn friend_connection_arg(state:Option<&Value>)->Option<&'static str>{
+    state.filter(|s|s["settings"]["friendDirectOnly"]==true).map(|_|"-Dunbox.friendDirectOnly=true")
+}
+
 #[cfg(test)]mod tests{
     use super::*;
+    #[test]fn friend_worlds_default_to_p2p_with_relay(){
+        assert_eq!(friend_connection_arg(None),None);
+        assert_eq!(friend_connection_arg(Some(&json!({"settings":{"memory":4096}}))),None);
+        assert_eq!(friend_connection_arg(Some(&json!({"settings":{"friendDirectOnly":false}}))),None);
+        assert_eq!(friend_connection_arg(Some(&json!({"settings":{"friendDirectOnly":true}}))),Some("-Dunbox.friendDirectOnly=true"));
+    }
     #[test]fn unchanged_client_keeps_metadata_but_new_content_is_installed(){
         let root=std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());let path=root.join("client.jar");
         write_if_changed(&path,b"first").unwrap();let before=fs::metadata(&path).unwrap();

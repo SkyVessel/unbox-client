@@ -54,7 +54,7 @@ final class VoxLinkNetwork {
   if(ownRoom==null)return;
   var secrets=SocialLogin.secrets();long now=System.currentTimeMillis();Set<String> live=new HashSet<>(),seen=new HashSet<>();
   for(var invite:SocialBridge.rows("invites"))try{
-   if(!SocialBridge.text(invite,"sender").equals(SocialBridge.text(SocialBridge.view.getAsJsonObject("self"),"id"))||invite.get("expires").getAsLong()<=now)continue;
+   if(!SocialBridge.acceptedFriend(SocialBridge.text(invite,"receiver"))||!SocialBridge.text(invite,"sender").equals(SocialBridge.text(SocialBridge.view.getAsJsonObject("self"),"id"))||invite.get("expires").getAsLong()<=now)continue;
    String id=SocialBridge.text(invite,"id"),person=SocialBridge.text(invite,"receiver");var room=invite.getAsJsonObject("room");seen.add(id);
    if(!SocialBridge.text(room,"id").equals(SocialBridge.text(ownRoom,"id"))){state(id,"",true,"host_room_mismatch");continue;}
    if(!secrets.has(person)){state(id,"",true,"host_grant_missing");continue;}live.add(id);

@@ -33,6 +33,17 @@ sh scripts/build-mod.sh
 npm run tauri -- build --debug --no-sign --ci -- --locked
 ```
 
+## Friend world connections
+
+Open **Settings → Multiplayer → Friend world connection** and restart Minecraft after changing it.
+For a private friend world, both players must be accepted friends and the host must send an invitation.
+Keep Unbox open while sharing.
+
+- **P2P first (default)** tries the local network, then direct P2P. If the direct route fails, Unbox can use the existing e4mc relay when both players allow it.
+- **Direct only** prevents this client from hosting or joining through the relay. Choose it to avoid relay traffic. If the host disables relaying, a guest using the default may time out waiting for a relay.
+
+Both settings can reveal your public IP to your friend. They apply to friend-world connections, not ordinary Minecraft servers. The friends service must enforce membership and invitation permissions independently.
+
 ## Tests
 
 ```sh
@@ -41,6 +52,16 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
 
 Rust tests use OpenSSL and local loopback sockets. Some integration tests need game data or additional loaders and are skipped by default.
+
+After building Fabric 26.3, run the friend-world policy checks with the cached Gson dependency.
+
+```sh
+gson=$(find .cache/runtime-26.3/libraries -name 'gson-*.jar' | head -1)
+mkdir -p client-mod/build/friend-tests
+javac --release 8 -cp "$gson" -d client-mod/build/friend-tests client-mod/src/main/java/dev/unbox/client/FriendConnection.java tests/FriendConnectionTest.java
+java -cp "client-mod/build/friend-tests:$gson" FriendConnectionTest auto
+java -Dunbox.friendDirectOnly=true -cp "client-mod/build/friend-tests:$gson" FriendConnectionTest direct
+```
 
 ## License
 
