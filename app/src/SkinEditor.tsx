@@ -1,10 +1,10 @@
-import {useEffect,useMemo,useRef,useState,type PointerEvent} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowLeft,Download,Upload,Undo2,Redo2,Plus,Grid2x2,Pencil,Eraser,PaintBucket,Pipette,FlipHorizontal2} from 'lucide-react';
 import {inferModelType,loadSkinToCanvas} from 'skinview-utils';
 import {setupPalette} from './cape/palette.js';
-import {SkinPreview} from './SkinPreview';
+import {SkinCanvas,type Hit} from './SkinCanvas';
 import {call,native} from './bridge';
-import {blank,faces,fill,parts,region,remap,type Face,type Layer,type Model,type Rect} from './skinAtlas';
+import {blank,fill,remap,type Layer,type Model} from './skinAtlas';
 import './cape-editor.css';
 import './skin-editor.css';
 
@@ -38,21 +38,18 @@ export function SkinEditor({accountId,initial,onBack,onSave}:Props){
  const key='unbox-skin-v1:'+encodeURIComponent(accountId);
  const root=useRef<HTMLDivElement>(null),file=useRef<HTMLInputElement>(null);
  const [doc,setDoc]=useState(()=>fresh('classic')), [busy,setBusy]=useState(true);
- const [status,setStatus]=useState(''), [face,setFace]=useState<Face>('Front');
- const [part,setPart]=useState(-1), [layer,setLayer]=useState<Layer>('base'), [preview,setPreview]=useState(false);
+ const [status,setStatus]=useState('');
+ const [layer,setLayer]=useState<Layer>('base');
+ const [separate,setSeparate]=useState(false),[reset,setReset]=useState(0);
+ function fit(){setZoom(1);setReset(n=>n+1)}
  const [mirror,setMirror]=useState(false);
  const [grid,setGrid]=useState(true), [zoom,setZoom]=useState(1), [brush,setBrush]=useState(1);
  const [tool,setTool]=useState<Tool>('Pencil');
  const history=useRef<Drawing[]>([]),future=useRef<Drawing[]>([]);
  const color=useRef('#211e32'),pick=useRef<(hex:string)=>void>(()=>{});
- const stroke=useRef<{x:number;y:number;id:number}|null>(null);
+ const singleClick=useRef(false);
+ const stroke=useRef<{x:number;y:number}|null>(null);
  const [draft,setDraft]=useState<SkinSource>();
- const [sheet,setSheet]=useState({w:550,h:360});
- const pieces=parts(doc.model);
- const all=part===-1;
- const visible=all?(face==='Front'?[0,2,1,3,4,5]:[0,3,1,2,5,4]):[part];
- const single=region(pieces[Math.max(0,part)],layer,face);
- const size=Math.max(1,Math.floor(Math.min((sheet.w-20)/(all?16:single.w),(sheet.h-20)/(all?32:single.h))))*zoom;
  const atlas=useMemo(()=>texture(doc.data),[doc.data]);
  const pending=useRef<Drawing|undefined>(undefined);
  function flushDraft(){
@@ -76,9 +73,6 @@ export function SkinEditor({accountId,initial,onBack,onSave}:Props){
   const el=root.current!,palette=el.querySelector('#palette')!;
   palette.replaceChildren();
   pick.current=setupPalette(id=>el.querySelector<HTMLElement>('#'+id)!,hex=>{color.current=hex});
-  const observer=new ResizeObserver(([entry])=>setSheet({w:entry.contentRect.width,h:entry.contentRect.height}));
-  observer.observe(el.querySelector('#sheet')!);
-  return ()=>observer.disconnect();
  },[]);
  useEffect(()=>{
   let live=true;
@@ -125,7 +119,7 @@ export function SkinEditor({accountId,initial,onBack,onSave}:Props){
     });
     next=await decode(url,source.name);
    }else next=await decode(source.skin,source.name,source.model);
-   change(next);setPreview(false);setLayer('base');setPart(-1);setFace('Front');setZoom(1);setDraft(undefined);
+   change(next);setLayer('base');fit();setDraft(undefined);
   }catch(e){setStatus(String(e))}finally{setBusy(false)}
  }
  async function save(library:boolean){
@@ -141,11 +135,9 @@ export function SkinEditor({accountId,initial,onBack,onSave}:Props){
    }
   }catch(e){setStatus(String(e))}finally{setBusy(false)}
  }
- function paint(e:PointerEvent<HTMLCanvasElement>,r:Rect,start:boolean){
-  if(busy||(!start&&stroke.current?.id!==e.pointerId))return;
-  const c=e.currentTarget,box=c.getBoundingClientRect();
-  const x=Math.floor((e.clientX-box.left)*r.w/box.width),y=Math.floor((e.clientY-box.top)*r.h/box.height);
-  if(x<0||x>=r.w||y<0||y>=r.h)return;
+ function paint({r,x,y}:Hit,start:boolean,continuous:boolean){
+  if(start)singleClick.current=tool==='Fill'||tool==='Picker';
+  if(busy||(!start&&singleClick.current))return;
   const p=(r.y+y)*64+r.x+x;
   if(tool==='Picker'){
    const rgb=atlas.getContext('2d')!.getImageData(r.x+x,r.y+y,1,1).data;
@@ -159,8 +151,7 @@ export function SkinEditor({accountId,initial,onBack,onSave}:Props){
    if(mirror)fill(data,r,p+r.w-1-2*x,ink);
   }
   else{
-   if(start)c.setPointerCapture(e.pointerId);
-   const last=start?{x,y}:stroke.current!;
+   const last=continuous&&stroke.current?stroke.current:{x,y};
    const steps=Math.max(1,Math.abs(last.x-x),Math.abs(last.y-y));
    for(let i=0;i<=steps;i++){
     const u=Math.round(last.x+(x-last.x)*i/steps)-Math.floor(brush/2);
@@ -172,14 +163,11 @@ export function SkinEditor({accountId,initial,onBack,onSave}:Props){
       if(mirror)data[row+r.w-1-a]=ink;
      }
    }
-   stroke.current={x,y,id:e.pointerId};
+   stroke.current={x,y};
   }
   change({...doc,data},start);
  }
 
- function show(next:Face,index:number){
-  setPreview(false);setPart(index);setFace(next);setZoom(1);
- }
  return <div className="cape-editor skin-editor" ref={root}>
   <header className="cape-toolbar">
    <button aria-label="Back to My skins" onClick={onBack}><ArrowLeft/></button>
@@ -193,55 +181,25 @@ export function SkinEditor({accountId,initial,onBack,onSave}:Props){
   <div className="cape-layout">
    <section className="cape-work">
     <div className="cape-bar">
-     <div id="views">{(['Front','Back'] as const).map(f=><button key={f} aria-pressed={!preview&&all&&face===f} onClick={()=>show(f,-1)}>{f}</button>)}
-      <button aria-pressed={!preview&&!all} onClick={()=>show(face,all?0:part)}>Parts</button>
-      <button aria-pressed={preview} onClick={()=>setPreview(true)}>3D</button>
+     <div id="views">
+      {(['base','overlay'] as const).map(l=><button key={l} aria-pressed={layer===l} onClick={()=>setLayer(l)}>{l==='base'?'Base':'Outer layer'}</button>)}
+      <button aria-pressed={separate} onClick={()=>{setSeparate(!separate);fit()}}>Separate parts</button>
      </div>
      <div className="cape-history">
       <button aria-label="Undo" disabled={!history.current.length} onClick={()=>undo()}><Undo2/></button>
       <button aria-label="Redo" disabled={!future.current.length} onClick={()=>undo(true)}><Redo2/></button>
-      <button aria-label="New skin" title="New skin" disabled={busy} onClick={()=>{change(fresh(doc.model));show('Front',-1);setLayer('base')}}><Plus/></button>
+      <button aria-label="New skin" title="New skin" disabled={busy} onClick={()=>{change(fresh(doc.model));fit();setLayer('base')}}><Plus/></button>
      </div>
     </div>
-    <div className="cape-bar skin-layers">
-     {preview?<span>Drag to rotate · Both layers</span>:<>
-      <div>{(['base','overlay'] as const).map(l=><button key={l} aria-pressed={layer===l} onClick={()=>setLayer(l)}>{l==='base'?'Base':'Outer layer'}</button>)}</div>
-      {!all&&<div><select aria-label="Body part" value={part} onChange={e=>show(face,+e.target.value)}>{pieces.map((p,i)=><option key={p.name} value={i}>{p.name}</option>)}</select>
-      <select aria-label="Face" value={face} onChange={e=>show(e.target.value as Face,part)}>{faces.map(f=><option key={f}>{f}</option>)}</select></div>}
-     </>}
-    </div>
-    <div id="sheet">
-     {preview?<SkinPreview account={{name:doc.name,type:'local',skin:atlas.toDataURL(),skinModel:doc.model}}/>:
-      <div className="skin-paper" style={{'--cell':size+'px',width:(all?16:single.w)*size,height:(all?32:single.h)*size} as React.CSSProperties}>
-       {visible.map((index,i)=>{
-        const piece=pieces[index],r=region(piece,layer,face);
-        const pos=all?[[4,0],[4-pieces[2].width,8],[4,8],[12,8],[4,20],[8,20]][i]:[0,0];
-        return <div key={piece.name} className="skin-piece" style={{left:pos[0]*size,top:pos[1]*size,width:r.w*size,height:r.h*size}}>
-         <canvas width={r.w} height={r.h} aria-label={piece.name+' '+face} title={piece.name+' · '+face}
-          ref={c=>{
-           if(!c)return;
-           const ctx=c.getContext('2d')!;
-           ctx.clearRect(0,0,r.w,r.h);
-           if(layer==='overlay'){
-            const base=region(piece,'base',face);
-            ctx.globalAlpha=.55;ctx.drawImage(atlas,base.x,base.y,r.w,r.h,0,0,r.w,r.h);ctx.globalAlpha=1;
-           }
-           ctx.drawImage(atlas,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
-          }}
-          onPointerDown={e=>{if(e.button===0)paint(e,r,true)}} onPointerMove={e=>paint(e,r,false)}
-          onLostPointerCapture={()=>{stroke.current=null}}/>
-         {grid&&<i/>}
-        </div>;
-       })}
-      </div>}
-    </div>
+    <SkinCanvas atlas={atlas} model={doc.model} layer={layer} grid={grid} separate={separate}
+     zoom={zoom} reset={reset} onZoom={setZoom} onPaint={paint}/>
     <div className="cape-bar">
      <div className="tools" role="toolbar" aria-label="Drawing tools">{(Object.keys(tools) as Tool[]).map(t=>{
-      const Icon=tools[t];return <button key={t} aria-label={t} title={t} disabled={preview} aria-pressed={tool===t} onClick={()=>setTool(t)}><Icon/></button>;
-     })}<button title="Mirror on this face" aria-label="Mirror" aria-pressed={mirror} disabled={preview} onClick={()=>setMirror(!mirror)}><FlipHorizontal2/></button></div>
-     <div hidden={preview}><button aria-label="Zoom out" disabled={zoom===1} onClick={()=>setZoom(zoom/2)}>−</button>
-      <button onClick={()=>setZoom(1)}>{zoom===1?'Fit':zoom+'×'}</button>
-      <button aria-label="Zoom in" disabled={zoom>=8} onClick={()=>setZoom(zoom*2)}>+</button>
+      const Icon=tools[t];return <button key={t} aria-label={t} title={t} aria-pressed={tool===t} onClick={()=>setTool(t)}><Icon/></button>;
+     })}<button title="Mirror on this face" aria-label="Mirror" aria-pressed={mirror} onClick={()=>setMirror(!mirror)}><FlipHorizontal2/></button></div>
+     <div><button aria-label="Zoom out" disabled={zoom<=.5} onClick={()=>setZoom(Math.max(.5,zoom/1.4))}>−</button>
+      <button title="Reset view" aria-label="Reset view" onClick={fit}>{zoom===1?'Fit':Math.round(zoom*100)+'%'}</button>
+      <button aria-label="Zoom in" disabled={zoom>=10} onClick={()=>setZoom(Math.min(10,zoom*1.4))}>+</button>
       <button aria-label="Grid" aria-pressed={grid} onClick={()=>setGrid(!grid)}><Grid2x2/></button></div>
     </div>
    </section>
@@ -255,7 +213,7 @@ export function SkinEditor({accountId,initial,onBack,onSave}:Props){
      <option value="classic">Classic</option><option value="slim">Slim</option>
     </select></label>
    </aside>
-   <footer><output role="status">{status||(preview?'3D preview':layer==='base'?'Base · Erase to white':'Outer layer · Erase to transparent')}</output><span>64 × 64 PNG</span></footer>
+   <footer><output role="status">{status||'Left click to paint · Middle drag to rotate · Scroll to zoom'}</output><span>64 × 64 PNG</span></footer>
   </div>
  </div>;
 }

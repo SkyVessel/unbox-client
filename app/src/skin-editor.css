@@ -1,12 +1,7 @@
-.skin-editor .skin-layers{margin:8px 0;font-size:14px;min-height:32px}
-.skin-layers>div{display:flex;gap:5px}
-.skin-editor #sheet{display:flex;overflow:auto;height:clamp(230px,42vh,600px)}
-.skin-editor #sheet .live-skin{width:100%;height:100%;position:relative;display:grid;place-items:center}
-.skin-editor #sheet .live-skin canvas{width:100%;height:100%;inset:0}
-.skin-paper{position:relative;margin:auto;flex:none}
-.skin-piece{position:absolute;background:repeating-conic-gradient(#e4ddea 0 25%,#f6f3f9 0 50%) 0 0/calc(var(--cell)*2) calc(var(--cell)*2);outline:1px solid #604d7966}
-.skin-piece canvas,.skin-piece i{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair}
-.skin-piece i{pointer-events:none;background:linear-gradient(to right,#604d7930 1px,transparent 1px),linear-gradient(#604d7930 1px,transparent 1px);background-size:var(--cell) var(--cell)}
+.skin-editor #sheet{height:clamp(270px,49vh,680px);background:radial-gradient(ellipse at center,#ffffffab,#e9e3f490)}
+.skin-editor #sheet canvas{inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.skin-hit{position:absolute;bottom:9px;left:10px;background:#fff9;border-radius:8px;padding:4px 8px;font-size:12px;pointer-events:none}
+.skin-editor #sheet p{text-align:center;position:relative;padding:32px}
 .skin-editor button:disabled{opacity:.45}
 .skin-editor .cape-toolbar #project{width:130px}
 .skin-editor .cape-bar button[aria-pressed=true]{background:#ddc6ed;color:#35223f}
