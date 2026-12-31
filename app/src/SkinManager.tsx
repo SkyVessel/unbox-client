@@ -1,5 +1,6 @@
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
-import {Plus,FolderOpen,Pencil,LoaderCircle,Trash2} from 'lucide-react';
+import type {SkinSource} from './SkinEditor';
+import {Brush,Plus,FolderOpen,Pencil,LoaderCircle,Trash2} from 'lucide-react';
 import {call,native} from './bridge';
 import type {Account} from './model';
 import type {AccountSnapshot} from './AccountControls';
@@ -12,12 +13,14 @@ import {SkinCatalog,type SavedSkin} from './SkinCatalog';
 import './skin-workspace.css';
 import {LogoLibrary} from './LogoLibrary';
 import {AccountLogo} from './AccountLogo';
+const SkinEditor=lazy(()=>import('./SkinEditor').then(m=>({default:m.SkinEditor})));
 const CapeEditor=lazy(()=>import('./CapeEditor').then(m=>({default:m.CapeEditor})));
 type Draft={skin:string;name:string;height:number};
 export function SkinManager({account,onAccount,onSignIn}:{account:Account;onAccount:(a:Account|null)=>Promise<void>;onSignIn:()=>void}){
  const scope=account.accountId||account.uuid||account.name;
  const key='unbox.skin-tabs.'+scope;
  const {plus,openPlus}=usePlus();
+ const [skinDrawing,setSkinDrawing]=useState<SkinSource|null|undefined>();
  const [drawing,setDrawing]=useState<CapeDrawing|null|undefined>();
  const [saveLabel,setSaveLabel]=useState<string>();
  const editing=useRef<{slot?:CapeSlot;occupied:boolean}>({occupied:false});
@@ -47,7 +50,7 @@ export function SkinManager({account,onAccount,onSignIn}:{account:Account;onAcco
  const [unread,setUnread]=useState(()=>Number(localStorage.getItem(key+'.unread'))||0);
  const [applied,setApplied]=useState(false),applyTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const myTab=useRef<HTMLButtonElement>(null);
- function openTab(t:string){setDrawing(undefined);setTab(t);sessionStorage.setItem(key,t);if(t==='My skins'){setUnread(0);localStorage.removeItem(key+'.unread')}}
+ function openTab(t:string){setSkinDrawing(undefined);setDrawing(undefined);setTab(t);sessionStorage.setItem(key,t);if(t==='My skins'){setUnread(0);localStorage.removeItem(key+'.unread')}}
  useEffect(()=>{if(tab==='My skins'){setUnread(0);localStorage.removeItem(key+'.unread')}},[key,tab]);
  useEffect(()=>()=>clearTimeout(applyTimer.current),[]);
  function collected(rows:SavedSkin[],origin:DOMRect,isNew:boolean){
@@ -72,8 +75,19 @@ export function SkinManager({account,onAccount,onSignIn}:{account:Account;onAcco
  const choose=async(file?:File)=>{if(!file)return;await run(async()=>{if(file.size>1024*1024||!file.name.toLowerCase().endsWith('.png'))throw Error('Choose a PNG under 1 MB.');const skin=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(Error('Could not read skin'));r.readAsDataURL(file)});const image=new Image();image.src=skin;await image.decode();if(image.width!==64||![32,64].includes(image.height)||account.type==='local'&&image.height!==64)throw Error('Use a 64 × 64 skin (Microsoft also supports 64 × 32).');if(alive.current){setDraft({skin,name:file.name,height:image.height});setModel('classic')}})};
  const chosen=saved.find(s=>s.id===selected);const preview=draft?{skin:draft.skin,skinModel:model}:chosen?{skin:chosen.skin,skinModel:model}:{};
  return <><header className="page-header skins-heading"><h1>SKINS</h1><nav className="wardrobe-tabs" aria-label="Skin and cape library">{['My skins','Browse skins','My wardrobe'].map(t=><button ref={t==='My skins'?myTab:undefined} key={t} aria-pressed={tab===t} onClick={()=>openTab(t)}>{t}{t==='My skins'&&unread>0&&<sup>+{unread}</sup>}</button>)}</nav></header>
- {drawing!==undefined?<Suspense fallback={<p role="status">Opening editor…</p>}><CapeEditor initial={drawing??undefined} accountId={scope} saveLabel={saveLabel} onBack={()=>setDrawing(undefined)} onSave={saveDrawing}/></Suspense>
- :tab==='My wardrobe'?<CloudWardrobe {...{account,onAccount,onSignIn}} onEdit={openEditor}/>:tab==='Browse skins'?<SkinCatalog saved={saved} onSaved={collected}/>:<div className="skin-workspace skin-library-v2"><aside className="skin-rail" aria-label="Skin library"><button className="icon-btn" aria-label="Open skin folder" title="Open skin folder" disabled={!native} onClick={()=>run(async()=>{await call('skin_library_folder')})}><FolderOpen size={21}/></button><button className="icon-btn" aria-label="Import skin" title="Import skin" disabled={!native||busy||loading} onClick={()=>input.current?.click()}><Plus size={23}/></button><input aria-label="Choose PNG skin" ref={input} hidden type="file" accept="image/png,.png" onChange={e=>{void choose(e.target.files?.[0]);e.target.value=''}}/></aside>
+ {skinDrawing!==undefined?<Suspense fallback={<p role="status">Opening editor…</p>}>
+  <SkinEditor accountId={scope} initial={skinDrawing??undefined} onBack={()=>setSkinDrawing(undefined)}
+   onSave={native?async source=>{
+    const next=await call<SavedSkin[]>('skin_library_import',{name:source.name,pngBase64:source.skin.split(',')[1],model:source.model,preserveVariant:true});
+    setSaved(next);setSelected(next.find(s=>s.skin===source.skin&&s.model===source.model)?.id||'');
+    setDraft(null);setModel(source.model);setCategory('Skin');
+   }:undefined}/>
+ </Suspense>:drawing!==undefined?<Suspense fallback={<p role="status">Opening editor…</p>}><CapeEditor initial={drawing??undefined} accountId={scope} saveLabel={saveLabel} onBack={()=>setDrawing(undefined)} onSave={saveDrawing}/></Suspense>
+ :tab==='My wardrobe'?<CloudWardrobe {...{account,onAccount,onSignIn}} onEdit={openEditor}/>:tab==='Browse skins'?<SkinCatalog saved={saved} onSaved={collected}/>:<div className="skin-workspace skin-library-v2"><aside className="skin-rail" aria-label="Skin library">
+  <button className="icon-btn" aria-label="Create skin" title="Create skin" disabled={busy||loading} onClick={()=>setSkinDrawing(null)}><Brush size={21}/></button>
+  {(draft||chosen||account.skin)&&<button className="icon-btn" aria-label="Edit skin" title="Edit skin" disabled={busy||loading}
+   onClick={()=>setSkinDrawing({name:draft?.name||chosen?.name||account.name,skin:draft?.skin||chosen?.skin||account.skin!,model})}><Pencil size={20}/></button>}
+  <button className="icon-btn" aria-label="Open skin folder" title="Open skin folder" disabled={!native} onClick={()=>run(async()=>{await call('skin_library_folder')})}><FolderOpen size={21}/></button><button className="icon-btn" aria-label="Import skin" title="Import skin" disabled={!native||busy||loading} onClick={()=>input.current?.click()}><Plus size={23}/></button><input aria-label="Choose PNG skin" ref={input} hidden type="file" accept="image/png,.png" onChange={e=>{void choose(e.target.files?.[0]);e.target.value=''}}/></aside>
  <section className="skin-stage"><header className="skin-identity"><AccountLogo/><strong>{account.name}</strong>{account.type==='local'&&<><span className="offline-mark" title="Local player" aria-label="Local player">N</span><button className="icon-btn" aria-label="Change player name" onClick={()=>{setRenamePlayer(true);setRename(null);setName(account.name)}}><Pencil size={16}/></button></>}</header><SkinPreview account={{...account,...preview}}/>
  {(draft||chosen)&&<fieldset className="skin-arm-control" disabled={busy||loading}><legend>Arm model</legend><span>Classic</span><button type="button" role="switch" aria-label="Slim arms" aria-checked={model==='slim'} className={`toggle ${model==='slim'?'on':''}`} disabled={busy||loading||draft?.height===32||!draft&&!!chosen&&skinHeight(chosen.skin)===32} onClick={()=>setModel(model==='slim'?'classic':'slim')}><span/></button><span>Slim</span></fieldset>}
  {draft?<div className="skin-import"><button className="primary" disabled={busy||loading} onClick={()=>run(async()=>{const next=await call<SavedSkin[]>('skin_library_import',{name:draft.name,pngBase64:draft.skin.split(',')[1],model});setSaved(next);setSelected(next.find(s=>s.skin===draft.skin&&s.model===model)?.id||'');setDraft(null)})}>Save skin</button><button className="text-button" disabled={busy||loading} onClick={()=>setDraft(null)}>Cancel</button></div>:<button className={'primary skin-apply'+(applied?' applied':'')} disabled={!native||busy||loading||!selected||account.needsSignIn} onClick={()=>run(async()=>{const result=await call<AccountSnapshot>('skin_library_apply',{accountId:account.accountId,id:selected,model});await onAccount(result.account);const skins=await call<SavedSkin[]>('skin_library_list');setSaved(skins);setSelected(skins.find(s=>s.skin===result.account?.skin&&s.model===model)?.id||selected);success()})}>{busy&&<LoaderCircle className="spin" size={16}/>}<span>{applied?'Applied':'Apply selected'}</span>{applied&&<i className="apply-rays" aria-hidden="true">{Array.from({length:16},(_,n)=><i key={n} style={{transform:'rotate('+n*22.5+'deg)',left:(50+50*Math.cos(n*Math.PI/8))+'%',top:(50+50*Math.sin(n*Math.PI/8))+'%'}}><b/></i>)}</i>}</button>}

@@ -130,6 +130,19 @@ pub fn decorate(rt:&Runtime,account:&mut Value){
  if account["type"]=="microsoft"{return}let Ok(v)=index(rt)else{return};let Some(e)=v.selected.get(&account_key(account)).and_then(|id|v.skins.iter().find(|e|&e.id==id))else{return};if let Ok(skin)=public(rt,e){account["skin"]=skin["skin"].clone();account["skinModel"]=json!(e.model);}
 }
 #[tauri::command]
+pub fn export_skin(app: tauri::AppHandle, name: String, png: String) -> Result<Value, String> {
+    if png.len() > 1_400_000 {
+        return Err("Choose a PNG skin under 1 MB".into());
+    }
+    let bytes = STANDARD.decode(png).map_err(|_| "Invalid PNG data")?;
+    auth::validate_png(&bytes, "classic")?;
+    let stem: String = name.chars().take(48).map(|c| {
+        if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }
+    }).collect();
+    crate::wardrobe::download_file(&app, &format!("Unbox-{stem}-skin.png"), &bytes)
+}
+
+#[tauri::command]
 pub fn skin_library_import(
     rt: tauri::State<Runtime>,
     name: String,
