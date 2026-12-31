@@ -1,0 +1,9 @@
+.skin-editor #sheet{height:clamp(270px,49vh,680px);background:radial-gradient(ellipse at center,#ffffffab,#e9e3f490)}
+.skin-editor #sheet canvas{inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.skin-hit{position:absolute;bottom:9px;left:10px;background:#fff9;border-radius:8px;padding:4px 8px;font-size:12px;pointer-events:none}
+.skin-editor #sheet p{text-align:center;position:relative;padding:32px}
+.skin-editor button:disabled{opacity:.45}
+.skin-editor .cape-toolbar #project{width:130px}
+.skin-editor .cape-bar button[aria-pressed=true]{background:#ddc6ed;color:#35223f}
+.skin-editor .cape-work canvas{touch-action:none}
+.skin-editor footer span{white-space:nowrap}
